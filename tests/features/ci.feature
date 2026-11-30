@@ -373,6 +373,16 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     And a file ".github/workflows/deploy.yml" holding "on: { workflow_run: { workflows: [main], types: [completed], branches: [main] } }"
     And a file ".github/workflows/wheel.yml" holding "on: { workflow_run: { workflows: ["main"], branches: [main] } }"
     And a file ".github/workflows/other.yml" holding "on: { workflow_run: { workflows: [mainline] } }"
+    And a file ".github/workflows/both.yml" holding "on: { workflow_run: { workflows: [main, other] } }"
+    And a file ".github/workflows/block.yml" holding:
+      """
+      on:
+        workflow_run:
+          workflows:
+            - other
+            - 'main'  # CI on main
+          types: [completed]
+      """
     When I run pubrules "sync" "--check"
     Then it fails
     And stderr mentions ".github/workflows/deploy.yml runs after the workflow named main, main.yml, which ci.yml (named ci) replaces"
@@ -381,8 +391,18 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     And the file ".github/workflows/deploy.yml" includes "workflows: [ci], types: [completed], branches: [main]"
     And the file ".github/workflows/wheel.yml" includes "workflows: ["ci"], branches: [main]"
     And the file ".github/workflows/other.yml" includes "workflows: [mainline]"
+    And the file ".github/workflows/both.yml" includes "workflows: [ci, other]"
+    And the file ".github/workflows/block.yml" includes "- 'ci'  # CI on main"
+    And the file ".github/workflows/block.yml" includes "- other"
     When I run pubrules "sync" "--check"
     Then it succeeds
+
+  Scenario: A workflow that runs after main in a form sync cannot rewrite stops sync
+    Given a service repository whose ci block is '{}'
+    And a file ".github/workflows/deploy.yml" holding "on: { workflow_run: { workflows: [&m main] } }"
+    When I run pubrules "sync"
+    Then it fails
+    And stderr mentions ".github/workflows/deploy.yml runs after the workflow named main (workflow_run), which ci.yml (named ci) replaces, in a form sync cannot rewrite"
 
   Scenario: Without a ci block, the repository's own ci.yml is left alone
     Given an empty repository

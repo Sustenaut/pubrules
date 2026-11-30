@@ -1178,8 +1178,32 @@ def leftovers(config: dict[str, Any], root: Path) -> list[str]:
 
 
 
-# A workflow_run trigger on the workflow named main, which main.yml was.
-MAIN_RUN = re.compile(r"(\bworkflows:[ \t]*\[[ \t]*)(['\"]?)main\2([ \t]*\])")
+# A workflow_run trigger's list of workflows, inline (`workflows: [main, x]`)
+# or as a block (`workflows:` then `- main` lines), and `main` in either.
+INLINE_RUNS = re.compile(r"(\bworkflows:[ \t]*\[)([^\]\n]*)(\])")
+BLOCK_RUNS = re.compile(r"(\bworkflows:[ \t]*(?:#[^\n]*)?\n)((?:[ \t]*-[ \t]*[^\n]*\n)+)")
+INLINE_MAIN = re.compile(r"(^|,)([ \t]*)(['\"]?)main\3([ \t]*)(?=,|$)")
+BLOCK_MAIN = re.compile(r"^([ \t]*-[ \t]*)(['\"]?)main\2([ \t]*(?:#[^\n]*)?)$", re.M)
+
+
+def after_main(text: str) -> bool:
+    """Whether a workflow runs after the workflow named main (workflow_run)."""
+    import yaml  # noqa: PLC0415
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError:
+        return False
+    on = data.get("on", data.get(True)) if isinstance(data, dict) else None
+    run = on.get("workflow_run") if isinstance(on, dict) else None
+    names = run.get("workflows") if isinstance(run, dict) else None
+    return isinstance(names, list) and "main" in names
+
+
+def to_ci(text: str) -> str:
+    """The workflow with `main` in its workflow_run's workflows as `ci`, in
+    the inline form and the block form alike, the rest as it was."""
+    text = INLINE_RUNS.sub(lambda m: m[1] + INLINE_MAIN.sub(r"\1\2\3ci\3\4", m[2]) + m[3], text)
+    return BLOCK_RUNS.sub(lambda m: m[1] + BLOCK_MAIN.sub(r"\1\2ci\2\3", m[2]), text)
 
 
 def moved_triggers(config: dict[str, Any], root: Path) -> list[tuple[str, str]]:
@@ -1187,7 +1211,9 @@ def moved_triggers(config: dict[str, Any], root: Path) -> list[tuple[str, str]]:
     workflow_run on the workflow named main, such as a deploy or a wheel
     upload), as they must read now that ci.yml, named ci, runs main's jobs:
     on ci in its place, so one sync leaves nothing waiting on a workflow
-    that is gone. A workflow sync writes is left to sync."""
+    that is gone. A workflow sync writes is left to sync. One that still
+    runs after main once moved, in a shape this cannot rewrite, stops sync,
+    which would leave it waiting forever."""
     folder = root / ".github" / "workflows"
     if config.get("ci") is None or not folder.is_dir():
         return []
@@ -1195,12 +1221,15 @@ def moved_triggers(config: dict[str, Any], root: Path) -> list[tuple[str, str]]:
     for path in sorted(folder.glob("*.y*ml")):
         name = f".github/workflows/{path.name}"
         text = path.read_text(encoding="utf-8")
-        if name in OLD or is_generated(text) or "workflow_run" not in text:
+        if name in OLD or is_generated(text) or not after_main(text):
             continue
-        moved = MAIN_RUN.sub(r"\1\2ci\2\3", text)
-        if moved != text:
-            out.append((name, moved))
+        moved = to_ci(text)
+        if after_main(moved):
+            sys.exit(f"pubrules: {name} runs after the workflow named main (workflow_run), which ci.yml (named ci) "
+                 "replaces, in a form sync cannot rewrite: name ci in its workflows in place of main")
+        out.append((name, moved))
     return out
+
 
 if __name__ == "__main__":
     # Writes each kind's entry workflow from the job table, in the pubrules
