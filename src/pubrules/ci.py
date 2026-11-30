@@ -1,11 +1,15 @@
 """The CI `pubrules sync` writes from the `ci` block of pubrules.json.
 
-A reusable workflow that serves every repository has to skip the jobs a
-repository does not use, and GitHub shows each as skipped. Here pubrules
-writes the repository's workflows instead, one per event, each calling
-only the jobs that event runs: one reusable workflow per job
-(job-*.yml), pinned to the commit of this pubrules' release tag, with the
-version in a comment (refs.py).
+`pubrules sync` writes one workflow, .github/workflows/ci.yml, whose one job
+`ci` calls this pubrules' entry workflow for the repository's kind
+(python-ci.yml, node-ci.yml, rust-ci.yml, service-ci.yml or content-ci.yml),
+pinned to the commit of this pubrules' release tag with the version in a
+comment (refs.py): the one pin of pubrules a repository holds. The entry
+runs each job as its own reusable workflow (job-*.yml) by `./`, which GitHub
+resolves to the entry's own commit. What runs where is decided here and
+handed to the entry as `plan` (plan_of): for each GitHub event, the jobs it
+runs and how. The entry only obeys it, so a job an event does not run shows
+as skipped, which `passed` takes.
 
     "ci": {
       "language": "node",
@@ -20,16 +24,15 @@ version in a comment (refs.py).
 
 `language` is a utility's, node or python; without it, a package.json
 with no pyproject.toml beside it makes it node. A rust, service or content
-repository's CI is its kind's. `events` are the workflows written: pr.yml
-(pull requests), queue.yml (the merge queue's runs of them, `merge_group`,
-so the checks a ruleset requires report on the queue's merge too),
-main.yml (pushes to main) and nightly.yml (the schedule `cron`, and by
-hand); pr, queue and main by default, and all four for Rust. The queue
-runs every job a pull request does, and the heavy ones (Rust's msrv, fuzz
-and cross) besides, so a pull request gets its answer sooner and nothing
-merges untested. Where the queue would run nothing a pull request does
-not, it has no workflow of its own: pr.yml runs on `merge_group` too. A
-repository without a merge queue (a user's, or a private one) leaves
+repository's CI is its kind's. `events` are what ci.yml runs on: pr (pull
+requests), queue (the merge queue's runs of them, `merge_group`, so the
+checks a ruleset requires report on the queue's merge too), main (pushes to
+main) and nightly (the schedule `cron`, and by hand); pr, queue and main by
+default, and all four for Rust. The queue runs every job a pull request
+does, and the heavy ones (Rust's msrv, fuzz and cross) besides, so a pull
+request gets its answer sooner and nothing merges untested. Where the queue
+would run nothing a pull request does not, it runs the pull request's jobs.
+A repository without a merge queue (a user's, or a private one) leaves
 `queue` out, and its pull requests run the heavy jobs. `with` gives the
 jobs' inputs: each goes to every job that takes it, and an input no job
 takes stops sync. A job runs on the events JOBS gives it unless `jobs`
@@ -38,25 +41,26 @@ The browser job runs only when `with` gives a browser-test, and a
 service's terraform and tests jobs only when it gives a terraform-dir and
 a test. A Python package's or a service's lint job (job-python-lint.yml,
 Ruff's check and format check with the managed pubrules-ruff.toml) runs
-only when `with` gives a lint command, such as "make lint". Rust's jobs are the ones the Rust crate standard asks for here,
-from the rules and pubrules.json's exceptions, and sync writes each job's
-required make targets into its workflow, so a change to either shows as a
-change there. `release` adds pubrel's release workflow to pr.yml,
-queue.yml and main.yml, at the pubrel it names (where it names none, the one
-the workflows already pin, or else pubrel's latest release; the nightly
-moves it), passing it the
-release app's RELEASE_APP_CLIENT_ID and RELEASE_APP_KEY from pubrel 0.9.0,
-the first to take its client id (RELEASE_APP_ID and RELEASE_APP_KEY from
-0.6.1, the first to take them), so `pubrel tag` tags with the app the tag
-ruleset lets through; the repository's own release workflow gets the client
-id and key; `false` leaves it
-out, and a service, which deploys, has none, nor has a content repository,
-which pubrules neither releases nor deploys. A content repository's CI is
-its checks (the managed files in step, and shellcheck on its **/*.sh
-unless `with` gives shellcheck) and, when `with` gives a test, the tests
-job, which runs the checks its own tooling makes; it has no scan. `{"uses": "local"}` calls the
-repository's own .github/workflows/release.yml instead, as pubrel does, so
-a change to its release workflow is tested before it ships.
+only when `with` gives a lint command, such as "make lint". Rust's jobs are
+the ones the Rust crate standard asks for here, from the rules and
+pubrules.json's exceptions, and sync writes each job's required make
+targets into `plan`, so a change to either shows as a change there.
+`release` adds a job calling pubrel's release workflow on pull requests,
+in the queue and on main, after `ci` passed, at the pubrel it names (where
+it names none, the one ci.yml already pins, or else pubrel's latest
+release; the nightly moves it), passing it the release app's
+RELEASE_APP_CLIENT_ID and RELEASE_APP_KEY from pubrel 0.9.0, the first to
+take its client id (RELEASE_APP_ID and RELEASE_APP_KEY from 0.6.1, the
+first to take them), so `pubrel tag` tags with the app the tag ruleset lets
+through; the repository's own release workflow gets the client id and key;
+`false` leaves it out, and a service, which deploys, has none, nor has a
+content repository, which pubrules neither releases nor deploys. A content
+repository's CI is its checks (the managed files in step, and shellcheck
+on its **/*.sh unless `with` gives shellcheck) and, when `with` gives a
+test, the tests job, which runs the checks its own tooling makes; it has
+no scan. `{"uses": "local"}` calls the repository's own
+.github/workflows/release.yml instead, as pubrel does, so a change to its
+release workflow is tested before it ships.
 
 `tools` lists what a Rust repository's functional suite drives: each crate
 is installed from its git repository at its tag, by `cargo install --locked`,
@@ -65,12 +69,12 @@ and the nightly moves each tag to the latest release of that repository.
 `runs-on` names the runners: a label, such as a self-hosted runner scale
 set's, for every job, or an object of labels by job name with "default" for
 the rest, such as {"default": "my-runners", "review": "ubuntu-latest"}. It
-goes to each job pubrules calls as its `runs-on` input, and into the jobs
-pubrules writes itself (tested, passed, site). Rust's test job runs on its
-os-matrix instead. pubrel's release workflow takes it from pubrel 0.7.0,
-which installs Rust on a runner without it; an older pubrel's runs on
-GitHub's runners. Without it nothing is written, and every job runs on
-ubuntu-latest.
+goes into `plan`, and the entry gives it to each job as its `runs-on`
+input, tested and passed included, and to the site job and pubrel's release
+workflow in ci.yml. Rust's test job runs on its os-matrix instead. pubrel's
+release workflow takes it from pubrel 0.7.0, which installs Rust on a
+runner without it; an older pubrel's runs on GitHub's runners. Without it
+every job runs on ubuntu-latest.
 
 With pubrules.json's `"pubtest": {"cassettes": true}`, every job that runs
 the suite (Node's test and browser, Python's functional and browser, Rust's
@@ -87,31 +91,39 @@ pass a suite it could not run. `"cassettes": "DIR"`, which keeps them in
 the repository itself, and no pubtest block, change nothing.
 
 A repository that deploys a static site with a deploy-static action (a
-workflow of its own uses it, or pubrules.json has a `site` block) gets a `site` job in pr.yml (and queue.yml): it builds the site
-(`site.pr_build`, else `site.build`, else nothing) and runs the
-deploy-static its deploy workflow pins, with check-only, on
-`site.check_dir` (else the `dir` that workflow gives it). A site that would
-fail to deploy fails the pull request.
+workflow of its own uses it, or pubrules.json has a `site` block) gets a
+`site` job in ci.yml, on pull requests and in the merge queue: it builds the
+site (`site.pr_build`, else `site.build`, else nothing) and runs the
+deploy-static its deploy workflow pins, with check-only, on `site.check_dir`
+(else the `dir` that workflow gives it). `ci` waits for it and `passed`
+takes its result, so a site that would fail to deploy fails the pull
+request.
 
     "site": {"check_dir": "public", "pr_build": "npm run build:sample",
              "url": "https://example.eu/"}
 
-Each workflow ends in `passed` (the check a ruleset requires, `ci /
-passed`), which passes only when every job it needs succeeded.
+The entry ends in `passed` (the check a ruleset requires, `ci / passed`),
+which passes only when every job succeeded or was skipped because `plan`
+does not run it on that event.
 
-The merge queue runs queue.yml (or pr.yml) on the pull request merged
-into main, and merging moves main to that very commit, so main.yml would
-test it again. It starts instead with `tested` (job-tested.yml), which
-looks for a successful merge_group run of that workflow on the commit:
-found, main skips the jobs the queue ran, and runs the scan (with the queue run's coverage,
-since SonarQube Cloud measures main from a push to it) and the release;
-not found, as without a queue, every job runs as before. The merge queue
-never scans: SonarQube Cloud analyses pull requests and main and refuses
-the queue's gh-readonly-queue branch, the pull request's run scanned the
-change, and main's push scans the merge. A Rust queue.yml has no sonar
-job, and in pr.yml, which the queue runs too, it does not run on
-merge_group, which `passed` takes. Every job
-is named `ci`, so its checks read `ci / test`, `ci / sonar` and so on.
+The merge queue runs ci.yml on the pull request merged into main, and
+merging moves main to that very commit, so the push would test it again.
+Both start instead with `tested` (job-tested.yml), which looks for a
+successful run of ci.yml on a pull request or in the queue on the commit's
+tree: found, the jobs it ran are skipped, and on main the scan runs (with
+that run's coverage, since SonarQube Cloud measures main from a push to it)
+and the release; not found, as without a queue, every job runs as before.
+The merge queue never scans: SonarQube Cloud analyses pull requests and
+main and refuses the queue's gh-readonly-queue branch, the pull request's
+run scanned the change, and main's push scans the merge. Every check reads
+under `ci`: `ci / passed`, and `ci / <job> / <job>` for each job, such as
+`ci / sonar / sonar`.
+
+ci.yml is the only workflow sync writes: it removes the per-event pr.yml,
+queue.yml, main.yml and nightly.yml earlier pubrules wrote, by their
+header, and stops rather than write over a ci.yml of the repository's own.
+`python -m pubrules.ci`, run in pubrules' own checkout, writes the entry
+workflows from JOBS and the job workflows' inputs.
 """
 
 from __future__ import annotations
@@ -446,9 +458,9 @@ def settings(config: dict[str, Any], root: Path) -> dict[str, Any] | None:
     unknown = sorted(set(overrides) - set(table))
     if unknown:
         stop(f"jobs names {', '.join(unknown)}, which {language} has not; it has {', '.join(table)}")
-    # The queue has a workflow of its own only when it runs a job pull
-    # requests do not; else pr.yml runs in the queue too, with the queue's
-    # jobs. Without a queue, its jobs run on pull requests instead.
+    # The queue runs jobs of its own only when it runs a job pull requests
+    # do not; else it runs the pull request's, with the queue's jobs among
+    # them. Without a queue, its jobs run on pull requests instead.
     separate = "queue" in events and any("queue" in on and "pr" not in on for on in jobs.values())
     if not separate:
         events = [e for e in events if e != "queue"]
@@ -523,8 +535,8 @@ def pinned_pubrel(config: dict[str, Any], root: Path) -> str:
     workflows sync last wrote pin, else its latest release (releases.py),
     which the nightly then moves."""
     from .refs import RELEASE_PIN  # noqa: PLC0415
-    for event in EVENTS:
-        written = root / path(event)
+    for name in (PATH, *OLD):
+        written = root / name
         if written.is_file() and is_generated(text := written.read_text(encoding="utf-8")):
             if m := RELEASE_PIN.search(text):
                 return m["version"]
@@ -667,176 +679,155 @@ def flow(values: dict[str, Any]) -> str:
     return json.dumps(values, ensure_ascii=False)
 
 
-# The condition each testing job runs under, on main and in the merge
-# queue: no earlier run already passed on the commit's tree.
-UNTESTED = "needs.tested.outputs.tested != 'true'"
-NO_QUEUE = "github.event_name != 'merge_group'"
+# The GitHub events each of the ci block's events is, in ci.yml and in `plan`.
+GITHUB = {"pr": ("pull_request",), "queue": ("merge_group",), "main": ("push",),
+          "nightly": ("schedule", "workflow_dispatch")}
+# How a job runs on an event, in `plan`: always; only when no earlier run
+# passed on the commit's tree (`tested`); or the scan on main, after the
+# tests or in their place, reading the coverage of the run that ran them.
+RUN, UNTESTED, SCAN = "run", "untested", "scan"
+PATH = ".github/workflows/ci.yml"
+# The per-event workflows pubrules 0.51.0 and before wrote: sync removes them.
+OLD = tuple(f".github/workflows/{event}.yml" for event in EVENTS)
+# The entry workflow of each kind, in pubrules: the one ci.yml calls.
+ENTRY = {kind: f"{kind}-ci.yml" for kind in JOBS}
 
 
 def queued(ci: dict[str, Any]) -> str:
-    """The event whose workflow the merge queue runs."""
+    """The ci block's event whose jobs the merge queue runs."""
     return "queue" if "queue" in ci["events"] else "pr"
 
 
-def tested_job(ci: dict[str, Any]) -> str:
-    return ("  # Whether an earlier run already passed on this commit's tree: then the\n"
-            "  # jobs it ran are skipped, and nothing here tests less than it did.\n"
-            "  tested:\n    name: ci\n"
-            f"    uses: {ci['owner']}/pubrules/.github/workflows/job-tested.yml"
-            f"@{ref(__version__, ci['commit'])}\n"
-            f"    with: {flow({'workflow': path(queued(ci)), **runs_with(ci, 'tested')})}\n"
-            "    permissions:\n      actions: read\n      contents: read\n")
-
-
-def runs_with(ci: dict[str, Any], name: str) -> dict[str, str]:
-    """The `runs-on` input of a job pubrules calls, where the ci block gives
-    it a runner; nothing else, so the job keeps its default."""
-    label = runner(ci, name)
-    return {"runs-on": label} if label else {}
-
-
-def trigger(ci: dict[str, Any], event: str) -> str:
-    """What starts one event's workflow: pr.yml's runs in the merge queue
-    too when the queue has none of its own."""
-    out = TRIGGERS[event].replace("CRON", ci["cron"])
-    if event == "pr" and queued(ci) == "pr":
-        out += TRIGGERS["queue"]
-    return out
-
-
-def workflow(ci: dict[str, Any], event: str) -> str:
-    """The text of one event's workflow."""
+def plan_of(ci: dict[str, Any]) -> dict[str, Any]:
+    """What the entry workflow runs, as data, so every decision stays here:
+    for each GitHub event the jobs it runs and how (RUN, UNTESTED, SCAN),
+    `tested` among them where it first asks whether an earlier run passed
+    on the commit's tree; Rust's required make targets by job; and the
+    runner of each job the ci block gives one."""
+    events = ci["events"]
+    on: dict[str, dict[str, str]] = {}
+    for event in events:
+        on[event] = {name: RUN for name, runs in ci["jobs"].items() if event in runs}
+    # The merge queue runs the pull request's jobs where it has none of its
+    # own, each only when the pull request's run did not already pass the
+    # same tree, and never the scan, which SonarQube Cloud refuses there.
+    if "pr" in events and "queue" not in events:
+        on["queue"] = {"tested": RUN, **{name: UNTESTED for name in on["pr"] if name not in NOT_QUEUED}}
+    # Main skips what the queue's run passed on the very commit main moved
+    # to, and scans either way.
+    if "main" in events and "pr" in events:
+        main: dict[str, str] = {"tested": RUN}
+        for name in on["main"]:
+            main[name] = SCAN if name in NOT_QUEUED else (
+                UNTESTED if queued(ci) in ci["jobs"][name] else RUN)
+        on["main"] = main
     table = JOBS[ci["language"]]
-    names = [name for name, on in ci["jobs"].items() if event in on]
-    # Main takes an earlier run of the queue's workflow on the same tree, and
-    # so does the queue, where it runs pr.yml itself: a pull request up to
-    # date with main merges as the very files its own run tested.
-    shortcut = (event == "main" and "pr" in ci["events"]) or (event == "pr" and queued(ci) == "pr")
-    out = [HEADER, f"name: {event}\n\non:\n", trigger(ci, event),
-           "\npermissions:\n  contents: read\n\njobs:\n"]
-    if shortcut:
-        out.append(tested_job(ci))
-    for name in names:
-        job = table[name]
-        given = {**job.defaults, **{i: ci["with"][i] for i in job.inputs if i in ci["with"]},
-                 **job.fixed}
-        if "required" in job.internal:
-            given["required"] = " ".join(ci["targets"][job.standard])
-        if "tools" in job.internal and ci["tools"]:
-            given["tools"] = json.dumps(ci["tools"])
-        if "layout" in job.internal and ci["layout"]:
-            given["layout"] = ci["layout"]
-        data = job.suite and ci["data-repo"]
-        if data:
-            given["data-repo"] = True
-        if not job.matrix:
-            given.update(runs_with(ci, name))
-        needs = [n for n in job.needs if n in names]
-        # On main, a job the queue ran waits to hear whether it passed.
-        # In the queue, a tree its pull request already passed is not scanned
-        # again either: main's push scans it, with that run's coverage.
-        skips = shortcut and (queued(ci) in ci["jobs"][name] or (name == "sonar" and event != "main"))
-        if skips or (shortcut and name == "sonar"):
-            needs = ["tested", *needs]
-        first = name == names[0] and not shortcut
-        out.append(f"{'' if first else chr(10)}  {name}:\n    name: ci\n")
-        if needs:
-            out.append(f"    needs: [{', '.join(needs)}]\n")
-        scan = shortcut and name == "sonar" and event == "main"
-        if scan:
-            # The scan runs either way, after the tests or in their place.
-            out.append("    if: ${{ !failure() && !cancelled() }}\n")
-            given["coverage-run"] = "${{ needs.tested.outputs.run-id }}"
-        elif skips and name in NOT_QUEUED and event == "pr":
-            # pr.yml runs in the merge queue too: there, never.
-            out.append(f"    if: ${{{{ {NO_QUEUE} && {UNTESTED} }}}}\n")
-        elif skips:
-            out.append(f"    if: ${{{{ {UNTESTED} }}}}\n")
-        out.append(f"    uses: {ci['owner']}/pubrules/.github/workflows/{job.workflow}"
-                   f"@{ref(__version__, ci['commit'])}\n")
-        if scan:
-            # pull-requests: so the sonar job can read the label (sonar-down)
-            # of the pull request merged into the commit it scans.
-            out.append("    permissions:\n      actions: read\n      contents: read\n      pull-requests: read\n")
-        elif name == "sonar":
-            # The same, for the pull request the run is for.
-            out.append("    permissions:\n      contents: read\n      pull-requests: read\n")
-        if given:
-            out.append(f"    with: {flow(given)}\n")
+    required = {name: " ".join(ci["targets"][table[name].standard]) for name in ci["jobs"]
+                if "required" in table[name].internal}
+    runners = {name: label for name in ("tested", *ci["jobs"], "passed")
+               if not (name in table and table[name].matrix) and (label := runner(ci, name))}
+    return {"on": {github: on[event] for event in EVENTS if event in on for github in GITHUB[event]},
+            **({"required": required} if required else {}),
+            **({"runs-on": runners} if runners else {})}
+
+
+def ci_inputs(ci: dict[str, Any]) -> dict[str, Any]:
+    """The entry's inputs ci.yml gives besides `plan`: the ci block's `with`,
+    and what pubrules gives (the scan's layout, Rust's tools, the data
+    repository)."""
+    table = JOBS[ci["language"]]
+    given = dict(ci["with"])
+    internal = {i for name in ci["jobs"] for i in table[name].internal}
+    if "layout" in internal and ci["layout"]:
+        given["layout"] = ci["layout"]
+    if "tools" in internal and ci["tools"]:
+        given["tools"] = json.dumps(ci["tools"])
+    if ci["data-repo"] and any(table[name].suite for name in ci["jobs"]):
+        given["data-repo"] = True
+    return given
+
+
+def ci_workflow(ci: dict[str, Any]) -> str:
+    """The text of ci.yml: every event the ci block runs on, one job calling
+    this pubrules' entry workflow for the repository's kind with `plan`, the
+    one pin of pubrules there is, and the jobs that are not pubrules':
+    pubrel's release and the site check."""
+    table = JOBS[ci["language"]]
+    events = ci["events"]
+    triggers = "".join(TRIGGERS[event].replace("CRON", ci["cron"]) for event in EVENTS
+                       if event in events or (event == "queue" and "pr" in events))
+    out = [HEADER, "name: ci\n\non:\n", triggers,
+           "\npermissions:\n  contents: read\n\n"
+           "# A pull request's new commit cancels its run in progress; a run on any\n"
+           "# other event is never cancelled, nor replaced while it waits.\n"
+           "concurrency:\n"
+           "  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number)"
+           " || format('ci-{0}', github.run_id) }}\n"
+           "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n\njobs:\n"]
+    site_checked = bool(ci["site"]) and any(e in events or (e == "queue" and "pr" in events) for e in SITE_EVENTS)
+    if site_checked:
+        out.append(site_job(ci))
+    given = {"plan": None, **ci_inputs(ci)}
+    if site_checked:
+        given["before"] = "${{ toJSON(needs) }}"
+    secrets = {**({"SONAR_TOKEN": "${{ secrets.SONAR_TOKEN }}"} if any(table[n].secrets for n in ci["jobs"]) else {}),
+               **(DATA_SECRETS if given.get("data-repo") else {})}
+    out.append(
+        f"{chr(10) if site_checked else ''}"
+        "  # pubrules' CI for this kind of repository: the jobs `plan` names for\n"
+        "  # each event, each pubrules' own reusable workflow at the same commit,\n"
+        "  # and `passed` (ci / passed), the check a ruleset requires.\n"
+        "  ci:\n"
+        + ("    needs: site\n    if: ${{ !cancelled() }}\n" if site_checked else "")
+        + f"    uses: {ci['owner']}/pubrules/.github/workflows/{ENTRY[ci['language']]}"
+        f"@{ref(__version__, ci['commit'])}\n"
+        "    with:\n"
+        "      plan: |\n"
+        + "".join(f"        {line}\n" for line in json.dumps(plan_of(ci), indent=2).splitlines())
+        + "".join(f"      {key}: {json.dumps(value, ensure_ascii=False)}\n"
+                  for key, value in given.items() if key != "plan")
         # By name, not `secrets: inherit`: GitHub hands inherited secrets
         # only to a reusable workflow of the caller's own owner, and drops
         # them without a word for pubrules', once the two owners differ.
-        secrets = {**({"SONAR_TOKEN": "${{ secrets.SONAR_TOKEN }}"} if job.secrets else {}),
-                   **(DATA_SECRETS if data else {})}
-        if secrets:
-            out.append(f"    secrets: {{ {', '.join(f'{k}: {v!r}' for k, v in secrets.items())} }}\n")
-    if ci["site"] and event in SITE_EVENTS:
-        names = [*names, "site"]
-        out.append(site_job(ci))
-    if shortcut and event == "pr" and any(n in NOT_QUEUED for n in names):
-        out.append(
-            "\n  # The one check a ruleset requires: it passes only when every job\n"
-            "  # above succeeded or, where an earlier run already passed on the\n"
-            "  # commit's tree, was skipped for it, or is the scan, which the merge\n"
-            "  # queue never runs. None is skipped for not being asked for.\n"
-            "  passed:\n    name: ci / passed\n    if: always()\n"
-            f"    needs: [{', '.join(['tested', *names])}]\n    runs-on: {runner(ci, 'passed') or 'ubuntu-latest'}\n"
-            "    steps:\n"
-            "      - run: |\n          echo \"$RESULTS\"\n"
-            "          echo \"$RESULTS\" | jq -e --arg tested \"$TESTED\" --arg event \"$EVENT\" '.tested.result == \"success\"\n"
-            "            and all(to_entries[]; .value.result == \"success\" or (.value.result == \"skipped\"\n"
-            f"              and ($tested == \"true\" or (.key == \"{NOT_QUEUED[0]}\" and $event == \"merge_group\"))))'"
-            " > /dev/null\n"
-            "        env: { RESULTS: '${{ toJSON(needs) }}', TESTED: '${{ needs.tested.outputs.tested }}', "
-            "EVENT: '${{ github.event_name }}' }\n")
-    elif shortcut:
-        out.append(
-            "\n  # The one check a ruleset requires: it passes only when every job\n"
-            "  # above succeeded or, where an earlier run already passed on the\n"
-            "  # commit's tree, was skipped for it. None is skipped for not being asked for.\n"
-            "  passed:\n    name: ci / passed\n    if: always()\n"
-            f"    needs: [{', '.join(['tested', *names])}]\n    runs-on: {runner(ci, 'passed') or 'ubuntu-latest'}\n"
-            "    steps:\n"
-            "      - run: |\n          echo \"$RESULTS\"\n"
-            "          echo \"$RESULTS\" | jq -e --arg tested \"$TESTED\" '.tested.result == \"success\"\n"
-            "            and all(.[]; .result == \"success\" or (.result == \"skipped\" and $tested == \"true\"))'"
-            " > /dev/null\n"
-            "        env: { RESULTS: '${{ toJSON(needs) }}', TESTED: '${{ needs.tested.outputs.tested }}' }\n")
-    else:
-        out.append(
-            "\n  # The one check a ruleset requires: it passes only when every job\n"
-            "  # above succeeded. None of them is ever skipped for not being asked for.\n"
-            "  passed:\n    name: ci / passed\n    if: always()\n"
-            f"    needs: [{', '.join(names)}]\n    runs-on: {runner(ci, 'passed') or 'ubuntu-latest'}\n    steps:\n"
-            "      - run: |\n          echo \"$RESULTS\"\n"
-            "          echo \"$RESULTS\" | jq -e 'all(.[]; .result == \"success\")' > /dev/null\n"
-            "        env: { RESULTS: '${{ toJSON(needs) }}' }\n")
-    # A job skipped upstream skips the release too, unless it says otherwise.
-    after = ("    if: ${{ !cancelled() && needs.passed.result == 'success' }}\n"
-             if shortcut else "")
+        + (f"    secrets: {{ {', '.join(f'{k}: {v!r}' for k, v in secrets.items())} }}\n" if secrets else "")
+        # actions: to read an earlier run (tested) and its coverage (the
+        # scan); pull-requests: for the scan to read a pull request's label.
+        + "    permissions:\n      actions: read\n      contents: read\n      pull-requests: read\n")
     release = ci["release"]
-    if release and event in RELEASE_EVENTS and release.get("local"):
-        out.append(
-            "\n  # The repository's own release workflow, built from this checkout,\n"
-            "  # so a change to it is tested here before a release carries it to\n"
-            "  # anyone else.\n"
-            "  release:\n    needs: passed\n" + after + "    uses: ./.github/workflows/release.yml\n"
-            + (f"    with: {flow(release['with'])}\n" if release["with"] else "")
-            + RELEASE_SECRETS
-            + "    permissions:\n      contents: write\n")
-    elif release and event in RELEASE_EVENTS:
-        pubrel = release["pubrel"]
-        out.append(
-            "\n  # pubrel's release workflow: on a pull request, a code change records\n"
-            "  # what it changes and a release is the bump its changes require; on\n"
-            "  # main, a published version is tagged and released.\n"
-            "  release:\n    needs: passed\n" + after +
-            f"    uses: {ci['owner']}/pubrel/.github/workflows/release.yml"
-            f"@{ref(pubrel, release['commit'])}\n"
-            f"    with: {flow({'pubrel-version': f'v{pubrel}', **release['with'], **release_runner(ci, pubrel)})}\n"
-            + release_secrets(pubrel)
-            + "    permissions:\n      contents: write\n")
+    if release and any(event in events for event in RELEASE_EVENTS):
+        nightly = "nightly" in events
+        condition = ("    if: ${{ !cancelled() && needs.ci.result == 'success'"
+                     + (" && github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'"
+                        if nightly else "") + " }}\n")
+        if release.get("local"):
+            out.append(
+                "\n  # The repository's own release workflow, built from this checkout,\n"
+                "  # so a change to it is tested here before a release carries it to\n"
+                "  # anyone else.\n"
+                "  release:\n    needs: ci\n" + condition + "    uses: ./.github/workflows/release.yml\n"
+                + (f"    with: {flow(release['with'])}\n" if release["with"] else "")
+                + RELEASE_SECRETS
+                + "    permissions:\n      contents: write\n")
+        else:
+            pubrel = release["pubrel"]
+            out.append(
+                "\n  # pubrel's release workflow: on a pull request, a code change records\n"
+                "  # what it changes and a release is the bump its changes require; on\n"
+                "  # main, a published version is tagged and released.\n"
+                "  release:\n    needs: ci\n" + condition +
+                f"    uses: {ci['owner']}/pubrel/.github/workflows/release.yml"
+                f"@{ref(pubrel, release['commit'])}\n"
+                f"    with: {flow({'pubrel-version': f'v{pubrel}', **release['with'], **release_runner(ci, pubrel)})}\n"
+                + release_secrets(pubrel)
+                + "    permissions:\n      contents: write\n")
     return "".join(out)
+
+
+def runs_with(ci: dict[str, Any], name: str) -> dict[str, str]:
+    """The `runs-on` input of a job ci.yml calls, where the ci block gives
+    it a runner; nothing else, so the job keeps its default."""
+    label = runner(ci, name)
+    return {"runs-on": label} if label else {}
 
 
 def release_runner(ci: dict[str, Any], pubrel: str) -> dict[str, str]:
@@ -847,22 +838,190 @@ def release_runner(ci: dict[str, Any], pubrel: str) -> dict[str, str]:
 
 
 def site_job(ci: dict[str, Any]) -> str:
-    """The pull request's site job: the site built as it is for a deploy,
-    and checked by the deploy-static its deploy workflow pins, which deploys nothing."""
+    """The site job: the site built as it is for a deploy, and checked by the
+    deploy-static its deploy workflow pins, which deploys nothing, on a pull
+    request and in the merge queue. `passed` takes its result."""
     s = ci["site"]
     build = s.get("pr_build") or s.get("build")
     given = {"dir": s["check_dir"], "check-only": "true", **({"site-url": s["url"]} if "url" in s else {})}
-    return ("\n  # The site as deploy-static checks it before a deploy, so a site that\n"
+    return ("  # The site as deploy-static checks it before a deploy, so a site that\n"
             "  # would fail to deploy fails the pull request. It deploys nothing.\n"
-            f"  site:\n    name: ci / site\n    runs-on: {runner(ci, 'site') or 'ubuntu-latest'}\n    steps:\n"
+            f"  site:\n    name: ci / site\n"
+            "    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'\n"
+            f"    runs-on: {runner(ci, 'site') or 'ubuntu-latest'}\n    steps:\n"
             f"      - uses: {CHECKOUT}\n"
             + (f"      - run: {json.dumps(build)}\n" if build else "")
             + f"      - uses: {s['uses']}\n"
             f"        with: {flow(given)}\n")
 
 
-def path(event: str) -> str:
-    return f".github/workflows/{event}.yml"
+# What each kind's entry workflow is for, in its header.
+ENTRY_FOR = {"node": "a Node utility", "python": "a Python utility", "rust": "a Rust crate",
+             "service": "a service, which deploys rather than releases",
+             "content": "a content repository, which pubrules neither releases nor deploys"}
+ENTRY_HEADER = ("# Written by `python -m pubrules.ci` from the job table in src/pubrules/ci.py\n"
+                "# and the inputs of the job workflows it calls. Do not edit: change those\n"
+                "# and run it again.\n")
+ON = "fromJSON(inputs.plan).on[github.event_name]"
+
+
+def scalar(value: Any) -> str:
+    """A YAML scalar: true/false, a number, or a double-quoted string."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return str(value)
+    return json.dumps(value, ensure_ascii=False)
+
+
+def declaration(name: str, spec: dict[str, Any], default: Any = None) -> str:
+    """One input's declaration, on one line. An input its job requires (the
+    browser test, the lint command) is optional here: without it `plan`
+    does not run that job."""
+    parts = [f"type: {spec.get('type', 'string')}"]
+    if spec.get("required") and default is None and "default" not in spec:
+        default = ""
+    if default is not None or "default" in spec:
+        parts.append(f"default: {scalar(spec.get('default') if default is None else default)}")
+    if spec.get("description"):
+        parts.append(f"description: {scalar(spec['description'])}")
+    return f"      {name}: {{ {', '.join(parts)} }}\n"
+
+
+def entry(kind: str, declared: dict[str, dict[str, dict[str, dict[str, Any]]]]) -> str:
+    """The text of a kind's entry workflow (ENTRY), which ci.yml calls with
+    `plan`: every job of the kind's table, each run only where `plan` says,
+    each its own job workflow by `./`, which GitHub resolves to this entry's
+    own commit, so one pin of pubrules calls all of them. `declared` holds
+    each job workflow's `workflow_call` inputs and secrets, by file name.
+
+    An input is declared once with the default of the first job that takes
+    it (or the kind's default); a later job whose own default differs is
+    given that default where ci.yml gives the input empty."""
+    table = JOBS[kind]
+    inputs: dict[str, str] = {}
+    defaults: dict[str, Any] = {}
+    secrets: dict[str, str] = {}
+    for job in table.values():
+        own = declared[job.workflow]
+        for name in (*job.inputs, *(i for i in job.internal if i in ("tools", "data-repo", "layout"))):
+            if name in inputs:
+                continue
+            spec = own["inputs"][name]
+            default = job.defaults.get(name)
+            inputs[name] = declaration(name, spec, default)
+            defaults[name] = spec.get("default") if default is None else default
+        for name, spec in own.get("secrets", {}).items():
+            secrets.setdefault(name, f"      {name}: {{ required: false, description: {scalar(spec.get('description', ''))} }}\n")
+    out = [ENTRY_HEADER,
+           f"#\n# The CI of {ENTRY_FOR[kind]}, as the ci.yml `pubrules sync` writes from\n"
+           "# pubrules.json's ci block calls it: one pin of pubrules per repository.\n"
+           "# `plan` says, for each event (github.event_name), which jobs run and how:\n"
+           "# \"run\" always; \"untested\" only when no earlier run passed on the commit's\n"
+           "# tree (the tested job says); \"scan\" (the scan on main) after the tests or\n"
+           "# in their place, reading the coverage of the run that ran them. A job\n"
+           "# `plan` does not name for the event is skipped, and `passed` takes that\n"
+           "# skip; it fails on any other.\n"
+           f"name: {ENTRY[kind][:-4]}\n\non:\n  workflow_call:\n    inputs:\n"
+           "      plan: { type: string, required: true, description: \"What runs on each event, as JSON: pubrules sync writes it from the ci block (src/pubrules/ci.py, plan_of).\" }\n"
+           "      before: { type: string, default: '{}', description: \"The results of the caller's jobs this one waits for, such as its site check, as toJSON(needs): passed fails when one failed.\" }\n",
+           *inputs.values()]
+    if secrets:
+        out.append("    secrets:\n")
+        out.extend(secrets.values())
+    out.append(
+        "\njobs:\n"
+        "  # Whether an earlier run already passed on this commit's tree: then the\n"
+        "  # jobs it ran are skipped, and nothing here tests less than it did.\n"
+        "  tested:\n"
+        f"    if: {ON}.tested == '{RUN}'\n"
+        "    uses: ./.github/workflows/job-tested.yml\n"
+        "    with:\n"
+        f"      workflow: {PATH}\n"
+        "      runs-on: ${{ fromJSON(inputs.plan).runs-on.tested || 'ubuntu-latest' }}\n"
+        "    permissions:\n      actions: read\n      contents: read\n")
+    for name, job in table.items():
+        on = f"{ON}.{name}"
+        out.append(
+            f"\n  {name}:\n"
+            f"    needs: [{', '.join(['tested', *job.needs])}]\n"
+            f"    if: ${{{{ !failure() && !cancelled() && ({on} == '{RUN}' || {on} == '{SCAN}'"
+            f" || ({on} == '{UNTESTED}' && needs.tested.outputs.tested != 'true')) }}}}\n"
+            f"    uses: ./.github/workflows/{job.workflow}\n")
+        given: dict[str, str] = {}
+        for i in job.inputs:
+            own = declared[job.workflow]["inputs"][i].get("default")
+            own = job.defaults.get(i, own)
+            if own != defaults[i] and isinstance(own, str) and own:
+                given[i] = f"${{{{ inputs.{i} || {scalar(own).replace(chr(34), chr(39))} }}}}"
+            else:
+                given[i] = f"${{{{ inputs.{i} }}}}"
+        given.update({k: scalar(v) for k, v in job.fixed.items()})
+        for i in job.internal:
+            if i == "required":
+                given[i] = f"${{{{ fromJSON(inputs.plan).required.{name} }}}}"
+            elif i in ("tools", "data-repo", "layout"):
+                given[i] = f"${{{{ inputs.{i} }}}}"
+            elif i == "coverage-run":
+                given[i] = f"${{{{ {on} == '{SCAN}' && needs.tested.outputs.run-id || '' }}}}"
+        if not job.matrix:
+            given["runs-on"] = f"${{{{ fromJSON(inputs.plan).runs-on.{name} || 'ubuntu-latest' }}}}"
+        if given:
+            out.append("    with:\n" + "".join(f"      {k}: {v}\n" for k, v in given.items()))
+        own_secrets = declared[job.workflow].get("secrets", {})
+        if own_secrets:
+            out.append("    secrets:\n" + "".join(f"      {s}: ${{{{ secrets.{s} }}}}\n" for s in own_secrets))
+        if name in NOT_QUEUED:
+            # The scan reads the coverage of another run (actions), and the
+            # label of the pull request it scans (pull-requests).
+            out.append("    permissions:\n      actions: read\n      contents: read\n      pull-requests: read\n")
+        else:
+            out.append("    permissions:\n      contents: read\n")
+    names = ["tested", *table]
+    out.append(
+        "\n  # The one check a ruleset requires (ci / passed): it passes only when\n"
+        "  # every job succeeded, or was skipped because `plan` does not run it on\n"
+        "  # this event, or, where an earlier run already passed on the commit's\n"
+        "  # tree, because it ran there; and when every job of the caller's it\n"
+        "  # waited for (`before`) succeeded or was skipped.\n"
+        "  passed:\n    if: always()\n"
+        f"    needs: [{', '.join(names)}]\n"
+        "    runs-on: ${{ fromJSON(inputs.plan).runs-on.passed || 'ubuntu-latest' }}\n"
+        "    permissions: {}\n"
+        "    steps:\n"
+        "      - run: |\n"
+        "          echo \"$RESULTS\"\n"
+        "          jq -n -e --argjson results \"$RESULTS\" --argjson before \"$BEFORE\" --argjson plan \"$PLAN\" \\\n"
+        "            --arg event \"$EVENT\" --arg tested \"$TESTED\" '\n"
+        "            ($plan.on[$event] // {}) as $on\n"
+        "            | all($results | to_entries[]; .value.result == \"success\"\n"
+        "                or (.value.result == \"skipped\" and ($on[.key] == null\n"
+        f"                    or ($on[.key] == \"{UNTESTED}\" and $tested == \"true\"))))\n"
+        "              and all($before[]; .result == \"success\" or .result == \"skipped\")' > /dev/null\n"
+        "        env:\n"
+        "          RESULTS: ${{ toJSON(needs) }}\n"
+        "          BEFORE: ${{ inputs.before }}\n"
+        "          PLAN: ${{ inputs.plan }}\n"
+        "          EVENT: ${{ github.event_name }}\n"
+        "          TESTED: ${{ needs.tested.outputs.tested }}\n")
+    return "".join(out)
+
+
+def declarations(root: Path) -> dict[str, dict[str, dict[str, dict[str, Any]]]]:
+    """Each job workflow's workflow_call inputs and secrets, by file name,
+    from the checkout of pubrules at `root`."""
+    import yaml  # noqa: PLC0415
+    out = {}
+    for path in sorted((root / ".github" / "workflows").glob("job-*.yml")):
+        call = (yaml.safe_load(path.read_text(encoding="utf-8")).get(True) or {}).get("workflow_call") or {}
+        out[path.name] = {"inputs": call.get("inputs") or {}, "secrets": call.get("secrets") or {}}
+    return out
+
+
+def entries(root: Path) -> list[tuple[str, str]]:
+    """Every kind's entry workflow, by path, from the checkout of pubrules at `root`."""
+    declared = declarations(root)
+    return [(f".github/workflows/{ENTRY[kind]}", entry(kind, declared)) for kind in JOBS]
 
 
 INTEGRATIONS = "integrations.json"
@@ -875,6 +1034,8 @@ CLIENT_ID_SECRET = {"name": "DATA_APP_CLIENT_ID",
                     "reason": "The Sustenaut data reader GitHub App's client id, for actions/create-github-app-token's "
                               "client-id (github.app-token, declared)"}
 SERVICE_NEEDS = ".github/workflows/service-needs.yml"  # service_needs.CALLER
+# ci.yml giving the entry data-repo: its suite reads the data repository.
+DATA_REPO_GIVEN = re.compile(r"^\s+data-repo: true$", re.M)
 
 
 def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = frozenset()) -> tuple[str, str] | None:
@@ -887,8 +1048,9 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
     integrations.json, or one that isn't JSON, which the scan reports itself. A path
     already listed, by name or by a pattern, leaves the file as it is, byte for byte;
     nothing else is taken out, since something else may need it, but for the paths this
-    sync removes (`gone`, such as the go-live caller service-needs replaced), which come
-    out of the OIDC use, so one sync leaves the file as the scan wants it.
+    sync removes (`gone`, such as the go-live caller service-needs replaced, or the
+    per-event workflows ci.yml replaced), which come out of every use, so one sync
+    leaves the file as the scan wants it.
 
     The one path moved: the with-secrets pubrules writes runs `./pubsec run` and
     no longer calls bws, so the scan calls a Bitwarden use declared on it stale. Where
@@ -924,10 +1086,10 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
                 and not any(name == p or fnmatch(name, p) for p in oidc)]
     # The suite's jobs that mint the data reader app's token to read the data repository.
     tokens = [p for u in uses if u.get("plugin") == APP_TOKEN for p in u.get("paths") or [] if isinstance(p, str)]
-    reader = [name for name, body in wanted if name.startswith(".github/workflows/") and '"data-repo": true' in body
+    reader = [name for name, body in wanted if name.startswith(".github/workflows/") and DATA_REPO_GIVEN.search(body)
               and not any(name == p or fnmatch(name, p) for p in tokens)]
     others = data.get("other_secrets", [])
-    client_id = (any('"data-repo": true' in body for name, body in wanted if name.startswith(".github/workflows/"))
+    client_id = (any(DATA_REPO_GIVEN.search(body) for name, body in wanted if name.startswith(".github/workflows/"))
                  and isinstance(others, list)
                  and not any(isinstance(e, dict) and e.get("name") == CLIENT_ID_SECRET["name"] for e in others))
     if client_id:
@@ -935,7 +1097,7 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
         moved = True
     for use in uses:
         paths = use.get("paths")
-        if use.get("plugin") == OIDC and isinstance(paths, list) and set(paths) & gone:
+        if isinstance(paths, list) and set(paths) & gone:
             use["paths"] = [p for p in paths if p not in gone]
             moved = True
     if not missing and not moved and not identity and not reader:
@@ -953,6 +1115,8 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
 
 
 REVIEW_LICENSES = ".github/dependency-review-licenses.txt"
+# ci.yml's plan running the review job on some event.
+REVIEWED = re.compile(r'^\s+"review": "', re.M)
 CALLED = re.compile(r"""^[ \t-]*uses:[ \t]*['"]?(?P<owner>[A-Za-z0-9-]+)/(?P<path>[^@\s'"]+)@""", re.M)
 
 
@@ -965,7 +1129,7 @@ def review_licenses(config: dict[str, Any], root: Path, wanted: list[tuple[str, 
     no wildcard, so each is named; the job keeps only the owner's. A workflow this
     sync removes (`gone`) calls nothing any more."""
     bodies = {p: b for p, b in wanted if p.startswith(".github/workflows/")}
-    if not any("/job-review.yml@" in b for b in bodies.values()):
+    if not any("/job-review.yml@" in b or REVIEWED.search(b) for b in bodies.values()):
         return None
     for found in sorted((root / ".github" / "workflows").glob("*.y*ml")):
         if f".github/workflows/{found.name}" not in gone:
@@ -979,18 +1143,25 @@ def review_licenses(config: dict[str, Any], root: Path, wanted: list[tuple[str, 
 
 
 def generated(config: dict[str, Any], root: Path) -> list[tuple[str, str]]:
-    """Each workflow pubrules writes, by path: none without a ci block."""
+    """The workflow pubrules writes, by path: ci.yml, or none without a ci
+    block. A ci.yml of the repository's own stops sync, which would
+    otherwise write over it."""
     ci = settings(config, root)
     if ci is None:
         return []
+    held = root / PATH
+    if held.is_file() and not is_generated(held.read_text(encoding="utf-8")):
+        sys.exit(f"pubrules: {PATH} is the repository's own, and pubrules.json's ci block writes it now: "
+                 "move what it runs that the ci block does not into a workflow of another name, "
+                 "delete it, and run `pubrules sync`")
     ci["owner"] = owner(config)
     ci["commit"] = release_commit()
     if ci["release"] and not ci["release"].get("local"):
         from .refs import pubrel_commit  # noqa: PLC0415
-        written = "".join((root / path(e)).read_text(encoding="utf-8") for e in EVENTS
-                          if (root / path(e)).is_file())
+        written = "".join((root / p).read_text(encoding="utf-8") for p in (PATH, *OLD)
+                          if (root / p).is_file())
         ci["release"]["commit"] = pubrel_commit(ci["release"]["pubrel"], written, ci["owner"])
-    return [(path(event), workflow(ci, event)) for event in ci["events"]]
+    return [(PATH, ci_workflow(ci))]
 
 
 def is_generated(text: str) -> bool:
@@ -998,18 +1169,43 @@ def is_generated(text: str) -> bool:
 
 
 def leftovers(config: dict[str, Any], root: Path) -> list[str]:
-    """Workflows the generated ones replace: a hand-written ci.yml, and a
-    generated one for an event the ci block no longer runs."""
-    ci = settings(config, root)
-    if ci is None:
+    """The workflows ci.yml replaces, which sync removes: the per-event ones
+    (pr.yml, queue.yml, main.yml, nightly.yml) an earlier pubrules wrote, and
+    only those, by sync's header."""
+    if config.get("ci") is None:
+        return []
+    return [p for p in OLD if (root / p).is_file() and is_generated((root / p).read_text(encoding="utf-8"))]
+
+
+
+# A workflow_run trigger on the workflow named main, which main.yml was.
+MAIN_RUN = re.compile(r"(\bworkflows:[ \t]*\[[ \t]*)(['\"]?)main\2([ \t]*\])")
+
+
+def moved_triggers(config: dict[str, Any], root: Path) -> list[tuple[str, str]]:
+    """The repository's own workflows that run after a run of main.yml (a
+    workflow_run on the workflow named main, such as a deploy or a wheel
+    upload), as they must read now that ci.yml, named ci, runs main's jobs:
+    on ci in its place, so one sync leaves nothing waiting on a workflow
+    that is gone. A workflow sync writes is left to sync."""
+    folder = root / ".github" / "workflows"
+    if config.get("ci") is None or not folder.is_dir():
         return []
     out = []
-    old = root / ".github" / "workflows" / "ci.yml"
-    if old.exists():
-        out.append(".github/workflows/ci.yml")
-    for event in EVENTS:
-        target = root / path(event)
-        if event not in ci["events"] and target.exists() and is_generated(
-                target.read_text(encoding="utf-8")):
-            out.append(path(event))
+    for path in sorted(folder.glob("*.y*ml")):
+        name = f".github/workflows/{path.name}"
+        text = path.read_text(encoding="utf-8")
+        if name in OLD or is_generated(text) or "workflow_run" not in text:
+            continue
+        moved = MAIN_RUN.sub(r"\1\2ci\2\3", text)
+        if moved != text:
+            out.append((name, moved))
     return out
+
+if __name__ == "__main__":
+    # Writes each kind's entry workflow from the job table, in the pubrules
+    # checkout this runs in.
+    here = Path.cwd()
+    for name, text in entries(here):
+        (here / name).write_text(text, encoding="utf-8")
+        print(f"wrote    {name}")

@@ -18,8 +18,8 @@ Each check belongs to a rule the standard tags `pubrules conform`:
   name: its label is public in every release it signs.
 
 It also checks, without an exception possible, that every workflow calling
-pubrules' `rust-ci.yml`, or the `job-rust-*.yml` jobs a ci block's
-generated workflows call, pins the pubrules this repository's lock pins, so the
+pubrules' `rust-ci.yml` (the entry a ci block's generated ci.yml calls), or a
+`job-rust-*.yml` job, pins the pubrules this repository's lock pins, so the
 workflow and the standard it enforces never drift apart.
 
 Exceptions are declared in `pubrules.json`, each with a rule ID, a reason, and

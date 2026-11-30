@@ -8,7 +8,7 @@ Feature: A content repository is one pubrules neither releases nor deploys
     Given an empty repository
     When I run pubrules "init" "--kind=content"
     Then it succeeds
-    And the repository has "pubrules", "AGENTS.md", "tests/requirements-pubrules.txt", "tests/install-lock", "tests/requirements.txt", ".github/workflows/pr.yml", ".github/workflows/main.yml"
+    And the repository has "pubrules", "AGENTS.md", "tests/requirements-pubrules.txt", "tests/install-lock", "tests/requirements.txt", ".github/workflows/ci.yml"
     And the file "with-secrets" does not exist
     And the file "with-secrets.json" does not exist
     And the file "pubsec" does not exist
@@ -29,21 +29,25 @@ Feature: A content repository is one pubrules neither releases nor deploys
     Given a content repository whose ci block is '{}'
     When I run pubrules "sync"
     Then it succeeds
-    And "pr.yml" runs the jobs "tested, checks, passed"
-    And "main.yml" runs the jobs "tested, checks, passed"
-    And in "pr.yml" the "checks" job calls "job-service-checks.yml" with "shellcheck" "**/*.sh"
-    And "pr.yml" has no release
+    And ci calls the entry "content-ci.yml"
+    And on "pull_request" ci runs the jobs "checks, passed"
+    And on "push" ci runs the jobs "tested, checks, passed"
+    And the entry gives its "checks" job "shellcheck" "${{ inputs.shellcheck }}"
+    And the entry takes "shellcheck", "**/*.sh" by default
+    And ci has no release
     And no workflow pubrules writes scans with SonarQube Cloud
 
   Scenario: With a test command, CI runs its tooling's checks as the tests job
     Given a content repository whose ci block is '{"with": {"setup": "make venv", "test": "make check", "shellcheck": "bin/*"}}'
     When I run pubrules "sync"
     Then it succeeds
-    And "pr.yml" runs the jobs "tested, checks, tests, passed"
-    And in "pr.yml" the "tests" job calls "job-service-tests.yml" with "test" "make check"
-    And in "pr.yml" the "tests" job calls "job-service-tests.yml" with "setup" "make venv"
-    And in "pr.yml" the "checks" job calls "job-service-checks.yml" with "shellcheck" "bin/*"
-    And "main.yml" has no release
+    And on "pull_request" ci runs the jobs "checks, tests, passed"
+    And ci gives the entry "test" "make check"
+    And ci gives the entry "setup" "make venv"
+    And ci gives the entry "shellcheck" "bin/*"
+    And the entry's "tests" job calls "job-service-tests.yml"
+    And the entry's "checks" job calls "job-service-checks.yml"
+    And ci has no release
 
   Scenario: A content repository has no scan to turn on
     Given a content repository whose ci block is '{"jobs": {"sonar": {"events": ["pr"]}}}'
@@ -55,8 +59,8 @@ Feature: A content repository is one pubrules neither releases nor deploys
     Given a content repository whose ci block is '{"runs-on": "my-runners", "with": {"test": "make check"}}'
     When I run pubrules "sync"
     Then it succeeds
-    And in "pr.yml" the "tests" job calls "job-service-tests.yml" with "runs-on" "my-runners"
-    And in "pr.yml" the "checks" job calls "job-service-checks.yml" with "runs-on" "my-runners"
+    And the plan runs the "tests" job on "my-runners"
+    And the plan runs the "checks" job on "my-runners"
 
   Scenario Outline: A content repository's protect block keeps no release tags
     Given a content repository whose protect block is <block>

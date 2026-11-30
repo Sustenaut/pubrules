@@ -416,11 +416,11 @@ def reported(root: Path, event: str) -> tuple[set[str], set[str], bool]:
     """What the repository's workflows that run on `event` report: the
     checks of its plain jobs (each job's name, else its id), the prefixes of
     the checks of its jobs that call a reusable workflow (`PREFIX / job`),
-    and whether one of them always scans with SonarQube Cloud. A job that
-    may be skipped in the merge queue (its `if` reads whether the tree was
-    already tested, as the generated pr.yml's sonar job does) does not
-    count as always scanning there. A reusable workflow's own job names are
-    not read: any check under a caller's prefix counts as reported."""
+    and whether one of them always scans with SonarQube Cloud: a job that
+    calls the scan itself, or one that calls pubrules' entry workflow with a
+    plan whose `event` runs the sonar job (the generated ci.yml). A reusable
+    workflow's own job names are not read: any check under a caller's prefix
+    counts as reported."""
     import yaml  # noqa: PLC0415
 
     plain, prefixes, sonar = set(), set(), False
@@ -438,10 +438,21 @@ def reported(root: Path, event: str) -> tuple[set[str], set[str], bool]:
             uses = str(job.get("uses") or "")
             steps = " ".join(str(s.get("uses", "")) for s in job.get("steps") or [] if isinstance(s, dict))
             (prefixes if uses else plain).add(name)
-            skippable = event == "merge_group" and "tested" in str(job.get("if", ""))
-            if SONAR_SCAN.search(uses or steps) and not skippable:
+            if SONAR_SCAN.search(uses or steps) or _plans_scan(job, event):
                 sonar = True
     return plain, prefixes, sonar
+
+
+def _plans_scan(job: dict, event: str) -> bool:
+    """Whether a job calling pubrules' entry workflow (ci.yml's) gives it a
+    plan that runs the scan on `event`, every time: "run", or "scan", which
+    runs it whatever an earlier run passed."""
+    plan = (job.get("with") or {}).get("plan") if isinstance(job.get("with"), dict) else None
+    try:
+        on = json.loads(plan)["on"][event] if isinstance(plan, str) else {}
+    except (ValueError, KeyError, TypeError):
+        return False
+    return isinstance(on, dict) and on.get("sonar") in ("run", "scan")
 
 
 def unreported(root: Path, checks: list[str], queue: bool) -> list[str]:
@@ -459,7 +470,7 @@ def unreported(root: Path, checks: list[str], queue: bool) -> list[str]:
             if not sonar:
                 out.append(f"{check}: no workflow scans with SonarQube Cloud on every {event} run, "
                            "so SonarCloud never reports it there (the generated workflows never scan in "
-                           "the merge queue, which SonarQube Cloud refuses); ci / sonar already "
+                           "the merge queue, which SonarQube Cloud refuses); the sonar job already "
                            "fails ci / passed on the quality gate, so drop it from protect.checks")
         elif check not in plain and check.split(" / ", 1)[0] not in prefixes:
             out.append(f"{check}: no workflow that runs on {event} reports it, so "

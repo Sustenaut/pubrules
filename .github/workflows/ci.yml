@@ -7,85 +7,52 @@ on:
   # checks must report on it too, or nothing leaves the queue.
   merge_group:
 
+permissions:
+  contents: read
+
+# A pull request's new commit cancels its run in progress; a run on any
+# other event is never cancelled, nor replaced while it waits.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || format('ci-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  # pubrules is its own first consumer: its suite runs through the workflow it
-  # provides, from this checkout, so a change to it is tested before a
-  # release carries it to anyone else. It installs itself from source, not
-  # from a released wheel, so there are no managed files to check.
+  # pubrules is its own first consumer: its suite runs through the entry
+  # workflow it provides, python-ci.yml, from this checkout, so a change to
+  # it, or to any job workflow it calls, is tested before a release carries
+  # it to anyone else. It installs itself from source, not from a released
+  # wheel, so there are no managed files to check (sync-check: false), and
+  # the plan is written here by hand, as `pubrules sync` would write it from
+  # a ci block: the review on pull requests alone, and no scan in the merge
+  # queue, which SonarQube Cloud refuses.
+  #
+  # In the merge queue and on a push to main, tested asks whether an
+  # earlier run already passed on this commit's tree (a pull request up to
+  # date with main merges as the very files its own run tested, and merging
+  # moves main to the very commit the queue tested); then the jobs that only
+  # test it are skipped, and the scan reads that run's coverage.
   #
   # SonarQube Cloud looks for a lock beside each manifest. pubrules' own lock
   # is tests/requirements.lock (pip, with hashes), a format it does not
   # read, and the crate templates under src/pubrules/templates get their
   # Cargo.lock from `cargo generate-lockfile` when `pubrules new` starts a
   # crate, so neither rule applies to these files. The suite's own steps
-  # are not code it measures.
-  #
-  # The jobs are the ones `pubrules sync` puts in a utility's generated
-  # workflows (src/pubrules/ci.py), from this checkout.
-  #
-  # In the merge queue and on a push to main, tested asks whether an
-  # earlier run already passed on this commit's tree (a pull request up to
-  # date with main merges as the very files its own run tested, and merging
-  # moves main to the very commit the queue tested); then the jobs that only
-  # test it are skipped, and the scan reads that run's coverage. On a pull
-  # request it is skipped, and everything runs.
-  tested:
-    if: github.event_name != 'pull_request'
-    name: ci
-    uses: ./.github/workflows/job-tested.yml
-    with: { workflow: .github/workflows/ci.yml }
-    permissions:
-      actions: read
-      contents: read
-
-  functional:
-    needs: tested
-    if: ${{ !cancelled() && needs.tested.outputs.tested != 'true' }}
-    name: ci
-    uses: ./.github/workflows/job-python-functional.yml
+  # are not code it measures. cachecmd: `pubrules cache run ... -- COMMAND`
+  # exists to run the command its caller typed, as make runs a recipe; S8705
+  # reads that as injection. The ignore names the rule and cache.py only.
+  ci:
+    uses: ./.github/workflows/python-ci.yml
     with:
+      plan: |
+        {
+          "on": {
+            "pull_request": {"functional": "run", "audit": "run", "osv": "run", "review": "run", "sonar": "run"},
+            "merge_group": {"tested": "run", "functional": "untested", "audit": "untested", "osv": "untested"},
+            "push": {"tested": "run", "functional": "untested", "audit": "untested", "osv": "untested", "sonar": "scan"}
+          }
+        }
       sync-check: false
       test: make check
-
-  audit:
-    needs: tested
-    if: ${{ !cancelled() && needs.tested.outputs.tested != 'true' }}
-    name: ci
-    uses: ./.github/workflows/job-python-audit.yml
-
-  osv:
-    needs: tested
-    if: ${{ !cancelled() && needs.tested.outputs.tested != 'true' }}
-    name: ci
-    uses: ./.github/workflows/job-osv.yml
-
-  # A generated workflow has it only for pull requests and the merge
-  # queue; this one runs on pushes too, so it says so here. The queue's run
-  # adds no dependency its pull request's run did not review.
-  review:
-    if: github.event_name == 'pull_request'
-    name: ci
-    uses: ./.github/workflows/job-review.yml
-
-  # cachecmd: `pubrules cache run ... -- COMMAND` exists to run the command
-  # its caller typed, as make runs a recipe; S8705 reads that as injection.
-  # The ignore names the rule and cache.py only.
-  #
-  # Not in the merge queue: SonarQube Cloud analyses pull requests and main,
-  # and refuses the queue's gh-readonly-queue branch ("not allowed to access
-  # data from non main branches"). The pull request's run scanned its
-  # changes, and main's push scans the merge.
-  sonar:
-    name: ci
-    needs: [tested, functional]
-    if: ${{ github.event_name != 'merge_group' && !failure() && !cancelled() }}
-    uses: ./.github/workflows/job-sonar.yml
-    permissions:
-      actions: read
-      contents: read
-    with:
-      coverage-run: ${{ needs.tested.outputs.run-id }}
-      reports: sonar.python.coverage.reportPaths=*.xml
       layout: -Dsonar.sources=src -Dsonar.tests=tests
       sonar-args: >-
         -Dsonar.coverage.exclusions=tests/**
@@ -97,46 +64,25 @@ jobs:
         -Dsonar.issue.ignore.multicriteria.cachecmd.ruleKey=pythonsecurity:S8705
         -Dsonar.issue.ignore.multicriteria.cachecmd.resourceKey=src/pubrules/cache.py
     secrets: { SONAR_TOKEN: '${{ secrets.SONAR_TOKEN }}' }
-
-  # The one check pubrules' ruleset requires. review is skipped on a push
-  # and in the merge queue, sonar in the merge queue, tested on a pull
-  # request, and every testing job where an earlier run already passed on
-  # the commit's tree.
-  passed:
-    name: ci / passed
-    if: always()
-    needs: [tested, functional, audit, osv, review, sonar]
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          echo "$RESULTS"
-          echo "$RESULTS" | jq -e --arg tested "$TESTED" --arg event "$EVENT" 'all(to_entries[];
-            .value.result == "success" or (.value.result == "skipped"
-              and (.key == "review" or .key == "tested" or $tested == "true"
-                or (.key == "sonar" and $event == "merge_group"))))' > /dev/null
-        env: { RESULTS: '${{ toJSON(needs) }}', TESTED: '${{ needs.tested.outputs.tested }}', EVENT: '${{ github.event_name }}' }
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
 
   cache-action:
-    needs: tested
-    if: ${{ !cancelled() && needs.tested.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - run: shellcheck actions/*/*.sh
       - run: actions/cache/test.sh
 
-  # review is skipped on a push, and a job runs by default only when every
-  # job before it, however far back, succeeded: without the condition, a
-  # push to main skips the release, so nothing is tagged. wheel.yml attaches
-  # the wheel, and uploads it to PyPI, once main's run of this workflow passes.
-  # On a pull request or in the merge queue it only reports the check:
-  # pubrel tags from a push to main alone. Where
-  # the queue already passed the commit, its run of these jobs counts.
+  # A job runs by default only when every job before it succeeded. wheel.yml
+  # attaches the wheel, and uploads it to PyPI, once main's run of this
+  # workflow passes. On a pull request or in the merge queue it only reports
+  # the check: pubrel tags from a push to main alone.
   release:
-    needs: [passed, tested, cache-action]
-    if: >-
-      !cancelled() && needs.passed.result == 'success'
-      && (needs.tested.outputs.tested == 'true' || needs.cache-action.result == 'success')
+    needs: [ci, cache-action]
+    if: ${{ !cancelled() && needs.ci.result == 'success' && needs.cache-action.result == 'success' }}
     uses: Sustenaut/pubrel/.github/workflows/release.yml@5395ddd816d9530b649b92ed0b8b3cfdfe87d7dc # v0.6.1
     with: { pubrel-version: v0.6.1 }
     # The release app's token tags the release: the tag ruleset lets only

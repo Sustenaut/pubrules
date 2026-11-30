@@ -188,10 +188,10 @@ Feature: The nightly keeps every pub* repository current, through a pull request
 
   Scenario: actions leaves the workflows pubrules sync writes
     Given "example-org/setup-thing" releases "v2.1.0"
-    And the generated workflow "pr.yml" uses "example-org/setup-thing@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v1.4.0"
+    And the generated workflow "ci.yml" uses "example-org/setup-thing@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v1.4.0"
     When I run pubrules "actions"
     Then it succeeds
-    And the file ".github/workflows/pr.yml" includes "# v1.4.0"
+    And the file ".github/workflows/ci.yml" includes "# v1.4.0"
 
   Scenario: pins moves another repository's Terraform module from its tag to its latest release's commit
     Given "example-org/somehost" releases "v0.2.0"

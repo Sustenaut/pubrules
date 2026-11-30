@@ -1,7 +1,9 @@
 Feature: The reusable workflows parse as GitHub reads them
   pubrules' own CI runs only python-ci.yml, so a malformed rust-ci.yml would
   first fail in someone else's repository. Every workflow it ships is parsed
-  here instead.
+  here instead. The entry workflows (python-ci.yml, node-ci.yml, rust-ci.yml,
+  service-ci.yml, content-ci.yml) only dispatch: the jobs they call hold the
+  steps.
 
   Scenario Outline: A reusable workflow declares well-formed inputs
     When I parse the workflow "<workflow>"
@@ -15,6 +17,7 @@ Feature: The reusable workflows parse as GitHub reads them
       | python-ci.yml             |
       | service-ci.yml            |
       | node-ci.yml               |
+      | content-ci.yml            |
       | job-node-test.yml         |
       | job-node-browser.yml      |
       | job-node-audit.yml        |
@@ -34,25 +37,38 @@ Feature: The reusable workflows parse as GitHub reads them
       | job-service-terraform.yml |
       | job-service-tests.yml     |
 
-  Scenario Outline: A reusable workflow ends in the one check a ruleset requires
+  Scenario Outline: An entry workflow ends in the one check a ruleset requires
     When I parse the workflow "<workflow>"
     Then its "passed" job always runs and needs every other job
+    And its passed job takes a job the plan does not run on the event as skipped, and fails on any other skip
 
     Examples:
-      | workflow      |
-      | rust-ci.yml   |
-      | python-ci.yml |
+      | workflow       |
+      | rust-ci.yml    |
+      | python-ci.yml  |
       | service-ci.yml |
-      | node-ci.yml   |
+      | node-ci.yml    |
+      | content-ci.yml |
 
-  Scenario: rust-ci runs the targets pubrules required plans, in every job
-    When I parse the workflow "rust-ci.yml"
-    Then every job pubrules required plans for reads its targets from the plan job
-    And the gates and functional inputs only add targets
+  Scenario Outline: An entry workflow runs each job only where its plan says, from its own commit
+    When I parse the workflow "<workflow>"
+    Then it takes the plan, required, and before, optional
+    And every job but passed runs only where the plan names it for the event
+    And every job but passed calls a job workflow of pubrules' by ./, so the entry's own commit
+    And every job workflow it calls is given only inputs that job workflow declares
+    And it is the entry python -m pubrules.ci writes from the job table
 
-  Scenario: rust-ci's plan hands the event, the branch and the changed files to pubrules
+    Examples:
+      | workflow       |
+      | rust-ci.yml    |
+      | python-ci.yml  |
+      | service-ci.yml |
+      | node-ci.yml    |
+      | content-ci.yml |
+
+  Scenario: rust-ci gives each job the make targets the plan names for it
     When I parse the workflow "rust-ci.yml"
-    Then the plan job compares a pull request with its base and passes it to pubrules required
+    Then every job pubrules required plans for reads its targets from the plan
 
   Scenario: The sonar job's layout comes before sonar-args, so a repository's own properties win
     When I parse the workflow "job-sonar.yml"
@@ -62,19 +78,18 @@ Feature: The reusable workflows parse as GitHub reads them
     When I parse the workflow "job-sonar.yml"
     Then the coverage reports are downloaded outside the checkout, and the scan finds them there
 
-  Scenario Outline: A package's reusable workflow sends its code to SonarQube Cloud when given a token
+  Scenario Outline: An entry workflow passes SonarQube Cloud's token to its sonar job by name
     When I parse the workflow "<workflow>"
     Then it takes an optional SONAR_TOKEN secret
-    And its "sonar" job runs the pinned SonarQube scan only when the token is set
-    And the scan names the project OWNER_REPO in the organization owner, lower-cased unless pubrules.json names it
-    And without a token it warns, unless the pull request comes from a fork
-    And the scan waits for the quality gate, so a failing gate fails the job
+    And its "sonar" job is passed SONAR_TOKEN by name
+    And on main its "sonar" job reads the coverage of the run tested names, when the plan scans
 
     Examples:
-      | workflow      |
-      | rust-ci.yml   |
-      | python-ci.yml |
-      | node-ci.yml   |
+      | workflow       |
+      | rust-ci.yml    |
+      | python-ci.yml  |
+      | node-ci.yml    |
+      | service-ci.yml |
 
   Scenario: The sonar job sends its code to SonarQube Cloud when given a token, and its gate step decides on the result
     When I parse the workflow "job-sonar.yml"
@@ -84,7 +99,7 @@ Feature: The reusable workflows parse as GitHub reads them
     And without a token it warns, unless the pull request comes from a fork
     And the gate step fails the job on a failed quality gate
 
-  Scenario Outline: A package's reusable workflow gives SonarQube Cloud the tests' coverage
+  Scenario Outline: A package's entry workflow gives SonarQube Cloud the tests' coverage
     When I parse the workflow "<workflow>"
     Then the "<job>" job hands its coverage report to the sonar scan as "<property>"
 
@@ -97,7 +112,7 @@ Feature: The reusable workflows parse as GitHub reads them
       | python-ci.yml | browser    | sonar.python.coverage.reportPaths |
       | node-ci.yml   | browser    | sonar.javascript.lcov.reportPaths |
 
-  Scenario Outline: A package's reusable workflow scans only once the browser tests' coverage is in
+  Scenario Outline: A package's entry workflow scans only once the browser tests' coverage is in
     When I parse the workflow "<workflow>"
     Then the sonar job waits for the browser job, and runs when it was skipped
 
@@ -106,10 +121,10 @@ Feature: The reusable workflows parse as GitHub reads them
       | python-ci.yml |
       | node-ci.yml   |
 
-  Scenario: rust-ci measures coverage with the functional targets only when there is a scan to send it to
-    When I parse the workflow "rust-ci.yml"
+  Scenario: Rust's functional job measures coverage with the functional targets only when there is a scan to send it to
+    When I parse the workflow "job-rust-functional.yml"
     Then the functional job runs make coverage in place of make functional when given a SONAR_TOKEN
-    And the token itself never reaches the functional job
+    And the token itself never reaches the step that runs the targets
 
   Scenario Outline: Every action a workflow uses is pinned to a commit
     When I parse the workflow "<workflow>"
@@ -122,6 +137,7 @@ Feature: The reusable workflows parse as GitHub reads them
       | python-ci.yml  |
       | service-ci.yml |
       | node-ci.yml    |
+      | content-ci.yml |
       | job-node-test.yml         |
       | job-node-browser.yml      |
       | job-node-audit.yml        |
@@ -149,33 +165,40 @@ Feature: The reusable workflows parse as GitHub reads them
     Then its setup input runs npm ci with --ignore-scripts
     And its browser-setup input runs npx with --no-install
 
-  Scenario Outline: A package's reusable workflow checks advisories on every run, with no switch
+  Scenario Outline: A package's audit job checks advisories on every run, with no switch
     When I parse the workflow "<workflow>"
     Then its "audit" job runs "<check>" on every event
     And no input turns the audit job off
 
     Examples:
-      | workflow      | check                                      |
-      | node-ci.yml   | npm audit --package-lock-only              |
-      | python-ci.yml | pypa/gh-action-pip-audit                   |
+      | workflow              | check                         |
+      | job-node-audit.yml    | npm audit --package-lock-only |
+      | job-python-audit.yml  | pypa/gh-action-pip-audit      |
 
-  Scenario: rust-ci fuzzes long on a schedule unless pubrules.json turns the long run off
-    When I parse the workflow "rust-ci.yml"
+  Scenario: Rust's fuzz job fuzzes long on a schedule unless pubrules.json turns the long run off
+    When I parse the workflow "job-rust-fuzz.yml"
     Then its fuzz job reads security.fuzz.rust from pubrules.json on a scheduled run
 
-  Scenario Outline: A package's reusable workflow tries more property-test inputs on a schedule unless pubrules.json says not to
+  Scenario Outline: A package's test job tries more property-test inputs on a schedule unless pubrules.json says not to
     When I parse the workflow "<workflow>"
     Then its "<job>" job sets PUBRULES_FUZZ_RUNS before its tests, from security.fuzz.<language> on a scheduled run
 
     Examples:
-      | workflow      | job        | language |
-      | python-ci.yml | functional | python   |
-      | node-ci.yml   | test       | node     |
+      | workflow                  | job        | language |
+      | job-python-functional.yml | functional | python   |
+      | job-node-test.yml         | test       | node     |
 
-  Scenario Outline: A package's reusable workflow scans every lockfile with OSV-Scanner and reviews new dependencies
-    When I parse the workflow "<workflow>"
+  Scenario: The osv job scans every lockfile with OSV-Scanner on every event
+    When I parse the workflow "job-osv.yml"
     Then its "osv" job runs "google/osv-scanner-action" on every event
-    And its "review" job runs dependency review on public pull requests only
+
+  Scenario: The review job reviews new dependencies, where the plan runs it: on pull requests
+    When I parse the workflow "job-review.yml"
+    Then its "review" job runs dependency review
+
+  Scenario Outline: A package's entry workflow scans lockfiles and reviews new dependencies, and passed lets the review be skipped
+    When I parse the workflow "<workflow>"
+    Then its passed job needs "osv, review"
     And its passed job lets the review job be skipped
 
     Examples:
@@ -203,11 +226,19 @@ Feature: The reusable workflows parse as GitHub reads them
       | job-python-browser.yml    | browser    |
       | job-rust-functional.yml   | functional |
       | job-service-tests.yml     | tests      |
-      | node-ci.yml               | test       |
-      | node-ci.yml               | browser    |
-      | python-ci.yml             | functional |
-      | python-ci.yml             | browser    |
-      | service-ci.yml            | tests      |
+
+  Scenario Outline: An entry workflow hands data-repo and the data reader app's secrets to the jobs that run the suite
+    When I parse the workflow "<workflow>"
+    Then it takes data-repo, off by default, and the data reader app's DATA_APP_CLIENT_ID and DATA_APP_KEY, optional
+    And its jobs "<jobs>" are given data-repo and the data reader app's DATA_APP_CLIENT_ID and DATA_APP_KEY by name
+
+    Examples:
+      | workflow       | jobs             |
+      | node-ci.yml    | test, browser    |
+      | python-ci.yml  | functional, browser |
+      | rust-ci.yml    | functional       |
+      | service-ci.yml | tests            |
+      | content-ci.yml | tests            |
 
   Scenario: With the data reader app's client id and key, the data step names the data repository and passes
     When the data step runs with the data reader app's client id and key, on a pull request from "Sustenaut/demo" to "Sustenaut/demo"
