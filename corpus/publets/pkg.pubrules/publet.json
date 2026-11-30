@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.50.1 is released as v0.50.1 from commit 5debca58bef2383dc453887c58498155771b2924.",
+      "content": "pubrules 0.51.0 is released as v0.51.0 from commit 2478bbb3b057dc23c1a2a891d3e80aabbaa6ca77.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.50.1",
+            "0.51.0",
             "pubrules --version",
-            "pubrules 0.50.1",
-            "v0.50.1",
-            "5debca58bef2383dc453887c58498155771b2924"
+            "pubrules 0.51.0",
+            "v0.51.0",
+            "2478bbb3b057dc23c1a2a891d3e80aabbaa6ca77"
           ]
         ]
       },
-      "scope": "the published release v0.50.1 of pubrules",
+      "scope": "the published release v0.51.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "5debca58bef2383dc453887c58498155771b2924"
+          "revision": "2478bbb3b057dc23c1a2a891d3e80aabbaa6ca77"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.50.1 was released on 2026-11-27 from commit 5debca58bef2383dc453887c58498155771b2924 with these changes.",
+      "content": "pubrules 0.51.0 was released on 2026-11-30 from commit 2478bbb3b057dc23c1a2a891d3e80aabbaa6ca77 with these changes.",
       "data": {
         "columns": [
           {
@@ -58,23 +58,35 @@
         "rows": [
           [
             "added",
-            "pubrules.api, the one module a package that uses pubrules as a library imports from: 31 names re-exported from protect, repos, variables, refs, freshness, nightly, conform, paths and hosting, with descriptive public names where the module's own is local (repos.read is read_repos, conform.run is conform, nightly.PUBREL_VERSION is PUBREL_VERSION_INPUT, hosting.settings is hosting_settings, and so on); tests/features/api.feature holds the surface to tests/fixtures/api.txt, each name with its signature, pattern or value, so any change to it fails the suite until recorded"
+            "With pubrules.json's \"pubtest\": {\"cassettes\": true}, every generated job that runs the suite (Node's test and browser, Python's functional and browser, Rust's functional, a service's or content repository's tests) checks out the private <owner>/<repo>-data, where pubtest's cassettes are, and moves it beside the checkout, where pubtest looks: data-repo is passed to its reusable workflow with the Sustenaut data reader app's DATA_APP_CLIENT_ID (a secret, or the repository's variable) and DATA_APP_KEY, by name, for a token of that one repository with contents read only, minted with actions/create-github-app-token's client-id. A missing client id or key, a client id that does not start Iv, or a missing data repository fails the job saying what to set, and a pull request from a fork or Dependabot, which GitHub gives no secrets, fails saying so rather than pass untested. \"cassettes\": \"DIR\" and no pubtest block change no workflow; sync refuses a pubtest block it cannot read, and declares github.app-token in integrations.json for the workflows that read the data repository."
+          ],
+          [
+            "added",
+            "python-ci.yml, node-ci.yml and service-ci.yml take the same data-repo input and optional DATA_APP_CLIENT_ID and DATA_APP_KEY secrets, for a hand-written caller whose suite reads pubtest's cassettes from the data repository."
+          ],
+          [
+            "added",
+            "pubrules.json's github_app block may name an app's client_id, a variable that starts Iv, which actions/create-github-app-token takes as client-id; pubrel's release workflow, from pubrel 0.9.0 and in a repository's own, gets the release app's RELEASE_APP_CLIENT_ID in place of RELEASE_APP_ID"
+          ],
+          [
+            "changed",
+            "pubrules pins (so the nightly) moves another repository's reusable workflow or action pinned to a branch's commit (@<commit> # main, as the integrations scan is pinned) to that repository's latest release once it has one, and leaves it quietly while it has none; sync --check says such a pin is there, as a warning only"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.50.1 of pubrules",
+      "scope": "the published release v0.51.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "5debca58bef2383dc453887c58498155771b2924"
+          "revision": "2478bbb3b057dc23c1a2a891d3e80aabbaa6ca77"
         }
       ]
     }
   },
-  "created": "2026-11-27T00:00:00Z",
+  "created": "2026-11-30T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
