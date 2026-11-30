@@ -45,6 +45,7 @@
       "plugin": "github.app-token",
       "paths": [
         ".github/workflows/ci.yml",
+        ".github/workflows/content-ci.yml",
         ".github/workflows/job-node-browser.yml",
         ".github/workflows/job-node-test.yml",
         ".github/workflows/job-python-browser.yml",
@@ -53,6 +54,7 @@
         ".github/workflows/job-service-tests.yml",
         ".github/workflows/node-ci.yml",
         ".github/workflows/python-ci.yml",
+        ".github/workflows/rust-ci.yml",
         ".github/workflows/service-ci.yml",
         "src/pubrules/ci.py"
       ],
@@ -81,10 +83,7 @@
     {
       "plugin": "osv.audit",
       "paths": [
-        ".github/workflows/job-osv.yml",
-        ".github/workflows/node-ci.yml",
-        ".github/workflows/python-ci.yml",
-        ".github/workflows/rust-ci.yml"
+        ".github/workflows/job-osv.yml"
       ],
       "mode": "required"
     },
