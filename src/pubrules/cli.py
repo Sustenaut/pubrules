@@ -492,7 +492,8 @@ def sync(root: Path, check: bool) -> int:
     every = templates(kind)
     stale = []
     from .security import DEPENDABOT_PATH, dependabot  # noqa: PLC0415
-    from .ci import INTEGRATIONS, declared, generated as workflows, leftovers, review_licenses  # noqa: PLC0415
+    from .ci import (INTEGRATIONS, declared, generated as workflows, leftovers, moved_triggers,  # noqa: PLC0415
+                     review_licenses)
     owned = managed(kind)
     # Any repository with a with-secrets.json runs it through the managed
     # with-secrets, and that, or a deploy block, through ./pubsec.
@@ -530,11 +531,16 @@ def sync(root: Path, check: bool) -> int:
     # away below, and what names it (integrations.json, the review's exceptions) forgets it now.
     old = root / OLD_CALLER
     gone = frozenset({OLD_CALLER} if old.is_file() and is_caller(old.read_text(encoding="utf-8")) else ())
-    if (integrations := declared(root, wanted, gone)) is not None:
+    # The per-event workflows an earlier pubrules wrote, which ci.yml replaces: sync removes them below.
+    replaced_ci = leftovers(config, root)
+    if (integrations := declared(root, wanted, gone | frozenset(replaced_ci))) is not None:
         wanted.append(integrations)
-    if (licenses := review_licenses(config, root, wanted, gone)) is not None:
+    if (licenses := review_licenses(config, root, wanted, gone | frozenset(replaced_ci))) is not None:
         wanted.append(licenses)
-    replaced = leftovers(config, root)
+    # The repository's own workflows that ran after main.yml run after ci.yml now.
+    after_main = moved_triggers(config, root)
+    wanted += after_main
+    replaced = []
     if service_needs is None and (root / CALLER).is_file() and is_caller((root / CALLER).read_text(encoding="utf-8")):
         replaced.append(CALLER)
     if gone:
@@ -545,6 +551,14 @@ def sync(root: Path, check: bool) -> int:
         else:
             old.unlink()
             print(f"removed  {OLD_CALLER} (now {CALLER})")
+    for path in replaced_ci:
+        if check:
+            print(f"pubrules: {path} is written by an earlier pubrules; ci.yml runs its jobs now: "
+                  "run `pubrules sync`, which removes it", file=sys.stderr)
+            stale.append(path)
+        else:
+            (root / path).unlink()
+            print(f"removed  {path} (ci.yml runs its jobs now)")
     from .ignores import GITIGNORE, REQUIRED, heal, missing  # noqa: PLC0415
     unignored = missing(root) if check else heal(root)
     if unignored and not check:
@@ -568,9 +582,8 @@ def sync(root: Path, check: bool) -> int:
     ruff_stale = linted and lock.exists() and not re.search(rf"^ruff=={re.escape(RUFF)}\b",
                                                             lock.read_text(encoding="utf-8"), re.M)
     for path in replaced:
-        why = ("pubrules.json has no deploy block, so it has no needs to check" if path == CALLER
-               else "pubrules.json's ci block writes the workflows now")
-        print(f"pubrules: delete {path}: {why}", file=sys.stderr)
+        print(f"pubrules: delete {path}: pubrules.json has no deploy block, so it has no needs to check",
+              file=sys.stderr)
     if check:
         for path in stale:
             held = root / path
@@ -580,8 +593,12 @@ def sync(root: Path, check: bool) -> int:
                       f"say which Bitwarden project it read (PUBRULES_SECRETS_PROJECT), so pubdeploy finds every bitwarden.* need "
                       f"unknown through it; run `pubrules sync`, which writes the managed one", file=sys.stderr)
                 continue
-            if path == OLD_CALLER:
+            if path == OLD_CALLER or path in replaced_ci:
                 continue  # said above
+            if path in dict(after_main):
+                print(f"pubrules: {path} runs after the workflow named main, main.yml, which ci.yml (named ci) "
+                      "replaces; run `pubrules sync`, which moves its trigger to ci", file=sys.stderr)
+                continue
             if path == INTEGRATIONS:
                 print(f"pubrules: {path} doesn't declare what the files pubrules writes use (the "
                       f"sonar job's token, or with-secrets.json for Bitwarden); run `pubrules sync`",

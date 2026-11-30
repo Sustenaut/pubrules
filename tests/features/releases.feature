@@ -18,7 +18,7 @@ Feature: Other packages' releases are each repository's own pins
     When I start the package "pubfoo"
     Then it succeeds
     And the JSON in "pubrules.json" has "ci.release.pubrel" equal to "0.8.0"
-    And the file ".github/workflows/pr.yml" includes "pubrel/.github/workflows/release.yml@v0.8.0"
+    And the file ".github/workflows/ci.yml" includes "pubrel/.github/workflows/release.yml@v0.8.0"
     And the file "tests/requirements.txt" includes "pubtestrules==0.4.3"
     And the file "tests/requirements.txt" does not include "pubtest @"
     And the file "tests/requirements-pubrules.txt" includes "pubtestrules>=0.4.0"
@@ -47,8 +47,8 @@ Feature: Other packages' releases are each repository's own pins
     And the release state lists "pubrel" at "0.9.0"
     When I run pubrules "sync"
     Then it succeeds
-    And the file ".github/workflows/pr.yml" includes "pubrel/.github/workflows/release.yml@v0.7.0"
-    And the file ".github/workflows/pr.yml" does not include "v0.9.0"
+    And the file ".github/workflows/ci.yml" includes "pubrel/.github/workflows/release.yml@v0.7.0"
+    And the file ".github/workflows/ci.yml" does not include "v0.9.0"
 
   Scenario: The nightly writes the pubrel the release job calls into ci.release, and moves it
     Given a repository initialised as "utility"
@@ -56,7 +56,7 @@ Feature: Other packages' releases are each repository's own pins
     Then it succeeds
     And it prints "pubrules.json: ci.release.pubrel 0.7.0 -> 0.8.0"
     And the JSON in "pubrules.json" has "ci.release.pubrel" equal to "0.8.0"
-    And the file ".github/workflows/pr.yml" includes "pubrel/.github/workflows/release.yml@v0.8.0"
+    And the file ".github/workflows/ci.yml" includes "pubrel/.github/workflows/release.yml@v0.8.0"
 
   Scenario: Sync check fails where tests/requirements.txt pins no pubtest, and sync pins the lock's
     Given a repository initialised as "utility"

@@ -64,6 +64,7 @@ jobs:
               pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-service-tests.yml,
               pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-sonar.yml,
               pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-tested.yml,
+              pkg:githubactions/Sustenaut/pubrules/.github/workflows/content-ci.yml,
               pkg:githubactions/Sustenaut/pubrules/.github/workflows/node-ci.yml,
               pkg:githubactions/Sustenaut/pubrules/.github/workflows/python-ci.yml,
               pkg:githubactions/Sustenaut/pubrules/.github/workflows/rust-ci.yml,

@@ -6,7 +6,7 @@ Feature: Keeping a repository's shared files in step
     Given an empty repository
     When I run pubrules "init" "--kind=rust" "--bin=demo"
     Then it succeeds
-    And the repository has "AGENTS.md", "pubrules.mk", "rust-toolchain.toml", "tests/requirements-pubrules.txt", "tests/requirements.txt", "tests/pytest.ini", "Makefile", ".github/workflows/pr.yml", ".github/workflows/main.yml", ".github/workflows/nightly.yml"
+    And the repository has "AGENTS.md", "pubrules.mk", "rust-toolchain.toml", "tests/requirements-pubrules.txt", "tests/requirements.txt", "tests/pytest.ini", "Makefile", ".github/workflows/ci.yml"
     And the file "Makefile" includes "DEMO_BIN_DIR"
     And "tests/requirements-pubrules.txt" pins this pubrules by name, and pubtest by its floor
 
@@ -43,8 +43,8 @@ Feature: Keeping a repository's shared files in step
     When I run pubrules "init" "--kind=utility"
     Then it succeeds
     And the file "pubrules.json" includes "ci"
-    And the file ".github/workflows/pr.yml" includes "job-node-test.yml"
-    And the file ".github/workflows/main.yml" includes "secrets: { SONAR_TOKEN: '${{ secrets.SONAR_TOKEN }}' }"
+    And the file ".github/workflows/ci.yml" includes "/node-ci.yml@"
+    And the file ".github/workflows/ci.yml" includes "secrets: { SONAR_TOKEN: '${{ secrets.SONAR_TOKEN }}' }"
 
   Scenario: init gives a package with a pyproject.toml the Python CI, even beside a package.json
     Given an empty repository
@@ -52,7 +52,7 @@ Feature: Keeping a repository's shared files in step
     And a file "pyproject.toml" holding "[project]"
     When I run pubrules "init" "--kind=utility"
     Then it succeeds
-    And the file ".github/workflows/pr.yml" includes "job-python-functional.yml"
+    And the file ".github/workflows/ci.yml" includes "/python-ci.yml@"
 
   Scenario: A freshly initialised repository is in step
     Given a repository initialised as "utility"

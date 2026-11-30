@@ -69,7 +69,7 @@ CATEGORIES = ("changed", "removed", "added", "fixed", "security", "internal")
 PUBREL_VERSION = re.compile(r"(pubrel-version:\s*v)(?P<version>[0-9][^\s,}'\"]*)")
 # Every pubrules reusable workflow a repository can call, not only rust-ci.
 CI_PIN = re.compile(ANY_OWNER + r"(?P<path>pubrules/\.github/workflows/"
-                    r"(?:rust|python|node|service)-ci\.yml@)" + AT + VERSION)
+                    r"(?:rust|python|node|service|content)-ci\.yml@)" + AT + VERSION)
 # Any other repository's reusable workflow (.github/workflows/<name>) or
 # action (actions/<name>) at a release, the repository read from the line
 # itself, so pubrules names none of them. pubrules' and pubrel's move with

@@ -1,0 +1,100 @@
+# Written by `python -m pubrules.ci` from the job table in src/pubrules/ci.py
+# and the inputs of the job workflows it calls. Do not edit: change those
+# and run it again.
+#
+# The CI of a content repository, which pubrules neither releases nor deploys, as the ci.yml `pubrules sync` writes from
+# pubrules.json's ci block calls it: one pin of pubrules per repository.
+# `plan` says, for each event (github.event_name), which jobs run and how:
+# "run" always; "untested" only when no earlier run passed on the commit's
+# tree (the tested job says); "scan" (the scan on main) after the tests or
+# in their place, reading the coverage of the run that ran them. A job
+# `plan` does not name for the event is skipped, and `passed` takes that
+# skip; it fails on any other.
+name: content-ci
+
+on:
+  workflow_call:
+    inputs:
+      plan: { type: string, required: true, description: "What runs on each event, as JSON: pubrules sync writes it from the ci block (src/pubrules/ci.py, plan_of)." }
+      before: { type: string, default: '{}', description: "The results of the caller's jobs this one waits for, such as its site check, as toJSON(needs): passed fails when one failed." }
+      python-version: { type: string, default: "3.14" }
+      shellcheck: { type: string, default: "**/*.sh", description: "Shell scripts to check: space-separated globs." }
+      sync-check: { type: boolean, default: true, description: "Fail if pubrules' managed files drifted." }
+      apt-packages: { type: string, default: "", description: "Extra Ubuntu packages to install first, from the Actions cache when an earlier run installed them (Sustenaut/pubactions/actions/apt-install)." }
+      setup: { type: string, default: "", description: "Prepares the tests, for example make venv. Empty skips it." }
+      test: { type: string, default: "", description: "Runs the tests." }
+      coverage-report: { type: string, default: "coverage/", description: "The coverage the test command writes, if any (Cobertura XML or LCOV lcov.info), which the sonar job reads." }
+      data-repo: { type: boolean, default: false, description: "Check out the private <owner>/<repo>-data beside the checkout, where pubtest finds its cassettes, with a read-only token of the data reader app (DATA_APP_CLIENT_ID, DATA_APP_KEY); pubrules sync gives it from pubrules.json's \"pubtest\": {\"cassettes\": true}." }
+    secrets:
+      DATA_APP_CLIENT_ID: { required: false, description: "The data reader GitHub App's client id (Iv...): with DATA_APP_KEY, it reads the data repository when data-repo is true. Pass it by name." }
+      DATA_APP_KEY: { required: false, description: "The data reader GitHub App's private key (PEM)." }
+
+jobs:
+  # Whether an earlier run already passed on this commit's tree: then the
+  # jobs it ran are skipped, and nothing here tests less than it did.
+  tested:
+    if: fromJSON(inputs.plan).on[github.event_name].tested == 'run'
+    uses: ./.github/workflows/job-tested.yml
+    with:
+      workflow: .github/workflows/ci.yml
+      runs-on: ${{ fromJSON(inputs.plan).runs-on.tested || 'ubuntu-latest' }}
+    permissions:
+      actions: read
+      contents: read
+
+  checks:
+    needs: [tested]
+    if: ${{ !failure() && !cancelled() && (fromJSON(inputs.plan).on[github.event_name].checks == 'run' || fromJSON(inputs.plan).on[github.event_name].checks == 'scan' || (fromJSON(inputs.plan).on[github.event_name].checks == 'untested' && needs.tested.outputs.tested != 'true')) }}
+    uses: ./.github/workflows/job-service-checks.yml
+    with:
+      python-version: ${{ inputs.python-version }}
+      shellcheck: ${{ inputs.shellcheck }}
+      sync-check: ${{ inputs.sync-check }}
+      runs-on: ${{ fromJSON(inputs.plan).runs-on.checks || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+
+  tests:
+    needs: [tested]
+    if: ${{ !failure() && !cancelled() && (fromJSON(inputs.plan).on[github.event_name].tests == 'run' || fromJSON(inputs.plan).on[github.event_name].tests == 'scan' || (fromJSON(inputs.plan).on[github.event_name].tests == 'untested' && needs.tested.outputs.tested != 'true')) }}
+    uses: ./.github/workflows/job-service-tests.yml
+    with:
+      python-version: ${{ inputs.python-version }}
+      apt-packages: ${{ inputs.apt-packages }}
+      setup: ${{ inputs.setup }}
+      test: ${{ inputs.test }}
+      coverage-report: ${{ inputs.coverage-report }}
+      data-repo: ${{ inputs.data-repo }}
+      runs-on: ${{ fromJSON(inputs.plan).runs-on.tests || 'ubuntu-latest' }}
+    secrets:
+      DATA_APP_CLIENT_ID: ${{ secrets.DATA_APP_CLIENT_ID }}
+      DATA_APP_KEY: ${{ secrets.DATA_APP_KEY }}
+    permissions:
+      contents: read
+
+  # The one check a ruleset requires (ci / passed): it passes only when
+  # every job succeeded, or was skipped because `plan` does not run it on
+  # this event, or, where an earlier run already passed on the commit's
+  # tree, because it ran there; and when every job of the caller's it
+  # waited for (`before`) succeeded or was skipped.
+  passed:
+    if: always()
+    needs: [tested, checks, tests]
+    runs-on: ${{ fromJSON(inputs.plan).runs-on.passed || 'ubuntu-latest' }}
+    permissions: {}
+    steps:
+      - run: |
+          echo "$RESULTS"
+          jq -n -e --argjson results "$RESULTS" --argjson before "$BEFORE" --argjson plan "$PLAN" \
+            --arg event "$EVENT" --arg tested "$TESTED" '
+            ($plan.on[$event] // {}) as $on
+            | all($results | to_entries[]; .value.result == "success"
+                or (.value.result == "skipped" and ($on[.key] == null
+                    or ($on[.key] == "untested" and $tested == "true"))))
+              and all($before[]; .result == "success" or .result == "skipped")' > /dev/null
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          BEFORE: ${{ inputs.before }}
+          PLAN: ${{ inputs.plan }}
+          EVENT: ${{ github.event_name }}
+          TESTED: ${{ needs.tested.outputs.tested }}

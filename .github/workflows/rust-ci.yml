@@ -1,501 +1,216 @@
-# Reusable CI for a Rust package whose behaviour a Gherkin suite tests:
+# Written by `python -m pubrules.ci` from the job table in src/pubrules/ci.py
+# and the inputs of the job workflows it calls. Do not edit: change those
+# and run it again.
 #
-#   ci:
-#     uses: Sustenaut/pubrules/.github/workflows/rust-ci.yml@vX.Y.Z
-#     with:
-#       tools: '[{"crate": "some-cli", "git": "https://github.com/example-org/some-cli", "tag": "v1.2.3"}]'
-#     secrets: { SONAR_TOKEN: '${{ secrets.SONAR_TOKEN }}' }
-#
-# Every check the Rust crate standard tags `[checked: ..., make TARGET]` runs
-# here, for every repository: the plan job asks `pubrules required` (from the
-# pubrules the repository's lock pins) which targets each job must run, and
-# the jobs run them. The `gates` and `functional` inputs add a repository's
-# own targets (guards, conformance) after the required ones; they cannot
-# drop one. The cross-platform job runs cargo directly: macOS ships make
-# 3.81, and Windows has no /bin/bash.
-#
-# Jobs the standard requires, beyond gates, test and functional, each run
-# unless the repository declares an exception for its rule in pubrules.json.
-# fuzz and cross are also skipped on a pull request that touches no Rust
-# code, Cargo files, fuzz/ or workflow files; a release pull request, a push
-# and the nightly run them always:
-#
-# - msrv builds on the oldest Rust the packages promise, the lowest
-#   `rust-version` their manifests state, by `make msrv MSRV=<version>`.
-# - fuzz runs `make fuzz-smoke FUZZ_SECONDS=<n>` on nightly Rust: briefly on
-#   every change, longer on a schedule unless pubrules.json sets
-#   `"security": { "fuzz": { "rust": false } }`.
-# - cross runs the tests under emulation on cross-targets: i686 (32-bit) and
-#   s390x (big-endian) by default, which find word-size and byte-order bugs.
-# - audit runs `make deny` and `make vet`.
-#
-# The sonar job sends the code to SonarQube Cloud when the caller passes a
-# SONAR_TOKEN (by name: `secrets: inherit` reaches no workflow of
-# another owner), and otherwise passes with a notice. With
-# a token, the functional job runs `make coverage` in place of `make
-# functional`: the same suite, and the Rust tests, on a build cargo-llvm-cov
-# instruments, whose report the sonar job sends along.
-#
-# When the caller's workflow also runs on a `schedule`, those runs add the
-# toolchains job: the tests on the latest stable and beta Rust, which the
-# pinned toolchain cannot show breaking.
+# The CI of a Rust crate, as the ci.yml `pubrules sync` writes from
+# pubrules.json's ci block calls it: one pin of pubrules per repository.
+# `plan` says, for each event (github.event_name), which jobs run and how:
+# "run" always; "untested" only when no earlier run passed on the commit's
+# tree (the tested job says); "scan" (the scan on main) after the tests or
+# in their place, reading the coverage of the run that ran them. A job
+# `plan` does not name for the event is skipped, and `passed` takes that
+# skip; it fails on any other.
 name: rust-ci
 
 on:
   workflow_call:
     inputs:
-      runs-on: { type: string, default: ubuntu-latest, description: "The runner label the job runs on, from pubrules.json's ci.runs-on: a self-hosted runner scale set, or GitHub's ubuntu-latest." }
-      python-version: { type: string, default: '3.14' }
-      apt-packages: { type: string, default: '', description: Extra Ubuntu packages for the functional job. }
-      tools: { type: string, default: '', description: 'JSON list of the tools the functional suite drives, each {"crate", "git", "tag"}, which pubrules sync gives from ci.tools; empty installs none.' }
-      os-matrix: { type: string, default: '["ubuntu-latest", "macos-latest", "windows-latest"]' }
-      gates: { type: string, default: '', description: "Extra make targets the gates job runs after the required ones." }
-      test-args: { type: string, default: '', description: Arguments to cargo test on every platform. }
-      functional: { type: string, default: '', description: "Extra make targets the functional job runs after the required ones." }
-      msrv: { type: boolean, default: true, description: "Ignored: the msrv job runs whenever the standard requires it (RS-VER-02). Kept so callers that pass it keep working." }
-      fuzz: { type: boolean, default: true, description: "Ignored: the fuzz job runs whenever the standard requires it (RS-FUZZ-01, RS-FUZZ-02). Kept so callers that pass it keep working." }
+      plan: { type: string, required: true, description: "What runs on each event, as JSON: pubrules sync writes it from the ci block (src/pubrules/ci.py, plan_of)." }
+      before: { type: string, default: '{}', description: "The results of the caller's jobs this one waits for, such as its site check, as toJSON(needs): passed fails when one failed." }
+      python-version: { type: string, default: "3.14" }
+      gates: { type: string, default: "", description: "Extra make targets to run after the required ones." }
+      os-matrix: { type: string, default: "[\"ubuntu-latest\", \"macos-latest\", \"windows-latest\"]" }
+      test-args: { type: string, default: "", description: "Arguments to cargo test on every platform." }
+      apt-packages: { type: string, default: "", description: "Extra Ubuntu packages for the functional job." }
+      functional: { type: string, default: "", description: "Extra make targets the functional job runs after the required ones." }
+      cargo-llvm-cov-version: { type: string, default: "0.9.1", description: "The cargo-llvm-cov the functional job measures coverage with, when there is a SONAR_TOKEN." }
+      tools: { type: string, default: "", description: "JSON list of the tools the functional suite drives, each {\"crate\", \"git\", \"tag\"}, which pubrules sync gives from ci.tools; empty installs none." }
+      data-repo: { type: boolean, default: false, description: "Check out the private <owner>/<repo>-data beside the checkout, where pubtest finds its cassettes, with a read-only token of the data reader app (DATA_APP_CLIENT_ID, DATA_APP_KEY); pubrules sync gives it from pubrules.json's \"pubtest\": {\"cassettes\": true}." }
       fuzz-seconds: { type: number, default: 5, description: "Seconds per fuzz target in the merge queue or on a push: a smoke run, after the replay of fuzz/regressions/; the nightly searches for longer." }
-      fuzz-seconds-scheduled: { type: number, default: 900, description: 'Seconds per fuzz target on a scheduled run, unless pubrules.json sets "security": { "fuzz": { "rust": false } }.' }
-      cargo-fuzz-version: { type: string, default: 0.13.2 }
-      cross-targets: { type: string, default: '["i686-unknown-linux-gnu", "s390x-unknown-linux-gnu"]', description: "JSON list of targets to test under emulation: i686-unknown-linux-gnu, s390x-unknown-linux-gnu, aarch64-unknown-linux-gnu. The standard asks for a 32-bit and a big-endian one (RS-PLAT-01)." }
-      cross-test-args: { type: string, default: '', description: "Arguments to cargo test on each cross target, such as -p for the crates that matter." }
-      cargo-deny-version: { type: string, default: 0.20.2 }
-      cargo-vet-version: { type: string, default: 0.10.2 }
-      cargo-llvm-cov-version: { type: string, default: 0.9.1, description: "The cargo-llvm-cov the functional job measures coverage with, when there is a SONAR_TOKEN." }
-      scheduled-toolchains: { type: string, default: '["stable", "beta"]', description: JSON list of toolchains a scheduled run tests on. }
-      sonar-args: { type: string, default: '', description: "Extra SonarQube Cloud properties for the sonar job, such as -Dsonar.exclusions=vendor/**." }
+      fuzz-seconds-scheduled: { type: number, default: 900, description: "Seconds per fuzz target on a scheduled run, unless pubrules.json sets \"security\": { \"fuzz\": { \"rust\": false } }." }
+      cargo-fuzz-version: { type: string, default: "0.13.2" }
+      cross-targets: { type: string, default: "[\"i686-unknown-linux-gnu\", \"s390x-unknown-linux-gnu\"]", description: "JSON list of targets to test under emulation: i686-unknown-linux-gnu, s390x-unknown-linux-gnu, aarch64-unknown-linux-gnu. The standard asks for a 32-bit and a big-endian one (RS-PLAT-01)." }
+      cross-test-args: { type: string, default: "", description: "Arguments to cargo test on each cross target, such as -p for the crates that matter." }
+      cargo-deny-version: { type: string, default: "0.20.2" }
+      cargo-vet-version: { type: string, default: "0.10.2" }
+      scheduled-toolchains: { type: string, default: "[\"stable\", \"beta\"]", description: "JSON list of toolchains a scheduled run tests on." }
+      sonar-args: { type: string, default: "", description: "Extra SonarQube Cloud properties, such as -Dsonar.exclusions=vendor/**." }
+      layout: { type: string, default: "", description: "Where the code and its tests are, as SonarQube Cloud properties, such as -Dsonar.sources=src -Dsonar.tests=tests; pubrules sync gives it from the directories the repository has. sonar-args comes after it, so the repository's own wins." }
     secrets:
-      SONAR_TOKEN: { required: false, description: "A SonarQube Cloud token: with it, the sonar job analyses the code. Pass it by name: secrets: inherit does not reach a workflow of another owner." }
-
-env:
-  CARGO_TERM_COLOR: always
+      SONAR_TOKEN: { required: false, description: "A SonarQube Cloud token: with one, the suite runs under cargo-llvm-cov and its report goes to the sonar job. Pass it by name: secrets: inherit does not reach a workflow of another owner." }
+      DATA_APP_CLIENT_ID: { required: false, description: "The data reader GitHub App's client id (Iv...): with DATA_APP_KEY, it reads the data repository when data-repo is true. Pass it by name." }
+      DATA_APP_KEY: { required: false, description: "The data reader GitHub App's private key (PEM)." }
 
 jobs:
-  # What the standard requires here: the managed files in step, then the
-  # make targets each job must run, from `pubrules required`.
-  plan:
-    runs-on: ${{ inputs.runs-on }}
-    outputs:
-      gates: ${{ steps.required.outputs.gates }}
-      functional: ${{ steps.required.outputs.functional }}
-      msrv: ${{ steps.required.outputs.msrv }}
-      fuzz: ${{ steps.required.outputs.fuzz }}
-      audit: ${{ steps.required.outputs.audit }}
-      cross_job: ${{ steps.required.outputs.cross_job }}
-    steps:
-      # Two commits, so a pull request's merge commit can be compared with
-      # its base: a pull request that touches no Rust code, Cargo files,
-      # fuzz/ or workflow files skips fuzz and cross. Release pull requests,
-      # pushes and scheduled runs run everything.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with: { fetch-depth: 2 }
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with: { python-version: '${{ inputs.python-version }}' }
-      - run: make venv
-      - run: make sync-check
-      - if: github.event_name == 'pull_request'
-        run: git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed-files"
-      - id: required
-        run: |
-          changed=()
-          if [ -f "$RUNNER_TEMP/changed-files" ]; then changed=(--changed-files "$RUNNER_TEMP/changed-files"); fi
-          .venv/bin/pubrules required --github-output --event "$EVENT" --head-ref "$HEAD_REF" "${changed[@]}"
-        env: { EVENT: '${{ github.event_name }}', HEAD_REF: '${{ github.head_ref }}' }
+  # Whether an earlier run already passed on this commit's tree: then the
+  # jobs it ran are skipped, and nothing here tests less than it did.
+  tested:
+    if: fromJSON(inputs.plan).on[github.event_name].tested == 'run'
+    uses: ./.github/workflows/job-tested.yml
+    with:
+      workflow: .github/workflows/ci.yml
+      runs-on: ${{ fromJSON(inputs.plan).runs-on.tested || 'ubuntu-latest' }}
+    permissions:
+      actions: read
+      contents: read
 
   gates:
-    needs: plan
-    runs-on: ${{ inputs.runs-on }}
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with: { python-version: '${{ inputs.python-version }}' }
-      - run: cargo --version && rustc --version
-      - run: make venv
-      - run: |
-          for target in $(printf '%s\n' $REQUIRED $EXTRA | awk 'NF && !seen[$0]++'); do
-            echo "::group::make $target"; make "$target"; echo "::endgroup::"
-          done
-        env: { REQUIRED: '${{ needs.plan.outputs.gates }}', EXTRA: '${{ inputs.gates }}' }
+    needs: [tested]
+    if: ${{ !failure() && !cancelled() && (fromJSON(inputs.plan).on[github.event_name].gates == 'run' || fromJSON(inputs.plan).on[github.event_name].gates == 'scan' || (fromJSON(inputs.plan).on[github.event_name].gates == 'untested' && needs.tested.outputs.tested != 'true')) }}
+    uses: ./.github/workflows/job-rust-gates.yml
+    with:
+      python-version: ${{ inputs.python-version }}
+      gates: ${{ inputs.gates }}
+      required: ${{ fromJSON(inputs.plan).required.gates }}
+      runs-on: ${{ fromJSON(inputs.plan).runs-on.gates || 'ubuntu-latest' }}
+    permissions:
+      contents: read
 
   test:
-    needs: gates
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(inputs.os-matrix) }}
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - run: cargo test ${{ inputs.test-args }}
+    needs: [tested, gates]
+    if: ${{ !failure() && !cancelled() && (fromJSON(inputs.plan).on[github.event_name].test == 'run' || fromJSON(inputs.plan).on[github.event_name].test == 'scan' || (fromJSON(inputs.plan).on[github.event_name].test == 'untested' && needs.tested.outputs.tested != 'true')) }}
+    uses: ./.github/workflows/job-rust-test.yml
+    with:
+      os-matrix: ${{ inputs.os-matrix }}
+      test-args: ${{ inputs.test-args }}
+    permissions:
+      contents: read
 
   functional:
-    needs: [plan, gates]
-    runs-on: ${{ inputs.runs-on }}
-    env:
-      # Measure coverage only when there is a scan to send it to; the token
-      # itself stays out of this job.
-      COVERAGE: ${{ secrets.SONAR_TOKEN != '' }}
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with: { python-version: '${{ inputs.python-version }}' }
-      - if: inputs.apt-packages != ''
-        name: Install the apt packages, kept in the Actions cache
-        uses: Sustenaut/pubactions/actions/apt-install@b7e6571d667eaf4a2750e97691d55429d768ac9c # v0.1.0
-        with: { packages: '${{ inputs.apt-packages }}' }
-      - if: inputs.tools != ''
-        id: tools
-        run: |
-          echo "key=$(printf %s "$TOOLS" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-          echo "$HOME/.cargo-tools/bin" >> "$GITHUB_PATH"
-        env: { TOOLS: '${{ inputs.tools }}' }
-      - if: inputs.tools != ''
-        id: tools-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        continue-on-error: true
-        timeout-minutes: 5
-        with:
-          path: ~/.cargo-tools
-          key: tools-${{ steps.tools.outputs.key }}-${{ runner.os }}
-      - if: inputs.tools != '' && steps.tools-cache.outputs.cache-hit != 'true'
-        run: |
-          jq -r '.[] | [.crate, .git, .tag] | @tsv' <<<"$TOOLS" | while IFS=$'\t' read -r crate git tag; do
-            cargo install --locked --root "$HOME/.cargo-tools" --git "$git" --tag "$tag" "$crate"
-          done
-        env: { TOOLS: '${{ inputs.tools }}' }
-      - if: env.COVERAGE == 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        continue-on-error: true
-        timeout-minutes: 5
-        with:
-          path: ~/.cargo/bin/cargo-llvm-cov
-          key: cargo-llvm-cov-${{ inputs.cargo-llvm-cov-version }}-${{ runner.os }}
-      - if: env.COVERAGE == 'true'
-        run: |
-          rustup component add llvm-tools-preview
-          command -v cargo-llvm-cov >/dev/null && cargo llvm-cov --version | grep -q " ${VERSION}$" \
-            || cargo install --locked cargo-llvm-cov --version "$VERSION"
-        env: { VERSION: '${{ inputs.cargo-llvm-cov-version }}' }
-      - run: make venv
-      - run: |
-          for target in $(printf '%s\n' $REQUIRED $EXTRA | awk 'NF && !seen[$0]++'); do
-            if [[ "$target" = functional && "$COVERAGE" = true ]]; then target=coverage; fi
-            echo "::group::make $target"; make "$target"; echo "::endgroup::"
-          done
-        env: { REQUIRED: '${{ needs.plan.outputs.functional }}', EXTRA: '${{ inputs.functional }}' }
-      # The sonar job runs elsewhere, so the reports go to it as an artifact:
-      # the LCOV of `make coverage`, and any Cobertura XML a functional target
-      # wrote in coverage/, such as the coverage of a repository's Python.
-      - if: env.COVERAGE == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        continue-on-error: true
-        timeout-minutes: 5
-        with:
-          name: coverage
-          path: |
-            coverage/lcov.info
-            coverage/*.xml
-          if-no-files-found: ignore
-          retention-days: 1
+    needs: [tested, gates]
+    if: ${{ !failure() && !cancelled() && (fromJSON(inputs.plan).on[github.event_name].functional == 'run' || fromJSON(inputs.plan).on[github.event_name].functional == 'scan' || (fromJSON(inputs.plan).on[github.event_name].functional == 'untested' && needs.tested.outputs.tested != 'true')) }}
+    uses: ./.github/workflows/job-rust-functional.yml
+    with:
+      python-version: ${{ inputs.python-version }}
+      apt-packages: ${{ inputs.apt-packages }}
+      functional: ${{ inputs.functional }}
+      cargo-llvm-cov-version: ${{ inputs.cargo-llvm-cov-version }}
+      required: ${{ fromJSON(inputs.plan).required.functional }}
+      tools: ${{ inputs.tools }}
+      data-repo: ${{ inputs.data-repo }}
+      runs-on: ${{ fromJSON(inputs.plan).runs-on.functional || 'ubuntu-latest' }}
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      DATA_APP_CLIENT_ID: ${{ secrets.DATA_APP_CLIENT_ID }}
+      DATA_APP_KEY: ${{ secrets.DATA_APP_KEY }}
+    permissions:
+      contents: read
 
   msrv:
-    if: needs.plan.outputs.msrv != ''
-    needs: [plan, gates]
-    runs-on: ${{ inputs.runs-on }}
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      # The oldest rust-version any package states: the oldest Rust the
-      # repository promises anything on. Its `make msrv` builds whichever
-      # packages make that promise.
-      - name: Find the oldest promised Rust
-        id: msrv
-        run: |
-          version=$(cargo metadata --no-deps --format-version 1 \
-            | jq -r '.packages[].rust_version // empty' | sort -V | head -1)
-          if [ -z "$version" ]; then
-            echo "::error::msrv is on, but no package states a rust-version"; exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-      - run: rustup toolchain install "$MSRV" --profile minimal
-        env: { MSRV: '${{ steps.msrv.outputs.version }}' }
-      - run: make msrv MSRV="$MSRV"
-        env: { MSRV: '${{ steps.msrv.outputs.version }}' }
+    needs: [tested, gates]
+    if: ${{ !failure() && !cancelled() && (fromJSON(inputs.plan).on[github.event_name].msrv == 'run' || fromJSON(inputs.plan).on[github.event_name].msrv == 'scan' || (fromJSON(inputs.plan).on[github.event_name].msrv == 'untested' && needs.tested.outputs.tested != 'true')) }}
+    uses: ./.github/workflows/job-rust-msrv.yml
+    with:
+      runs-on: ${{ fromJSON(inputs.plan).runs-on.msrv || 'ubuntu-latest' }}
+    permissions:
+      contents: read
 
   fuzz:
-    if: needs.plan.outputs.fuzz != ''
-    needs: [plan, gates]
-    runs-on: ${{ inputs.runs-on }}
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - run: rustup toolchain install nightly --profile minimal
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        continue-on-error: true
-        timeout-minutes: 5
-        with:
-          path: ~/.cargo/bin/cargo-fuzz
-          key: cargo-fuzz-${{ inputs.cargo-fuzz-version }}-${{ runner.os }}
-      - run: |
-          command -v cargo-fuzz >/dev/null && cargo-fuzz --version | grep -q " ${VERSION}$" \
-            || cargo install --locked cargo-fuzz --version "$VERSION"
-        env: { VERSION: '${{ inputs.cargo-fuzz-version }}' }
-      # A scheduled run fuzzes for longer, unless pubrules.json sets
-      # "security": { "fuzz": { "rust": false } }; then it fuzzes as briefly
-      # as any other.
-      - run: |
-          seconds=$SHORT
-          if [ "$EVENT" = schedule ] && [ "$(jq '.security.fuzz | (if type == "object" then .rust else . end) != false' pubrules.json 2>/dev/null || echo true)" = true ]; then
-            seconds=$LONG
-          fi
-          make fuzz-smoke FUZZ_SECONDS="$seconds"
-        env:
-          EVENT: '${{ github.event_name }}'
-          SHORT: '${{ inputs.fuzz-seconds }}'
-          LONG: '${{ inputs.fuzz-seconds-scheduled }}'
+    needs: [tested, gates]
+    if: ${{ !failure() && !cancelled() && (fromJSON(inputs.plan).on[github.event_name].fuzz == 'run' || fromJSON(inputs.plan).on[github.event_name].fuzz == 'scan' || (fromJSON(inputs.plan).on[github.event_name].fuzz == 'untested' && needs.tested.outputs.tested != 'true')) }}
+    uses: ./.github/workflows/job-rust-fuzz.yml
+    with:
+      python-version: ${{ inputs.python-version }}
+      fuzz-seconds: ${{ inputs.fuzz-seconds }}
+      fuzz-seconds-scheduled: ${{ inputs.fuzz-seconds-scheduled }}
+      cargo-fuzz-version: ${{ inputs.cargo-fuzz-version }}
+      runs-on: ${{ fromJSON(inputs.plan).runs-on.fuzz || 'ubuntu-latest' }}
+    permissions:
+      contents: read
 
-  # Built for the target with its own gcc, run under qemu-user. Doctests
-  # are not cross-compiled on stable Rust, so these run the unit and
-  # integration tests.
   cross:
-    if: needs.plan.outputs.cross_job == 'true' && inputs.cross-targets != '[]'
-    needs: [plan, gates]
-    strategy:
-      fail-fast: false
-      matrix:
-        target: ${{ fromJSON(inputs.cross-targets) }}
-    runs-on: ${{ inputs.runs-on }}
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - name: The target's linker and emulator
-        id: target
-        run: |
-          case "$TARGET" in
-            i686-unknown-linux-gnu)
-              echo "packages=gcc-multilib" >> "$GITHUB_OUTPUT" ;;
-            s390x-unknown-linux-gnu)
-              echo "packages=gcc-s390x-linux-gnu libc6-dev-s390x-cross qemu-user" >> "$GITHUB_OUTPUT"
-              echo "CARGO_TARGET_S390X_UNKNOWN_LINUX_GNU_LINKER=s390x-linux-gnu-gcc" >> "$GITHUB_ENV"
-              echo "CARGO_TARGET_S390X_UNKNOWN_LINUX_GNU_RUNNER=qemu-s390x -L /usr/s390x-linux-gnu" >> "$GITHUB_ENV" ;;
-            aarch64-unknown-linux-gnu)
-              echo "packages=gcc-aarch64-linux-gnu libc6-dev-arm64-cross qemu-user" >> "$GITHUB_OUTPUT"
-              echo "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc" >> "$GITHUB_ENV"
-              echo "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER=qemu-aarch64 -L /usr/aarch64-linux-gnu" >> "$GITHUB_ENV" ;;
-            *) echo "::error::no recipe for $TARGET (i686, s390x and aarch64 linux-gnu are known)"; exit 1 ;;
-          esac
-        env: { TARGET: '${{ matrix.target }}' }
-      - name: Install the target's linker and emulator, kept in the Actions cache
-        uses: Sustenaut/pubactions/actions/apt-install@b7e6571d667eaf4a2750e97691d55429d768ac9c # v0.1.0
-        with: { packages: '${{ steps.target.outputs.packages }}' }
-      - run: rustup target add "$TARGET"
-        env: { TARGET: '${{ matrix.target }}' }
-      - run: cargo test --target "$TARGET" $ARGS
-        env: { TARGET: '${{ matrix.target }}', ARGS: '${{ inputs.cross-test-args }}' }
+    needs: [tested, gates]
+    if: ${{ !failure() && !cancelled() && (fromJSON(inputs.plan).on[github.event_name].cross == 'run' || fromJSON(inputs.plan).on[github.event_name].cross == 'scan' || (fromJSON(inputs.plan).on[github.event_name].cross == 'untested' && needs.tested.outputs.tested != 'true')) }}
+    uses: ./.github/workflows/job-rust-cross.yml
+    with:
+      python-version: ${{ inputs.python-version }}
+      cross-targets: ${{ inputs.cross-targets }}
+      cross-test-args: ${{ inputs.cross-test-args }}
+      runs-on: ${{ fromJSON(inputs.plan).runs-on.cross || 'ubuntu-latest' }}
+    permissions:
+      contents: read
 
-  # Advisories, licences, bans and sources (cargo deny), and every
-  # dependency audited, trusted or exempt with its evidence (cargo vet).
   audit:
-    if: needs.plan.outputs.audit != ''
-    needs: plan
-    runs-on: ${{ inputs.runs-on }}
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        continue-on-error: true
-        timeout-minutes: 5
-        with:
-          path: |
-            ~/.cargo/bin/cargo-deny
-            ~/.cargo/bin/cargo-vet
-          key: audit-tools-${{ inputs.cargo-deny-version }}-${{ inputs.cargo-vet-version }}-${{ runner.os }}
-      - run: |
-          command -v cargo-deny >/dev/null && cargo deny --version | grep -q " ${DENY}$" \
-            || cargo install --locked cargo-deny --version "$DENY"
-          command -v cargo-vet >/dev/null && cargo vet --version | grep -q " ${VET}$" \
-            || cargo install --locked cargo-vet --version "$VET"
-        env: { DENY: '${{ inputs.cargo-deny-version }}', VET: '${{ inputs.cargo-vet-version }}' }
-      - run: |
-          for target in $REQUIRED; do
-            echo "::group::make $target"; make "$target"; echo "::endgroup::"
-          done
-        env: { REQUIRED: '${{ needs.plan.outputs.audit }}' }
+    needs: [tested]
+    if: ${{ !failure() && !cancelled() && (fromJSON(inputs.plan).on[github.event_name].audit == 'run' || fromJSON(inputs.plan).on[github.event_name].audit == 'scan' || (fromJSON(inputs.plan).on[github.event_name].audit == 'untested' && needs.tested.outputs.tested != 'true')) }}
+    uses: ./.github/workflows/job-rust-audit.yml
+    with:
+      cargo-deny-version: ${{ inputs.cargo-deny-version }}
+      cargo-vet-version: ${{ inputs.cargo-vet-version }}
+      required: ${{ fromJSON(inputs.plan).required.audit }}
+      runs-on: ${{ fromJSON(inputs.plan).runs-on.audit || 'ubuntu-latest' }}
+    permissions:
+      contents: read
 
-  # Scheduled runs only: the tests on Rust newer than the pinned toolchain,
-  # so a release that breaks the build is seen the day it ships rather than
-  # when the pin moves. Not run on pull requests, where a new Rust's
-  # breakage is not the change's fault.
-  toolchains:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    needs: gates
-    strategy:
-      fail-fast: false
-      matrix:
-        toolchain: ${{ fromJSON(inputs.scheduled-toolchains) }}
-    runs-on: ${{ inputs.runs-on }}
-    env:
-      RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
-      - run: cargo --version && cargo test ${{ inputs.test-args }}
-
-  # Every lockfile the repository commits (Cargo.lock, package-lock.json,
-  # the hash-locked pip requirements) against the OSV database, which
-  # gathers the RustSec, GitHub, PyPI and npm advisories, on every run. It
-  # has no switch. The lockfiles are named rather than found by a recursive
-  # scan, which would read a requirements.txt's lower bounds as pins.
   osv:
-    runs-on: ${{ inputs.runs-on }}
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - id: locks
-        run: |
-          {
-            echo 'args<<EOF'
-            git ls-files '*Cargo.lock' '*package-lock.json' \
-              | sed 's/^/--lockfile=/'
-            git ls-files '*requirements.lock' | sed 's/^/--lockfile=requirements.txt:/'
-            echo EOF
-          } >> "$GITHUB_OUTPUT"
-          git ls-files '*Cargo.lock' '*package-lock.json' '*requirements.lock' | grep -q . \
-            && echo "found=true" >> "$GITHUB_OUTPUT" \
-            || echo "::notice::No lockfile is committed, so OSV-Scanner has nothing to scan."
-      - if: steps.locks.outputs.found == 'true'
-        uses: google/osv-scanner-action/osv-scanner-action@a345acffa64b0eaede81a3d9aae6141214d9c8fc # v2.6.0
-        with:
-          scan-args: ${{ steps.locks.outputs.args }}
+    needs: [tested]
+    if: ${{ !failure() && !cancelled() && (fromJSON(inputs.plan).on[github.event_name].osv == 'run' || fromJSON(inputs.plan).on[github.event_name].osv == 'scan' || (fromJSON(inputs.plan).on[github.event_name].osv == 'untested' && needs.tested.outputs.tested != 'true')) }}
+    uses: ./.github/workflows/job-osv.yml
+    with:
+      runs-on: ${{ fromJSON(inputs.plan).runs-on.osv || 'ubuntu-latest' }}
+    permissions:
+      contents: read
 
-  # A pull request that adds or moves a dependency to a version with a
-  # known vulnerability fails here, before it merges. GitHub's dependency
-  # graph serves it for public repositories only.
   review:
-    if: github.event_name == 'pull_request' && !github.event.repository.private
-    runs-on: ${{ inputs.runs-on }}
-    steps:
-      # The owner's own reusable workflows and actions carry no license
-      # GitHub can read, so they are left out of the license check alone,
-      # each by name: v5.0.0 matches a purl's full name, with no wildcard.
-      # `pubrules sync` lists those the repository calls in
-      # .github/dependency-review-licenses.txt; without it, pubrules' and
-      # pubrel's are. Only the owner's are taken from the file, which a pull
-      # request may change. Advisories still apply to them, and everything
-      # else is checked as before.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with: { persist-credentials: false, sparse-checkout: .github }
-      - id: exceptions
-        run: |
-          file=.github/dependency-review-licenses.txt
-          if [ -f "$file" ]; then
-            purls=$(grep -E "^pkg:githubactions/$OWNER/[^,[:space:]]+$" "$file" | paste -sd, - || true)
-          else
-            purls=$(printf '%s' "$DEFAULT" | tr -d ' \n')
-          fi
-          echo "purls=$purls" >> "$GITHUB_OUTPUT"
-        env:
-          OWNER: ${{ github.repository_owner }}
-          DEFAULT: >-
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/service-needs.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-node-audit.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-node-browser.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-node-test.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-osv.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-python-audit.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-python-browser.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-python-functional.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-python-lint.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-review.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-rust-audit.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-rust-cross.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-rust-functional.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-rust-fuzz.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-rust-gates.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-rust-msrv.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-rust-test.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-rust-toolchains.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-service-checks.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-service-terraform.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-service-tests.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-sonar.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-tested.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/node-ci.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/python-ci.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/rust-ci.yml,
-              pkg:githubactions/Sustenaut/pubrules/.github/workflows/service-ci.yml,
-              pkg:githubactions/Sustenaut/pubrules/actions/cache,
-              pkg:githubactions/Sustenaut/pubactions/actions/apt-install,
-              pkg:githubactions/Sustenaut/pubactions/actions/pr-label,
-              pkg:githubactions/Sustenaut/pubactions/actions/retry,
-              pkg:githubactions/Sustenaut/pubactions/actions/terraform-init,
-              pkg:githubactions/Sustenaut/pubrel/.github/workflows/release.yml
-      - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
-        with:
-          allow-dependencies-licenses: ${{ steps.exceptions.outputs.purls }}
+    needs: [tested]
+    if: ${{ !failure() && !cancelled() && (fromJSON(inputs.plan).on[github.event_name].review == 'run' || fromJSON(inputs.plan).on[github.event_name].review == 'scan' || (fromJSON(inputs.plan).on[github.event_name].review == 'untested' && needs.tested.outputs.tested != 'true')) }}
+    uses: ./.github/workflows/job-review.yml
+    with:
+      runs-on: ${{ fromJSON(inputs.plan).runs-on.review || 'ubuntu-latest' }}
+    permissions:
+      contents: read
 
-  # SonarQube Cloud's analysis, into the project OWNER_REPO of the
-  # organization OWNER, when the caller passes a SONAR_TOKEN. Without one, as
-  # in a private repository or a pull request from a fork, it says so and
-  # passes. The full history lets it tell new code from old, and the
-  # functional job's coverage report gives the coverage SonarQube Cloud's
-  # quality gate asks of new code.
+  toolchains:
+    needs: [tested, gates]
+    if: ${{ !failure() && !cancelled() && (fromJSON(inputs.plan).on[github.event_name].toolchains == 'run' || fromJSON(inputs.plan).on[github.event_name].toolchains == 'scan' || (fromJSON(inputs.plan).on[github.event_name].toolchains == 'untested' && needs.tested.outputs.tested != 'true')) }}
+    uses: ./.github/workflows/job-rust-toolchains.yml
+    with:
+      scheduled-toolchains: ${{ inputs.scheduled-toolchains }}
+      test-args: ${{ inputs.test-args }}
+      runs-on: ${{ fromJSON(inputs.plan).runs-on.toolchains || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+
   sonar:
-    needs: functional
-    runs-on: ${{ inputs.runs-on }}
-    env:
+    needs: [tested, functional]
+    if: ${{ !failure() && !cancelled() && (fromJSON(inputs.plan).on[github.event_name].sonar == 'run' || fromJSON(inputs.plan).on[github.event_name].sonar == 'scan' || (fromJSON(inputs.plan).on[github.event_name].sonar == 'untested' && needs.tested.outputs.tested != 'true')) }}
+    uses: ./.github/workflows/job-sonar.yml
+    with:
+      sonar-args: ${{ inputs.sonar-args }}
+      reports: "sonar.rust.lcov.reportPaths=lcov.info sonar.python.coverage.reportPaths=*.xml"
+      layout: ${{ inputs.layout }}
+      coverage-run: ${{ fromJSON(inputs.plan).on[github.event_name].sonar == 'scan' && needs.tested.outputs.run-id || '' }}
+      runs-on: ${{ fromJSON(inputs.plan).runs-on.sonar || 'ubuntu-latest' }}
+    secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-    steps:
-      - if: env.SONAR_TOKEN == ''
-        # A pull request from a fork gets no secrets, by design: a notice.
-        # Anything else got none because the caller passed none: a warning
-        # naming the usual cause, since the job still passes.
-        run: |
-          if [ "$FORK" = true ]; then
-            echo "::notice::No SONAR_TOKEN was passed, so SonarQube Cloud did not analyse this commit."
-          else
-            echo "::warning::No SONAR_TOKEN reached the sonar job, so SonarQube Cloud did not analyse this commit. Either the repository (or its organization) has no SONAR_TOKEN secret, or the caller passes it with secrets: inherit to a workflow of another owner, which GitHub drops; pass SONAR_TOKEN by name under the job's secrets."
-          fi
-        env: { FORK: '${{ github.event.pull_request.head.repo.fork || false }}' }
-      - if: env.SONAR_TOKEN != ''
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with: { fetch-depth: 0 }
-      - if: env.SONAR_TOKEN != ''
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        continue-on-error: true
-        with:
-          name: coverage
-          path: coverage-download
-      # Properties pubrules.json adds (security.sonar.args), after the input's.
-      - if: env.SONAR_TOKEN != ''
-        id: settings
-        # The organization: security.sonar.organization, or the owner in
-        # lower case, since SonarQube Cloud's organization keys are.
-        run: |
-          echo "args=$(jq -r '.security.sonar.args // ""' pubrules.json 2>/dev/null)" >> "$GITHUB_OUTPUT"
-          organization=$(jq -r '.security.sonar.organization // ""' pubrules.json 2>/dev/null || true)
-          echo "organization=${organization:-${OWNER,,}}" >> "$GITHUB_OUTPUT"
-        env: { OWNER: '${{ github.repository_owner }}' }
-      - if: env.SONAR_TOKEN != ''
-        uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6.0.0
-        with:
-          args: >-
-            -Dsonar.organization=${{ steps.settings.outputs.organization }}
-            -Dsonar.projectKey=${{ github.repository_owner }}_${{ github.event.repository.name }}
-            -Dsonar.qualitygate.wait=true
-            -Dsonar.qualitygate.timeout=300
-            -Dsonar.rust.lcov.reportPaths=coverage-download/lcov.info
-            -Dsonar.python.coverage.reportPaths=coverage-download/*.xml
-            ${{ inputs.sonar-args }}
-            ${{ steps.settings.outputs.args }}
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
 
-  # The one check a ruleset requires. A skipped job counts as passing a
-  # required check, so requiring the jobs above directly would let a PR
-  # merge when gates failed and the rest were skipped; this job always runs
-  # and passes only if every job it needs succeeded. A job may be skipped
-  # only because it was not asked for: anything skipped because gates
-  # failed fails here through gates itself.
+  # The one check a ruleset requires (ci / passed): it passes only when
+  # every job succeeded, or was skipped because `plan` does not run it on
+  # this event, or, where an earlier run already passed on the commit's
+  # tree, because it ran there; and when every job of the caller's it
+  # waited for (`before`) succeeded or was skipped.
   passed:
     if: always()
-    needs: [plan, gates, test, functional, msrv, fuzz, cross, audit, osv, review, toolchains, sonar]
-    runs-on: ${{ inputs.runs-on }}
+    needs: [tested, gates, test, functional, msrv, fuzz, cross, audit, osv, review, toolchains, sonar]
+    runs-on: ${{ fromJSON(inputs.plan).runs-on.passed || 'ubuntu-latest' }}
+    permissions: {}
     steps:
       - run: |
           echo "$RESULTS"
-          echo "$RESULTS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' > /dev/null
-        env: { RESULTS: '${{ toJSON(needs) }}' }
+          jq -n -e --argjson results "$RESULTS" --argjson before "$BEFORE" --argjson plan "$PLAN" \
+            --arg event "$EVENT" --arg tested "$TESTED" '
+            ($plan.on[$event] // {}) as $on
+            | all($results | to_entries[]; .value.result == "success"
+                or (.value.result == "skipped" and ($on[.key] == null
+                    or ($on[.key] == "untested" and $tested == "true"))))
+              and all($before[]; .result == "success" or .result == "skipped")' > /dev/null
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          BEFORE: ${{ inputs.before }}
+          PLAN: ${{ inputs.plan }}
+          EVENT: ${{ github.event_name }}
+          TESTED: ${{ needs.tested.outputs.tested }}

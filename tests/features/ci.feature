@@ -1,45 +1,43 @@
-Feature: pubrules sync writes a repository's CI from pubrules.json, with no skipped jobs
-  A reusable workflow that serves every repository skips the jobs one does
-  not use, and GitHub shows each as skipped. With a ci block, pubrules.json
-  says which jobs run on which events, and `pubrules sync` writes one
-  workflow per event that calls only those, each job its own reusable
-  workflow, pinned to the commit of this pubrules' tag with the version in
-  a comment, as SonarQube Cloud's S7637 asks.
+Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, one pin of pubrules
+  With a ci block, pubrules.json says which jobs run on which events, and
+  `pubrules sync` writes one workflow, ci.yml, whose one job calls this
+  pubrules' entry workflow for the repository's kind, pinned to the commit
+  of this pubrules' tag with the version in a comment, as SonarQube Cloud's
+  S7637 asks. sync hands the entry a plan: for each event, the jobs it runs
+  and how. The entry calls each job as its own reusable workflow, from its
+  own commit, and shows the jobs an event does not run as skipped.
 
   Scenario: A Node package's pull requests and pushes each run only their jobs
     Given a Node repository whose ci block is '{}'
     When I run pubrules "sync"
     Then it succeeds
-    And "pr.yml" runs the jobs "tested, test, audit, osv, review, sonar, passed, release"
-    And "main.yml" runs the jobs "tested, test, audit, osv, sonar, passed, release"
-    And no workflow is written for "nightly"
-    And no workflow is written for "queue"
-    And in "pr.yml" every job but tested, the scan, passed and release runs only when it did not
+    And ci runs on "pull_request, merge_group, push"
+    And on "pull_request" ci runs the jobs "test, audit, osv, review, sonar, passed, release"
+    And on "push" ci runs the jobs "tested, test, audit, osv, sonar, passed, release"
+    And on "pull_request" every job runs whatever an earlier run passed
 
   Scenario Outline: Main skips the tests the merge queue already passed on its commit
     Given a <language> repository whose ci block is '{}'
     When I run pubrules "sync"
-    Then "main.yml" first asks whether the merge queue passed its commit in "<queued>"
-    And in "main.yml" every job but tested, the scan, passed and release runs only when it did not
-    And in "main.yml" the scan runs either way, reading the coverage of the queue's run when it skipped the tests
-    And in "main.yml" passed takes a job skipped for the queue's run as passed
-    And in "main.yml" the release runs whenever passed succeeded
+    Then on "push" ci first asks whether an earlier run of ci.yml passed the commit's tree
+    And on "push" every job but tested and the scan runs only when no earlier run passed the commit's tree
+    And on "push" the scan runs either way, reading the coverage of the run that ran the tests
+    And the release runs after ci passed, on pull requests, in the merge queue and on main
 
     Examples:
-      | language | queued    |
-      | Node     | pr.yml    |
-      | Python   | pr.yml    |
-      | Rust     | queue.yml |
-      | service  | pr.yml    |
+      | language |
+      | Node     |
+      | Python   |
+      | Rust     |
+      | service  |
 
   Scenario Outline: The merge queue skips the tests the pull request already passed on the same tree
     Given a <language> repository whose ci block is '{}'
     When I run pubrules "sync"
-    Then "pr.yml" first asks whether the merge queue passed its commit in "pr.yml"
-    And in "pr.yml" every job but tested, the scan, passed and release runs only when it did not
-    And in "pr.yml" the scan never runs in the merge queue, and on a pull request runs only when it did not
-    And in "pr.yml" passed takes a job skipped for the queue's run as passed
-    And in "pr.yml" the release runs whenever passed succeeded
+    Then on "merge_group" ci first asks whether an earlier run of ci.yml passed the commit's tree
+    And on "merge_group" every job but tested and the scan runs only when no earlier run passed the commit's tree
+    And on "merge_group" ci never scans
+    And on "pull_request" ci scans
 
     Examples:
       | language |
@@ -65,97 +63,86 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
   Scenario: Main runs a job the merge queue does not, whatever the queue passed
     Given a Node repository whose ci block is '{"jobs": {"osv": {"events": ["main"]}}}'
     When I run pubrules "sync"
-    Then "pr.yml" runs the jobs "tested, test, audit, review, sonar, passed, release"
-    And in "main.yml" the "osv" job runs whatever the queue passed
+    Then on "pull_request" ci runs the jobs "test, audit, review, sonar, passed, release"
+    And on "push" the "osv" job runs whatever an earlier run passed
 
-  Scenario: Without a pull request workflow there is no queue run, and main tests everything
+  Scenario: Without a pull request event there is no queue run, and main tests everything
     Given a Node repository whose ci block is '{"events": ["main"]}'
     When I run pubrules "sync"
-    Then "main.yml" runs the jobs "test, audit, osv, sonar, passed, release"
-    And no job in "main.yml" has a condition but passed
+    Then ci runs on "push"
+    And on "push" ci runs the jobs "test, audit, osv, sonar, passed, release"
+    And on "push" every job runs whatever an earlier run passed
 
   Scenario: The nightly tests everything, whatever the queue passed
     Given a Node repository whose ci block is '{"events": ["pr", "main", "nightly"]}'
     When I run pubrules "sync"
-    Then no job in "nightly.yml" has a condition but passed
-
-  Scenario Outline: The merge queue's runs report the checks a pull request's do
-    Given a <language> repository whose ci block is '{}'
-    When I run pubrules "sync"
-    Then "pr.yml" runs on pull requests and in the merge queue
-    And "main.yml" runs on pushes to main alone
-
-    Examples:
-      | language |
-      | Node     |
-      | Python   |
-      | service  |
+    Then on "schedule" every job runs whatever an earlier run passed
+    And on "workflow_dispatch" every job runs whatever an earlier run passed
 
   Scenario: A Rust crate's pull requests skip the heavy jobs, which the merge queue runs before anything merges
     Given a Rust repository whose ci block is '{}'
     When I run pubrules "sync"
-    Then "pr.yml" runs on pull requests alone
-    And "queue.yml" runs in the merge queue alone
-    And "pr.yml" runs the jobs "gates, test, functional, audit, osv, review, sonar, passed, release"
-    And "queue.yml" runs the jobs "gates, test, functional, msrv, fuzz, cross, audit, osv, passed, release"
-    And no job in "queue.yml" has a condition but passed
+    Then ci runs on "pull_request, merge_group, push, schedule, workflow_dispatch"
+    And on "pull_request" ci runs the jobs "gates, test, functional, audit, osv, review, sonar, passed, release"
+    And on "merge_group" ci runs the jobs "gates, test, functional, msrv, fuzz, cross, audit, osv, passed, release"
+    And on "merge_group" every job runs whatever an earlier run passed
 
   Scenario: Without the queue event, a Rust crate's pull requests run the heavy jobs, in the queue too
     Given a Rust repository whose ci block is '{"events": ["pr", "main", "nightly"]}'
     When I run pubrules "sync"
-    Then "pr.yml" runs on pull requests and in the merge queue
-    And "pr.yml" runs the jobs "tested, gates, test, functional, msrv, fuzz, cross, audit, osv, review, sonar, passed, release"
-    And no workflow is written for "queue"
-    And "main.yml" first asks whether the merge queue passed its commit in "pr.yml"
+    Then ci runs on "pull_request, merge_group, push, schedule, workflow_dispatch"
+    And on "pull_request" ci runs the jobs "gates, test, functional, msrv, fuzz, cross, audit, osv, review, sonar, passed, release"
+    And on "merge_group" ci runs the jobs "tested, gates, test, functional, msrv, fuzz, cross, audit, osv, review, passed, release"
+    And on "push" ci first asks whether an earlier run of ci.yml passed the commit's tree
 
   Scenario: The merge queue checks the site a pull request checks
     Given a Rust repository whose ci block is '{}'
     And the workflow "deploy.yml" deploys "public" with deploy-static
     When I run pubrules "sync"
     Then it succeeds
-    And "pr.yml" checks the site in "public" after running "nothing", deploying nothing
-    And "queue.yml" checks the site in "public" after running "nothing", deploying nothing
-    And "main.yml" has no site job
+    And ci checks the site in "public" after running "nothing", deploying nothing, on pull requests and in the merge queue
+    And ci's passed takes the site check's result
 
-  Scenario: pubrules' own CI runs in the merge queue, and its wheel follows main's run alone
+  Scenario: pubrules' own CI runs its entry from its checkout, in the merge queue too, and its wheel follows main's run alone
     When I read pubrules' own ci.yml
     Then it runs on pull requests, in the merge queue and on pushes to main
+    And it calls python-ci.yml from its own checkout, with a plan
     And its wheel is built by wheel.yml, after a passing run of ci on main, and uploaded to PyPI only when attached
     And in the merge queue and on a push to main it skips the tests an earlier run passed on the same tree
-    And it scans on pull requests and pushes to main, never in the merge queue, and passed takes that skip
+    And it scans on pull requests and pushes to main, never in the merge queue
 
   Scenario Outline: The token reaches pubrules' jobs by name, which works across owners
     Given a <language> repository whose ci block is '{}'
     When I run pubrules "sync"
     Then it succeeds
     And no written workflow passes "secrets: inherit"
-    And every job "<jobs>" in "pr.yml" passes SONAR_TOKEN by name
+    And ci passes the entry "SONAR_TOKEN" as "${{ secrets.SONAR_TOKEN }}"
 
     Examples:
-      | language | jobs               |
-      | Node     | sonar              |
-      | Python   | sonar              |
-      | Rust     | functional, sonar  |
+      | language |
+      | Node     |
+      | Python   |
+      | Rust     |
 
   Scenario: A Python package runs the functional suite in their place
     Given a Python repository whose ci block is '{"release": false}'
     When I run pubrules "sync"
     Then it succeeds
-    And "pr.yml" runs the jobs "tested, functional, audit, osv, review, sonar, passed"
+    And on "pull_request" ci runs the jobs "functional, audit, osv, review, sonar, passed"
 
   Scenario: A browser test adds the browser job, and the scan waits for its coverage
     Given a Node repository whose ci block is '{"with": {"browser-test": "npm run test:browser", "coverage-report": "coverage/"}}'
     When I run pubrules "sync"
-    Then "pr.yml" runs the jobs "tested, test, browser, audit, osv, review, sonar, passed, release"
-    And in "pr.yml" the "sonar" job needs "tested, test, browser"
-    And in "pr.yml" the "browser" job is given "browser-test" "npm run test:browser"
-    And in "pr.yml" the "test" job is given "coverage-report" "coverage/"
+    Then on "pull_request" ci runs the jobs "test, browser, audit, osv, review, sonar, passed, release"
+    And the entry's "sonar" job needs "tested, test, browser"
+    And ci gives the entry "browser-test" "npm run test:browser"
+    And ci gives the entry "coverage-report" "coverage/"
 
   Scenario Outline: The scan is told where each language's coverage reports are
     Given a <language> repository whose ci block is '{}'
     When I run pubrules "sync"
     Then it succeeds
-    And in "pr.yml" the "sonar" job is given "reports" "<reports>"
+    And the entry gives its "sonar" job "reports" "<reports>"
 
     Examples:
       | language | reports                                                                                  |
@@ -168,7 +155,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     And the repository has the directories "<directories>"
     When I run pubrules "sync"
     Then it succeeds
-    And in "pr.yml" the "sonar" job is given "layout" "<layout>"
+    And ci gives the entry "layout" "<layout>"
 
     Examples:
       | language | directories             | layout                                                                  |
@@ -182,7 +169,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     And the repository has the directories "<directories>"
     When I run pubrules "sync"
     Then it succeeds
-    And in "pr.yml" the "sonar" job is given no "layout"
+    And ci gives the entry no "layout"
 
     Examples:
       | language | directories |
@@ -194,65 +181,66 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     And the repository has the directories "src, tests"
     When I run pubrules "sync"
     Then it succeeds
-    And in "pr.yml" the "sonar" job is given "sonar-args" "-Dsonar.tests=test"
-    And in "pr.yml" the "sonar" job is given "layout" "-Dsonar.sources=src -Dsonar.tests=tests"
+    And ci gives the entry "sonar-args" "-Dsonar.tests=test"
+    And ci gives the entry "layout" "-Dsonar.sources=src -Dsonar.tests=tests"
 
-  Scenario: The nightly event writes a scheduled workflow, without the release
+  Scenario: The nightly event runs ci on a schedule and by hand, without the release
     Given a Node repository whose ci block is '{"events": ["pr", "main", "nightly"], "cron": "5 4 * * *"}'
     When I run pubrules "sync"
-    Then "nightly.yml" runs the jobs "test, audit, osv, sonar, passed"
-    And "nightly.yml" runs on the schedule "5 4 * * *" and by hand
+    Then on "schedule" ci runs the jobs "test, audit, osv, sonar, passed"
+    And on "workflow_dispatch" ci runs the jobs "test, audit, osv, sonar, passed"
+    And ci runs on the schedule "5 4 * * *"
 
   Scenario: A Rust crate runs the jobs the standard asks for, with its targets
     Given a Rust repository whose ci block is '{}'
     When I run pubrules "sync"
     Then it succeeds
-    And "pr.yml" runs the jobs "gates, test, functional, audit, osv, review, sonar, passed, release"
-    And "queue.yml" runs the jobs "gates, test, functional, msrv, fuzz, cross, audit, osv, passed, release"
-    And "main.yml" runs the jobs "tested, gates, test, functional, msrv, fuzz, cross, audit, osv, sonar, passed, release"
-    And "nightly.yml" runs the jobs "gates, test, functional, msrv, fuzz, cross, audit, osv, toolchains, sonar, passed"
-    And no job in "pr.yml" has a condition but passed
-    And in "main.yml" every job but tested, the scan, passed and release runs only when it did not
-    And in "pr.yml" the "gates" job is given "required" "fmt-check lint doc doc-coverage-check publish-check"
-    And in "pr.yml" the "audit" job is given "required" "deny vet"
-    And in "pr.yml" the "sonar" job needs "functional"
+    And on "pull_request" ci runs the jobs "gates, test, functional, audit, osv, review, sonar, passed, release"
+    And on "merge_group" ci runs the jobs "gates, test, functional, msrv, fuzz, cross, audit, osv, passed, release"
+    And on "push" ci runs the jobs "tested, gates, test, functional, msrv, fuzz, cross, audit, osv, sonar, passed, release"
+    And on "schedule" ci runs the jobs "gates, test, functional, msrv, fuzz, cross, audit, osv, toolchains, sonar, passed"
+    And on "pull_request" every job runs whatever an earlier run passed
+    And on "push" every job but tested and the scan runs only when no earlier run passed the commit's tree
+    And the plan gives the "gates" job the targets "fmt-check lint doc doc-coverage-check publish-check"
+    And the plan gives the "audit" job the targets "deny vet"
+    And the entry's "sonar" job needs "tested, functional"
 
   Scenario: A Rust crate's release checks semver, at the pubrel the ci block names
     Given a Rust repository whose ci block is '{"release": {"pubrel": "0.5.4"}}'
     When I run pubrules "sync"
-    Then "pr.yml" calls pubrel's release workflow at "0.5.4" with "semver-checks-version" "0.51.0"
+    Then ci calls pubrel's release workflow at "0.5.4" with "semver-checks-version" "0.51.0"
 
   Scenario: An exception from the standard drops the job it would have asked for
     Given a Rust repository whose ci block is '{}'
     And pubrules.json excepts "RS-VER-02"
     When I run pubrules "sync"
-    Then "queue.yml" runs the jobs "gates, test, functional, fuzz, cross, audit, osv, passed, release"
+    Then on "merge_group" ci runs the jobs "gates, test, functional, fuzz, cross, audit, osv, passed, release"
 
   Scenario: No cross-targets drops the cross job
     Given a Rust repository whose ci block is '{"with": {"cross-targets": "[]"}}'
     When I run pubrules "sync"
-    Then "queue.yml" runs the jobs "gates, test, functional, msrv, fuzz, audit, osv, passed, release"
+    Then on "merge_group" ci runs the jobs "gates, test, functional, msrv, fuzz, audit, osv, passed, release"
 
   Scenario: pubrel's own CI calls its release workflow from the checkout
     Given a Rust repository whose ci block is '{"release": {"uses": "local"}}'
     When I run pubrules "sync"
     Then it succeeds
-    And "pr.yml" calls the repository's own release workflow
-    And "main.yml" calls the repository's own release workflow
+    And ci calls the repository's own release workflow
 
   Scenario: A service runs its checks and its scan, and Terraform and tests when it names them
     Given a service repository whose ci block is '{"with": {"terraform-dir": ".", "test": "make test"}}'
     When I run pubrules "sync"
     Then it succeeds
-    And "pr.yml" runs the jobs "tested, checks, terraform, tests, sonar, passed"
-    And "pr.yml" has no release
-    And in "pr.yml" the "terraform" job is given "terraform-dir" "."
+    And on "pull_request" ci runs the jobs "checks, terraform, tests, sonar, passed"
+    And ci has no release
+    And ci gives the entry "terraform-dir" "."
 
   Scenario Outline: A service's or content repository's tests job is given the apt packages its ci block names
     Given a <kind> repository whose ci block is '{"with": {"test": "make functional", "apt-packages": "tippecanoe"}}'
     When I run pubrules "sync"
     Then it succeeds
-    And in "pr.yml" the "tests" job is given "apt-packages" "tippecanoe"
+    And ci gives the entry "apt-packages" "tippecanoe"
+    And the entry gives its "tests" job "apt-packages" "${{ inputs.apt-packages }}"
 
     Examples:
       | kind    |
@@ -262,46 +250,52 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
   Scenario: A service without Terraform or tests runs only its checks and its scan
     Given a service repository whose ci block is '{}'
     When I run pubrules "sync"
-    Then "main.yml" runs the jobs "tested, checks, sonar, passed"
+    Then on "push" ci runs the jobs "tested, checks, sonar, passed"
 
   Scenario: A private service drops the scan
     Given a service repository whose ci block is '{"jobs": {"sonar": false}}'
     When I run pubrules "sync"
     Then it succeeds
-    And "pr.yml" runs the jobs "tested, checks, passed"
+    And on "pull_request" ci runs the jobs "checks, passed"
+    And ci passes the entry no secrets
 
   Scenario: A service's lint command adds the lint job, beside its checks and tests
     Given a service repository whose ci block is '{"with": {"setup": "make venv", "test": "make functional", "lint": "make lint"}}'
     And a file "pyproject.toml" holding "tool.ruff.extend = 'pubrules-ruff.toml'"
     When I run pubrules "sync"
     Then it succeeds
-    And "pr.yml" runs the jobs "tested, checks, tests, lint, sonar, passed"
-    And in "pr.yml" the "lint" job is given "lint" "make lint"
-    And in "pr.yml" the "lint" job is given "setup" "make venv"
+    And on "pull_request" ci runs the jobs "checks, tests, lint, sonar, passed"
+    And ci gives the entry "lint" "make lint"
+    And ci gives the entry "setup" "make venv"
+
+  Scenario: A service's lint job sets up with make venv where the ci block gives no setup, and its tests job with none
+    When I parse the entry "service-ci.yml"
+    Then the entry gives its "lint" job "setup" "${{ inputs.setup || 'make venv' }}"
+    And the entry gives its "tests" job "setup" "${{ inputs.setup }}"
 
   Scenario: A Python package's lint command adds the lint job
     Given a Python repository whose ci block is '{"release": false, "with": {"lint": "make lint"}}'
     And a file "pyproject.toml" holding "tool = {ruff = {extend = 'pubrules-ruff.toml'}, coverage = {run = {patch = ['subprocess'], parallel = true}}}"
     When I run pubrules "sync"
     Then it succeeds
-    And "pr.yml" runs the jobs "tested, functional, lint, audit, osv, review, sonar, passed"
-    And in "pr.yml" the "lint" job is given "lint" "make lint"
+    And on "pull_request" ci runs the jobs "functional, lint, audit, osv, review, sonar, passed"
+    And ci gives the entry "lint" "make lint"
 
   Scenario: Without a lint command there is no lint job
     Given a service repository whose ci block is '{"with": {"test": "make functional"}}'
     When I run pubrules "sync"
-    Then "pr.yml" runs the jobs "tested, checks, tests, sonar, passed"
+    Then on "pull_request" ci runs the jobs "checks, tests, sonar, passed"
 
   Scenario: The jobs block narrows a job's events or drops it
     Given a Node repository whose ci block is '{"jobs": {"review": false, "sonar": {"events": ["main"]}}}'
     When I run pubrules "sync"
-    Then "pr.yml" runs the jobs "tested, test, audit, osv, passed, release"
-    And "main.yml" runs the jobs "tested, test, audit, osv, sonar, passed, release"
+    Then on "pull_request" ci runs the jobs "test, audit, osv, passed, release"
+    And on "push" ci runs the jobs "tested, test, audit, osv, sonar, passed, release"
 
   Scenario Outline: The release workflow gets the release app's id from pubrel 0.6.1, its client id from 0.9.0
     Given a Node repository whose ci block is '{"release": {"pubrel": "<pubrel>"}}'
     When I run pubrules "sync"
-    Then in "pr.yml" and "main.yml" the release is given <secrets>
+    Then ci's release is given <secrets>
 
     Examples:
       | pubrel | secrets                     |
@@ -314,24 +308,34 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
   Scenario: The repository's own release workflow gets the release app's client id and key
     Given a Rust repository whose ci block is '{"release": {"uses": "local"}}'
     When I run pubrules "sync"
-    Then in "pr.yml" and "main.yml" the release is given the app's client id and key
+    Then ci's release is given the app's client id and key
 
   Scenario: The release workflow comes at the pubrel the ci block names
     Given a Node repository whose ci block is '{"release": {"pubrel": "0.5.4", "with": {"semver-checks-version": "0.51.0"}}}'
     When I run pubrules "sync"
-    Then "pr.yml" calls pubrel's release workflow at "0.5.4" with "semver-checks-version" "0.51.0"
+    Then ci calls pubrel's release workflow at "0.5.4" with "semver-checks-version" "0.51.0"
 
-  Scenario: Every check keeps its name: ci / test, ci / passed, release / release
+  Scenario: The checks a ruleset requires keep their names: ci / passed, release / release
     Given a Node repository whose ci block is '{}'
     When I run pubrules "sync"
-    Then every job in "pr.yml" but release is named "ci", and passed "ci / passed"
+    Then ci's job calling the entry is "ci", so the entry's passed reads "ci / passed"
+    And ci's release job is "release", so pubrel's reads "release / release"
+
+  Scenario: ci.yml runs with only what each job needs, and a pull request's new commit cancels its run in progress
+    Given a Node repository whose ci block is '{}'
+    When I run pubrules "sync"
+    Then ci.yml reads contents alone, and its job calling the entry reads actions, contents and pull requests
+    And ci's release alone writes contents
+    And on a pull request a new run cancels the one in progress, and on any other event no run is cancelled or replaced
 
   Scenario: A generated workflow that was edited fails the check, and sync restores it
     Given a Node repository whose ci block is '{}'
     When I run pubrules "sync"
-    And the file ".github/workflows/pr.yml" changes to:
+    And the file ".github/workflows/ci.yml" changes to:
       """
-      name: pr
+      # Written by `pubrules sync` from the ci block of pubrules.json. Do not edit:
+      # change pubrules.json and run `pubrules sync`.
+      name: ci
       """
     And I run pubrules "sync" "--check"
     Then it fails
@@ -339,13 +343,66 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     And I run pubrules "sync" "--check"
     Then it succeeds
 
-  Scenario: A hand-written ci.yml beside a ci block fails the check
+  Scenario: A ci.yml of the repository's own beside a ci block stops sync, which would write over it
     Given a Node repository whose ci block is '{}'
     And a file ".github/workflows/ci.yml" holding "name: ci"
     When I run pubrules "sync"
-    And I run pubrules "sync" "--check"
     Then it fails
-    And stderr mentions "delete .github/workflows/ci.yml"
+    And stderr mentions ".github/workflows/ci.yml is the repository's own, and pubrules.json's ci block writes it now"
+    And the file ".github/workflows/ci.yml" includes "name: ci"
+
+  Scenario: sync removes the per-event workflows an earlier pubrules wrote, and only those
+    Given a Node repository whose ci block is '{"events": ["pr", "queue", "main", "nightly"]}'
+    And the per-event workflows "pr.yml, main.yml" an earlier pubrules wrote
+    And a file ".github/workflows/queue.yml" holding "name: queue"
+    When I run pubrules "sync" "--check"
+    Then it fails
+    And stderr mentions ".github/workflows/pr.yml is written by an earlier pubrules; ci.yml runs its jobs now"
+    When I run pubrules "sync"
+    Then it succeeds
+    And it prints "removed  .github/workflows/pr.yml"
+    And the file ".github/workflows/pr.yml" does not exist
+    And the file ".github/workflows/main.yml" does not exist
+    And the file ".github/workflows/queue.yml" includes "name: queue"
+
+  Scenario: sync moves the repository's own workflows that ran after main.yml to ci.yml's run
+    A deploy or a wheel upload that ran after main.yml (workflow_run on the
+    workflow named main) would wait forever once ci.yml, named ci, runs its
+    jobs: sync moves its trigger in the same change that writes ci.yml.
+    Given a service repository whose ci block is '{}'
+    And a file ".github/workflows/deploy.yml" holding "on: { workflow_run: { workflows: [main], types: [completed], branches: [main] } }"
+    And a file ".github/workflows/wheel.yml" holding "on: { workflow_run: { workflows: ["main"], branches: [main] } }"
+    And a file ".github/workflows/other.yml" holding "on: { workflow_run: { workflows: [mainline] } }"
+    And a file ".github/workflows/both.yml" holding "on: { workflow_run: { workflows: [main, other] } }"
+    And a file ".github/workflows/block.yml" holding:
+      """
+      on:
+        workflow_run:
+          workflows:
+            - other
+            - 'main'  # CI on main
+          types: [completed]
+      """
+    When I run pubrules "sync" "--check"
+    Then it fails
+    And stderr mentions ".github/workflows/deploy.yml runs after the workflow named main, main.yml, which ci.yml (named ci) replaces"
+    When I run pubrules "sync"
+    Then it succeeds
+    And the file ".github/workflows/deploy.yml" includes "workflows: [ci], types: [completed], branches: [main]"
+    And the file ".github/workflows/wheel.yml" includes "workflows: ["ci"], branches: [main]"
+    And the file ".github/workflows/other.yml" includes "workflows: [mainline]"
+    And the file ".github/workflows/both.yml" includes "workflows: [ci, other]"
+    And the file ".github/workflows/block.yml" includes "- 'ci'  # CI on main"
+    And the file ".github/workflows/block.yml" includes "- other"
+    When I run pubrules "sync" "--check"
+    Then it succeeds
+
+  Scenario: A workflow that runs after main in a form sync cannot rewrite stops sync
+    Given a service repository whose ci block is '{}'
+    And a file ".github/workflows/deploy.yml" holding "on: { workflow_run: { workflows: [&m main] } }"
+    When I run pubrules "sync"
+    Then it fails
+    And stderr mentions ".github/workflows/deploy.yml runs after the workflow named main (workflow_run), which ci.yml (named ci) replaces, in a form sync cannot rewrite"
 
   Scenario: Without a ci block, the repository's own ci.yml is left alone
     Given an empty repository
@@ -353,31 +410,27 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     And a file ".github/workflows/ci.yml" holding "name: ci"
     When I run pubrules "sync"
     Then it succeeds
-    And no workflow is written for "pr"
     And the file ".github/workflows/ci.yml" includes "name: ci"
+    And the file ".github/workflows/ci.yml" does not include "Written by `pubrules sync`"
 
   Scenario: The tools a Rust repository lists reach its functional job
     Given a Rust repository whose ci block is '{"tools": [{"crate": "some-cli", "git": "https://github.com/example-org/some-cli", "tag": "v1.2.3"}]}'
     When I run pubrules "sync"
     Then it succeeds
-    And "pr.yml"'s job "functional" is given the tools "[{"crate": "some-cli", "git": "https://github.com/example-org/some-cli", "tag": "v1.2.3"}]"
-    And "pr.yml"'s job "gates" is given no tools
+    And ci gives the entry "tools" "[{"crate": "some-cli", "git": "https://github.com/example-org/some-cli", "tag": "v1.2.3"}]"
+    And the entry gives its "functional" job "tools" "${{ inputs.tools }}"
+    And the entry gives its "gates" job no "tools"
 
   Scenario: Without tools the functional job is given none
     Given a Rust repository whose ci block is '{}'
     When I run pubrules "sync"
-    Then "pr.yml"'s job "functional" is given no tools
+    Then ci gives the entry no "tools"
 
-  Scenario Outline: Each workflow that runs the functional suite installs every tool, and fails when one fails
-    When the "<workflow>" step that installs tools runs on two tools
+  Scenario: Each workflow that runs the functional suite installs every tool, and fails when one fails
+    When the "job-rust-functional.yml" step that installs tools runs on two tools
     Then it installed both with cargo at their tags, into the tools directory
-    When the "<workflow>" step that installs tools runs with cargo failing
+    When the "job-rust-functional.yml" step that installs tools runs with cargo failing
     Then the step fails
-
-    Examples:
-      | workflow                |
-      | job-rust-functional.yml |
-      | rust-ci.yml             |
 
 
   Scenario Outline: A job's apt packages come from the Actions cache, by pubactions' apt-install action
@@ -386,16 +439,12 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
 
     Examples:
       | workflow                  |
-      | python-ci.yml             |
       | job-python-functional.yml |
       | job-python-browser.yml    |
-      | node-ci.yml               |
       | job-node-test.yml         |
       | job-node-browser.yml      |
-      | rust-ci.yml               |
       | job-rust-functional.yml   |
       | job-service-tests.yml     |
-      | service-ci.yml            |
 
   Scenario Outline: The cross job's linker and emulator come from the Actions cache, and the target's linker and runner stay set
     When I read the workflows and actions pubrules ships
@@ -405,7 +454,6 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     Examples:
       | workflow           |
       | job-rust-cross.yml |
-      | rust-ci.yml        |
 
   Scenario: No workflow pubrules ships runs apt-get itself
     When I read the workflows and actions pubrules ships
@@ -417,12 +465,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
 
     Examples:
       | workflow                  |
-      | python-ci.yml             |
       | job-python-functional.yml |
       | job-python-browser.yml    |
       | job-service-tests.yml     |
-      | service-ci.yml            |
-      | node-ci.yml               |
       | job-node-test.yml         |
       | job-node-browser.yml      |
 
@@ -495,7 +540,6 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     Examples:
       | workflow                  |
       | job-service-terraform.yml |
-      | service-ci.yml            |
 
   Scenario: pubrules' workflows use pubactions' actions at one released commit, and pubrules' own actions nowhere
     A reusable workflow runs in the caller's repository, where ./actions/ is
@@ -518,7 +562,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     When I run pubrules "sync"
     Then ".github/dependency-review-licenses.txt" lists "pkg:githubactions/Sustenaut/integrations/.github/workflows/scan.yml"
     And ".github/dependency-review-licenses.txt" lists "pkg:githubactions/Sustenaut/pubrules/actions/cache"
-    And ".github/dependency-review-licenses.txt" lists "pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-review.yml"
+    And ".github/dependency-review-licenses.txt" lists "pkg:githubactions/Sustenaut/pubrules/.github/workflows/node-ci.yml"
     And ".github/dependency-review-licenses.txt" names neither actions/checkout nor the local action
     When I run pubrules "sync" "--check"
     Then the exit code is 0
@@ -537,9 +581,6 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     Examples:
       | workflow        |
       | job-review.yml  |
-      | python-ci.yml   |
-      | node-ci.yml     |
-      | rust-ci.yml     |
 
   Scenario: pins moves a tool to the latest release of its git repository
     Given a Rust repository whose ci block is '{"tools": [{"crate": "some-cli", "git": "https://github.com/example-org/some-cli.git", "tag": "v1.2.3"}]}'
@@ -548,8 +589,8 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     Then it succeeds
     And it prints "pubrules.json: ci.tools some-cli v1.2.3 -> v1.3.0"
     And the file "pubrules.json" includes "v1.3.0"
-    And the file ".github/workflows/pr.yml" includes "v1.3.0"
-    And the file ".github/workflows/pr.yml" does not include "v1.2.3"
+    And the file ".github/workflows/ci.yml" includes "v1.3.0"
+    And the file ".github/workflows/ci.yml" does not include "v1.2.3"
 
   Scenario: pins leaves a tool already at its latest release
     Given a Rust repository whose ci block is '{"tools": [{"crate": "some-cli", "git": "https://github.com/example-org/some-cli", "tag": "v1.3.0"}]}'
@@ -649,52 +690,30 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
       | service  |
       | content  |
 
-  Scenario Outline: A job's workflow runs the same steps as the job in the shared workflow
-    When I read the workflows and actions pubrules ships
-    Then "<job>" runs the steps of the "<name>" job in "<shared>"
-
-    Examples:
-      | job                       | name       | shared        |
-      | job-node-test.yml         | test       | node-ci.yml   |
-      | job-node-browser.yml      | browser    | node-ci.yml   |
-      | job-node-audit.yml        | audit      | node-ci.yml   |
-      | job-python-functional.yml | functional | python-ci.yml |
-      | job-python-browser.yml    | browser    | python-ci.yml |
-      | job-python-audit.yml      | audit      | python-ci.yml |
-      | job-osv.yml               | osv        | python-ci.yml |
-      | job-review.yml            | review     | python-ci.yml |
-      | job-rust-test.yml         | test       | rust-ci.yml   |
-      | job-rust-msrv.yml         | msrv       | rust-ci.yml   |
-      | job-rust-toolchains.yml   | toolchains | rust-ci.yml   |
-      | job-service-checks.yml    | checks     | service-ci.yml |
-      | job-service-terraform.yml | terraform  | service-ci.yml |
-      | job-service-tests.yml     | tests      | service-ci.yml |
-
   Scenario: A released pubrules pins every job to its tag's commit, with the version in a comment
     Given a Node repository whose ci block is '{}'
     And pubrules is a release whose tag names "0f3574a72707a46bae149d3ed7a4644b4837795a"
     And pubrel's repository tags "v0.7.0"
     When I run pubrules "sync"
     Then it succeeds
-    And ".github/workflows/pr.yml" pins pubrules' workflows to "0f3574a72707a46bae149d3ed7a4644b4837795a"
-    And ".github/workflows/main.yml" pins pubrules' workflows to "0f3574a72707a46bae149d3ed7a4644b4837795a"
-    And ".github/workflows/pr.yml" pins pubrel's release workflow to the commit of "v0.7.0"
+    And ".github/workflows/ci.yml" pins pubrules' workflows to "0f3574a72707a46bae149d3ed7a4644b4837795a"
+    And ".github/workflows/ci.yml" pins pubrules once
+    And ".github/workflows/ci.yml" pins pubrel's release workflow to the commit of "v0.7.0"
     When I run pubrules "sync" "--check"
     Then it succeeds
 
-  Scenario: A source tree, with no release commit, pins pubrules' jobs by tag
+  Scenario: A source tree, with no release commit, pins pubrules' entry by tag
     Given a Node repository whose ci block is '{}'
     When I run pubrules "sync"
     Then it succeeds
-    And the file ".github/workflows/pr.yml" includes "job-osv.yml@v"
+    And the file ".github/workflows/ci.yml" includes "node-ci.yml@v"
 
   Scenario: pubrel's release workflow is pinned to the commit its tag names, and checked offline
     Given a Node repository whose ci block is '{"release": {"pubrel": "0.5.4"}}'
     And pubrel's repository tags "v0.5.4"
     When I run pubrules "sync"
     Then it succeeds
-    And ".github/workflows/pr.yml" pins pubrel's release workflow to the commit of "v0.5.4"
-    And ".github/workflows/main.yml" pins pubrel's release workflow to the commit of "v0.5.4"
+    And ".github/workflows/ci.yml" pins pubrel's release workflow to the commit of "v0.5.4"
     When pubrel's repository cannot be reached
     And I run pubrules "sync" "--check"
     Then it succeeds
@@ -704,7 +723,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     When I run pubrules "sync"
     Then it succeeds
     And stderr mentions "could not read the commit of v0.5.4"
-    And the file ".github/workflows/pr.yml" includes "release.yml@v0.5.4"
+    And the file ".github/workflows/ci.yml" includes "release.yml@v0.5.4"
 
   Scenario Outline: Every reader takes a pin by commit, and the older pin by tag, under any owner
     When every pin reader reads "<line>"
@@ -730,9 +749,8 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     Then it fails
     When I run pubrules "sync"
     Then it succeeds
-    And every pubrules and pubrel workflow ".github/workflows/pr.yml" calls is "sustenaut"'s
-    And every pubrules and pubrel workflow ".github/workflows/main.yml" calls is "sustenaut"'s
-    And the file ".github/workflows/pr.yml" includes "sustenaut/pubrules/.github/workflows/job-osv.yml@0f3574a72707a46bae149d3ed7a4644b4837795a # v"
+    And every pubrules and pubrel workflow ".github/workflows/ci.yml" calls is "sustenaut"'s
+    And the file ".github/workflows/ci.yml" includes "sustenaut/pubrules/.github/workflows/node-ci.yml@0f3574a72707a46bae149d3ed7a4644b4837795a # v"
     When I run pubrules "sync" "--check"
     Then it succeeds
 
@@ -740,18 +758,18 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     Given a Node repository whose ci block is '{}'
     When I run pubrules "sync"
     Then it succeeds
-    And every pubrules and pubrel workflow ".github/workflows/pr.yml" calls is "Sustenaut"'s
+    And every pubrules and pubrel workflow ".github/workflows/ci.yml" calls is "Sustenaut"'s
 
   Scenario: sync moves workflows written for the old owner to Sustenaut's
     Given a Node repository whose ci block is '{}'
     And pubrules.json names the workflows owner "example-org"
     When I run pubrules "sync"
-    Then every pubrules and pubrel workflow ".github/workflows/pr.yml" calls is "example-org"'s
+    Then every pubrules and pubrel workflow ".github/workflows/ci.yml" calls is "example-org"'s
     When pubrules.json names the workflows owner "Sustenaut"
     And I run pubrules "sync" "--check"
     Then it fails
     When I run pubrules "sync"
-    Then every pubrules and pubrel workflow ".github/workflows/pr.yml" calls is "Sustenaut"'s
+    Then every pubrules and pubrel workflow ".github/workflows/ci.yml" calls is "Sustenaut"'s
 
   Scenario Outline: A workflows_owner that is not a GitHub owner stops sync
     Given a Node repository whose ci block is '{}'
@@ -867,8 +885,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     And the workflow "deploy.yml" deploys "public" with deploy-static
     When I run pubrules "sync"
     Then it succeeds
-    And "pr.yml" checks the site in "public" after running "nothing", deploying nothing
-    And "main.yml" has no site job
+    And ci checks the site in "public" after running "nothing", deploying nothing, on pull requests and in the merge queue
 
   Scenario Outline: The site block names the pull request's build, the directory and the address
     Given a Node repository whose ci block is '{}'
@@ -876,7 +893,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     And pubrules.json's site block is '<site>'
     When I run pubrules "sync"
     Then it succeeds
-    And "pr.yml" checks the site in "<folder>" after running "<build>", deploying nothing
+    And ci checks the site in "<folder>" after running "<build>", deploying nothing, on pull requests and in the merge queue
 
     Examples:
       | site                                                                   | folder | build       |
@@ -890,8 +907,8 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     And pubrules.json's site block is '{"check_dir": "public", "url": "https://example.eu/"}'
     When I run pubrules "sync"
     Then it succeeds
-    And "pr.yml" checks the site in "public" after running "nothing", deploying nothing
-    And in "pr.yml" the site check is given "site-url" "https://example.eu/"
+    And ci checks the site in "public" after running "nothing", deploying nothing, on pull requests and in the merge queue
+    And ci's site check is given "site-url" "https://example.eu/"
 
   Scenario: A site block without a deploy workflow stops sync: the check runs the deploy's own deploy-static
     Given a Node repository whose ci block is '{}'
@@ -904,7 +921,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     Given a Node repository whose ci block is '{}'
     When I run pubrules "sync"
     Then it succeeds
-    And "pr.yml" has no site job
+    And ci has no site job
 
   Scenario Outline: A site setting pubrules cannot use stops sync with a message
     Given a Node repository whose ci block is '{}'
@@ -928,7 +945,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     And I run pubrules "pins" "--pubrel" "0.5.3" "--no-lock"
     Then it succeeds
     And it prints "pubrules.json: ci.release.pubrel 0.5.1 -> 0.5.3"
-    And "pr.yml" calls pubrel's release workflow at "0.5.3" with "pubrel-version" "v0.5.3"
+    And ci calls pubrel's release workflow at "0.5.3" with "pubrel-version" "v0.5.3"
     When I run pubrules "sync" "--check"
     Then it succeeds
 
@@ -940,7 +957,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     And stderr mentions "integrations.json doesn't declare what the files pubrules writes use"
     When I run pubrules "sync"
     Then the file "integrations.json" includes ""plugin": "sonarcloud.scan""
-    And the file "integrations.json" includes "".github/workflows/pr.yml""
+    And the file "integrations.json" includes "".github/workflows/ci.yml""
     And the file "integrations.json" includes ""plugin": "github.app-token""
     When I run pubrules "sync" "--check"
     Then it succeeds
@@ -1070,15 +1087,13 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     Given a Node repository whose ci block is '{}'
     When I run pubrules "sync"
     Then it succeeds
-    And no job in "pr.yml" is given a runner, and passed runs on ubuntu-latest
-    And no job in "main.yml" is given a runner, and passed runs on ubuntu-latest
+    And the plan gives no job a runner, so each runs on ubuntu-latest
 
   Scenario Outline: A runs-on label runs every job on those runners
     Given a <language> repository whose ci block is '{"runs-on": "my-runners"}'
     When I run pubrules "sync"
     Then it succeeds
-    And every job in "pr.yml" but <exempt> runs on "my-runners"
-    And every job in "main.yml" but <exempt> runs on "my-runners"
+    And the plan runs every job but <exempt> on "my-runners"
 
     Examples:
       | language | exempt                |
@@ -1091,25 +1106,25 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     Given a Node repository whose ci block is '{"runs-on": {"default": "my-runners", "release": "release-runners"}, "release": {"pubrel": "0.6.2"}}'
     When I run pubrules "sync"
     Then it succeeds
-    And in "pr.yml" the "release" job is given no runner
-    And in "pr.yml" the "test" job is given "runs-on" "my-runners"
+    And ci's release is given no runner
+    And the plan runs the "test" job on "my-runners"
 
   Scenario: runs-on by job places each job, the rest on the default
     Given a Node repository whose ci block is '{"runs-on": {"default": "my-runners", "review": "ubuntu-latest", "passed": "other-runners"}}'
     When I run pubrules "sync"
     Then it succeeds
-    And in "pr.yml" the "test" job is given "runs-on" "my-runners"
-    And in "pr.yml" the "tested" job is given "runs-on" "my-runners"
-    And in "pr.yml" the "review" job is given "runs-on" "ubuntu-latest"
-    And in "pr.yml" the "passed" job runs on "other-runners"
+    And the plan runs the "test" job on "my-runners"
+    And the plan runs the "tested" job on "my-runners"
+    And the plan runs the "review" job on "ubuntu-latest"
+    And the plan runs the "passed" job on "other-runners"
 
   Scenario: runs-on by job without a default leaves the other jobs on ubuntu-latest
     Given a Node repository whose ci block is '{"runs-on": {"test": "my-runners"}}'
     When I run pubrules "sync"
     Then it succeeds
-    And in "pr.yml" the "test" job is given "runs-on" "my-runners"
-    And in "pr.yml" the "audit" job is given no runner
-    And in "pr.yml" the "passed" job runs on "ubuntu-latest"
+    And the plan runs the "test" job on "my-runners"
+    And the plan gives the "audit" job no runner
+    And the plan gives the "passed" job no runner
 
   Scenario Outline: A runs-on that is not runner labels stops sync, saying what it takes
     Given a <language> repository whose ci block is '{"runs-on": <runs-on>}'
@@ -1131,7 +1146,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
   Scenario: Every reusable workflow a job calls takes its runner as an input
     When I read the workflows and actions pubrules ships
     Then every job workflow pubrules calls, but Rust's test, takes runs-on, ubuntu-latest by default
-    And python-ci.yml, node-ci.yml, rust-ci.yml and service-ci.yml take runs-on, ubuntu-latest by default
+    And every entry gives each job but Rust's test the runner the plan names, ubuntu-latest by default
 
   Scenario: A refused report upload or cache never fails a job, and a failing test still does
     When I read the workflows and actions pubrules ships
@@ -1148,8 +1163,8 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     And pubrules.json's pubtest block is '{"cassettes": true}'
     When I run pubrules "sync"
     Then it succeeds
-    And in "pr.yml" the jobs "<jobs>" read the data repository, passed the data reader app's client id and key by name
-    And in "pr.yml" no other job reads the data repository
+    And ci gives the entry data-repo, and passes it the data reader app's client id and key by name
+    And the entry hands data-repo to the jobs "<jobs>" alone
 
     Examples:
       | language | ci                                                   | jobs             |
@@ -1163,14 +1178,14 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     Given a Python repository whose ci block is '{}'
     And pubrules.json's pubtest block is '{"cassettes": true}'
     When I run pubrules "sync"
-    Then in "pr.yml" the "functional" job is passed "DATA_APP_CLIENT_ID" as "${{ secrets.DATA_APP_CLIENT_ID || vars.DATA_APP_CLIENT_ID }}"
-    And in "pr.yml" the "functional" job is passed "DATA_APP_KEY" as "${{ secrets.DATA_APP_KEY }}"
+    Then ci passes the entry "DATA_APP_CLIENT_ID" as "${{ secrets.DATA_APP_CLIENT_ID || vars.DATA_APP_CLIENT_ID }}"
+    And ci passes the entry "DATA_APP_KEY" as "${{ secrets.DATA_APP_KEY }}"
 
   Scenario Outline: The data repository is never read with the release app, whose key can write
     Given a <language> repository whose ci block is '<ci>'
     And pubrules.json's pubtest block is '{"cassettes": true}'
     When I run pubrules "sync"
-    Then in "pr.yml" no job but the release is passed the release app's secrets
+    Then in ci.yml no job but the release is passed the release app's secrets
     And no written workflow passes "RELEASE_APP_ID || vars"
 
     Examples:
@@ -1183,19 +1198,21 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     Given a Rust repository whose ci block is '{}'
     And pubrules.json's pubtest block is '{"cassettes": true}'
     When I run pubrules "sync"
-    Then in "pr.yml" the "functional" job is passed "SONAR_TOKEN" as "${{ secrets.SONAR_TOKEN }}"
+    Then ci passes the entry "SONAR_TOKEN" as "${{ secrets.SONAR_TOKEN }}"
+    And the entry passes its "functional" job "SONAR_TOKEN", "DATA_APP_CLIENT_ID" and "DATA_APP_KEY" by name
 
   Scenario Outline: The data repository is read on every event the suite runs on
     Given a Node repository whose ci block is '{"events": ["pr", "queue", "main", "nightly"]}'
     And pubrules.json's pubtest block is '{"cassettes": true}'
     When I run pubrules "sync"
-    Then in "<name>" the jobs "test" read the data repository, passed the data reader app's client id and key by name
+    Then on "<event>" ci runs the "test" job
+    And ci gives the entry data-repo, and passes it the data reader app's client id and key by name
 
     Examples:
-      | name        |
-      | pr.yml      |
-      | main.yml    |
-      | nightly.yml |
+      | event        |
+      | pull_request |
+      | push         |
+      | schedule     |
 
   Scenario Outline: Without the data repository the workflows are byte for byte what they are without the block
     Given a <language> repository whose ci block is '<ci>'
@@ -1217,7 +1234,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     When I run pubrules "sync"
     Then it succeeds
     And no written workflow passes "data-repo"
-    And in "pr.yml" no job but the release is passed the release app's secrets
+    And in ci.yml no job but the release is passed the release app's secrets
     And no written workflow passes "DATA_APP"
 
     Examples:
@@ -1249,5 +1266,5 @@ Feature: pubrules sync writes a repository's CI from pubrules.json, with no skip
     And a file "integrations.json" holding "{"uses": []}"
     When I run pubrules "sync"
     Then the file "integrations.json" includes ""plugin": "github.app-token""
-    And the file "integrations.json" includes "".github/workflows/pr.yml""
+    And the file "integrations.json" includes "".github/workflows/ci.yml""
     And the file "integrations.json" includes ""name": "DATA_APP_CLIENT_ID""

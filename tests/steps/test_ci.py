@@ -41,21 +41,6 @@ KINDS = {"Node": "utility", "Python": "utility", "Rust": "rust", "service": "ser
          "content": "content"}
 
 
-@then(parsers.parse('"{name}"\'s job "{job}" is given the tools "{text}"'))
-def given_tools(repo, name, job, text):
-    assert jobs(repo, name)[job]["with"]["tools"] == text
-
-
-@then(parsers.parse('"{name}"\'s job "{job}" is given no tools'))
-def given_no_tools(repo, name, job):
-    assert "tools" not in jobs(repo, name)[job].get("with", {})
-
-
-@then(parsers.parse('"{name}"\'s job "{job}" passes "{key}" as "{value}"'))
-def passes(repo, name, job, key, value):
-    assert jobs(repo, name)[job]["with"][key] == value
-
-
 def _install_step(workflow):
     data = yaml.safe_load((WORKFLOWS / workflow).read_text())
     (step,) = [s for job in data["jobs"].values() for s in job.get("steps", [])
@@ -143,7 +128,7 @@ def audits_retried(shipped):
             steps = job["steps"]
             between = steps[steps.index(tries[1]) + 1:steps.index(tries[2])]
             assert any("tests/install-lock --rewrite" in s.get("run", "") for s in between), name
-    assert found >= 2
+    assert found >= 1
 
 
 def _review_steps(workflow="job-review.yml", shipped=None):
@@ -282,51 +267,6 @@ def excepts(repo, rule):
     (repo / "pubrules.json").write_text(json.dumps(config))
 
 
-@then(parsers.parse('"{name}" runs the jobs "{expected}"'))
-def runs(repo, name, expected):
-    assert list(jobs(repo, name)) == expected.split(", ")
-
-
-@then(parsers.parse('"{name}" calls the repository\'s own release workflow'))
-def local_release(repo, name):
-    job = jobs(repo, name)["release"]
-    assert job["uses"] == "./.github/workflows/release.yml"
-    assert job["needs"] == "passed"
-    assert "with" not in job
-    assert job["permissions"] == {"contents": "write"}
-    assert job["secrets"] == APP_SECRETS
-
-
-@then(parsers.parse('"{name}" has no release'))
-def no_release(repo, name):
-    assert "release" not in jobs(repo, name)
-
-
-@then(parsers.parse('no workflow is written for "{event}"'))
-def not_written(repo, event):
-    assert not (repo / ".github" / "workflows" / f"{event}.yml").exists()
-
-
-@then(parsers.parse('no job in "{name}" has a condition but passed'))
-def unconditional(repo, name):
-    for job, spec in jobs(repo, name).items():
-        assert "if" not in spec or job == "passed", f"{name}: {job} has if: {spec.get('if')}"
-
-
-UNTESTED = "${{ needs.tested.outputs.tested != 'true' }}"
-
-
-@then(parsers.parse('"{name}" first asks whether the merge queue passed its commit in "{queued}"'))
-def asks_tested(repo, name, queued):
-    first, job = next(iter(jobs(repo, name).items()))
-    assert first == "tested"
-    assert job["uses"].startswith(f"{refs.OWNER}/pubrules/.github/workflows/job-tested.yml@")
-    assert job["permissions"] == {"actions": "read", "contents": "read"}
-    assert job["with"] == {"workflow": f".github/workflows/{queued}"}
-    data, _ = declared("job-tested.yml")
-    assert "workflow" in triggers(data)["workflow_call"]["inputs"]
-
-
 GH = r"""#!/usr/bin/env python3
 import json, os, subprocess, sys
 args = sys.argv[1:]
@@ -354,7 +294,7 @@ def github_holds(runs):
                        "event": "pull_request" if kind == "pull request" else "merge_group"})
         if tree:
             answers[f"/git/commits/{commit}"] = {"tree": {"sha": tree}}
-        jobs = [{"id": 900 + int(run), "name": "ci / tested", "conclusion": "success"}]
+        jobs = [{"id": 900 + int(run), "name": "ci / tested / tested", "conclusion": "success"}]
         answers[f"/runs/{run}/jobs"] = {"jobs": jobs}
         answers[f"/check-runs/{900 + int(run)}/annotations"] = []
         # Kept a day, then expired, then gone from the list altogether.
@@ -363,7 +303,7 @@ def github_holds(runs):
     took = re.search(r"took its tests from run (\d+)", runs)
     if took:
         answers["/git/commits/queue"] = {"tree": {"sha": "T"}}
-        answers["/check-runs/912/annotations"] = [{"message": f"This commit's tree was tested in run {took[1]} of pr.yml"}]
+        answers["/check-runs/912/annotations"] = [{"message": f"This commit's tree was tested in run {took[1]} of ci.yml"}]
     # Most recent first, as GitHub lists them.
     listed.sort(key=lambda r: -r["id"])
     return answers
@@ -382,7 +322,7 @@ def run_job_tested(tmp_path, github, event, commit):
                           env={**os.environ, "PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}",
                                "ANSWERS": str(tmp_path / "answers.json"), "GITHUB_OUTPUT": str(out),
                                "REPO": "Sustenaut/example", "SHA": commit, "EVENT": event, "RUN_ID": "99",
-                               "WORKFLOW": ".github/workflows/pr.yml"})
+                               "WORKFLOW": ".github/workflows/ci.yml"})
     assert done.returncode == 0, done.stderr
     return dict(line.split("=", 1) for line in out.read_text().splitlines())
 
@@ -391,121 +331,6 @@ def run_job_tested(tmp_path, github, event, commit):
 def says_tested(tested, flag, run):
     assert tested.get("tested") == flag, tested
     assert tested.get("run-id", "") == run, tested
-
-
-@then(parsers.parse('in "{name}" the "{job}" job runs whatever the queue passed'))
-def runs_anyway(repo, name, job):
-    spec = jobs(repo, name)[job]
-    assert "if" not in spec, spec
-    assert "tested" not in spec.get("needs", []), spec
-    assert job in jobs(repo, name)["passed"]["needs"]
-
-
-@then(parsers.parse('in "{name}" every job but tested, the scan, passed and release runs only when it did not'))
-def skips_tested(repo, name):
-    for job, spec in jobs(repo, name).items():
-        if job in ("tested", "sonar", "passed", "release"):
-            continue
-        assert spec["if"] == UNTESTED, (job, spec.get("if"))
-        assert spec["needs"][0] == "tested", (job, spec["needs"])
-
-
-@then(parsers.parse('in "{name}" the scan never runs in the merge queue, and on a pull request runs only when it did not'))
-def scan_skips(repo, name):
-    spec = jobs(repo, name).get("sonar")
-    if spec is None:  # a private service drops its scan
-        return
-    assert spec["if"] == f"${{{{ {ci.NO_QUEUE} && {ci.UNTESTED} }}}}", spec.get("if")
-    assert spec["needs"][0] == "tested", spec["needs"]
-    assert "coverage-run" not in spec.get("with", {}), spec
-
-
-@then(parsers.parse('in "{name}" the scan runs either way, reading the coverage of the queue\'s run '
-                    'when it skipped the tests'))
-def scan_either_way(repo, name):
-    spec = jobs(repo, name).get("sonar")
-    if spec is None:  # a service has no scan
-        return
-    assert spec["if"] == "${{ !failure() && !cancelled() }}"
-    assert spec["needs"][0] == "tested"
-    assert spec["with"]["coverage-run"] == "${{ needs.tested.outputs.run-id }}"
-    assert spec["permissions"] == {"actions": "read", "contents": "read", "pull-requests": "read"}
-
-
-@then(parsers.parse('in "{name}" passed takes a job skipped for the queue\'s run as passed'))
-def passed_takes_skipped(repo, name):
-    spec = jobs(repo, name)["passed"]
-    assert spec["needs"] == list(jobs(repo, name))[:len(spec["needs"])]
-    run = spec["steps"][0]["run"]
-    check = re.search(r"jq -e --arg tested \"\$TESTED\"(?: --arg event \"\$EVENT\")? '(.*)'", run, re.S).group(1)
-
-    def verdict(results, tested, event="pull_request"):
-        proc = subprocess.run(["jq", "-e", "--arg", "tested", tested, "--arg", "event", event, check],
-                              input=json.dumps(results), capture_output=True, text=True)
-        return proc.returncode == 0
-
-    names = spec["needs"]
-    every = {n: {"result": "success"} for n in names}
-    skipped = {**every, **{n: {"result": "skipped"} for n in names[1:]}}
-    failed = {**every, names[-1]: {"result": "failure"}}
-    assert verdict(every, "false") and verdict(every, "true")
-    assert verdict(skipped, "true") and not verdict(skipped, "false")
-    assert not verdict(failed, "true")
-    assert not verdict({**every, "tested": {"result": "failure"}}, "false")
-    assert spec["steps"][0]["env"]["TESTED"] == "${{ needs.tested.outputs.tested }}"
-    if "sonar" in names and "merge_group" in triggers(generated(repo, name)):
-        # The scan never runs in the queue: skipped there, and only there, it passes.
-        scanless = {**every, "sonar": {"result": "skipped"}}
-        assert verdict(scanless, "false", "merge_group")
-        assert not verdict(scanless, "false", "pull_request")
-        assert not verdict({**every, "sonar": {"result": "failure"}}, "false", "merge_group")
-        assert spec["steps"][0]["env"]["EVENT"] == "${{ github.event_name }}"
-
-
-@then(parsers.parse('in "{name}" the release runs whenever passed succeeded'))
-def release_after_passed(repo, name):
-    spec = jobs(repo, name).get("release")
-    if spec is None:  # a service has no release
-        return
-    assert spec["if"] == "${{ !cancelled() && needs.passed.result == 'success' }}"
-
-
-@then(parsers.parse('in "{name}" the "{job}" job needs "{needs}"'))
-def needs(repo, name, job, needs):
-    assert jobs(repo, name)[job]["needs"] == needs.split(", ")
-
-
-@then(parsers.parse('in "{name}" the "{job}" job is given "{key}" "{value}"'))
-def given_input(repo, name, job, key, value):
-    assert jobs(repo, name)[job]["with"][key] == value
-
-
-@then(parsers.parse('"{name}" runs on the schedule "{cron}" and by hand'))
-def scheduled(repo, name, cron):
-    on = triggers(generated(repo, name))
-    assert on["schedule"] == [{"cron": cron}]
-    assert "workflow_dispatch" in on
-    assert set(on) == {"schedule", "workflow_dispatch"}
-
-
-@then(parsers.parse('"{name}" runs on pull requests and in the merge queue'))
-def queued(repo, name):
-    assert set(triggers(generated(repo, name))) == {"pull_request", "merge_group"}
-
-
-@then(parsers.parse('"{name}" runs on pull requests alone'))
-def pull_requests_alone(repo, name):
-    assert set(triggers(generated(repo, name))) == {"pull_request"}
-
-
-@then(parsers.parse('"{name}" runs in the merge queue alone'))
-def queue_alone(repo, name):
-    assert set(triggers(generated(repo, name))) == {"merge_group"}
-
-
-@then(parsers.parse('"{name}" runs on pushes to main alone'))
-def on_main(repo, name):
-    assert triggers(generated(repo, name)) == {"push": {"branches": ["main"]}}
 
 
 @when("I read pubrules' own ci.yml", target_fixture="own")
@@ -518,40 +343,6 @@ def own_triggers(own):
     on = triggers(own)
     assert set(on) == {"pull_request", "merge_group", "push"}
     assert on["push"] == {"branches": ["main"]}
-
-
-@then("in the merge queue and on a push to main it skips the tests an earlier run passed on the same tree")
-def own_shortcut(own):
-    jobs_ = own["jobs"]
-    tested = jobs_["tested"]
-    assert tested["uses"] == "./.github/workflows/job-tested.yml"
-    assert tested["if"] == "github.event_name != 'pull_request'"
-    assert tested["with"] == {"workflow": ".github/workflows/ci.yml"}
-    for job in ("functional", "audit", "osv", "cache-action"):
-        assert jobs_[job]["needs"] == "tested", job
-        assert jobs_[job]["if"] == "${{ !cancelled() && needs.tested.outputs.tested != 'true' }}", job
-    assert jobs_["sonar"]["with"]["coverage-run"] == "${{ needs.tested.outputs.run-id }}"
-    assert "needs.tested.outputs.tested == 'true'" in jobs_["release"]["if"]
-
-
-@then("it scans on pull requests and pushes to main, never in the merge queue, and passed takes that skip")
-def own_scan(own):
-    assert own["jobs"]["sonar"]["if"].startswith("${{ github.event_name != 'merge_group' && ")
-    step = own["jobs"]["passed"]["steps"][0]
-    assert step["env"]["EVENT"] == "${{ github.event_name }}"
-
-    def passes(event, sonar, tested="false"):
-        results = {"tested": {"result": "success"}, "functional": {"result": "success"},
-                   "sonar": {"result": sonar}, "review": {"result": "skipped"}}
-        return subprocess.run(["bash", "-c", step["run"]], env={
-            **os.environ, "RESULTS": json.dumps(results), "TESTED": tested, "EVENT": event},
-            capture_output=True).returncode == 0
-
-    assert passes("merge_group", "skipped")
-    assert not passes("pull_request", "skipped")
-    assert not passes("push", "skipped")
-    assert not passes("merge_group", "failure")
-    assert passes("push", "success")
 
 
 @then("its wheel is built by wheel.yml, after a passing run of ci on main, and uploaded to PyPI only when attached")
@@ -598,70 +389,6 @@ def site_block(repo, text):
     (repo / "pubrules.json").write_text(json.dumps(config))
 
 
-@then(parsers.parse('"{name}" checks the site in "{folder}" after running "{build}", deploying nothing'))
-def site_checked(repo, name, folder, build):
-    data = generated(repo, name)
-    job = data["jobs"]["site"]
-    assert job["name"] == "ci / site"
-    assert "site" in data["jobs"]["passed"]["needs"]
-    steps = job["steps"]
-    assert steps[0]["uses"].startswith("actions/checkout@")
-    runs = [s["run"] for s in steps if "run" in s]
-    assert runs == ([] if build == "nothing" else [build]), runs
-    action = steps[-1]
-    # The deploy-static the repository's deploy workflow pins, as it pins it.
-    assert action["uses"] == "Sustenaut/pubhost/actions/deploy-static@2196c741d3de6c92c6035c42435c6e517c8ba0ce", action["uses"]
-    assert "deploy-static@2196c741d3de6c92c6035c42435c6e517c8ba0ce # v0.1.0\n" in (
-        repo / ".github" / "workflows" / f"{name}").read_text()
-    assert action["with"]["dir"] == folder
-    assert action["with"]["check-only"] == "true"
-    assert not set(action["with"]) & {"deploy-key", "cloudflare-api-token"}
-
-
-@then(parsers.parse('"{name}" has no site job'))
-def no_site(repo, name):
-    assert "site" not in generated(repo, name)["jobs"]
-
-
-@then(parsers.parse('in "{name}" the site check is given "{key}" "{value}"'))
-def site_given(repo, name, key, value):
-    assert generated(repo, name)["jobs"]["site"]["steps"][-1]["with"][key] == value
-
-
-@then(parsers.parse('in "{name}" the "{job}" job is given no "{key}"'))
-def not_given(repo, name, job, key):
-    assert key not in jobs(repo, name)[job].get("with", {})
-
-
-@then(parsers.parse('"{name}" calls pubrel\'s release workflow at "{version}" with "{key}" "{value}"'))
-def release(repo, name, version, key, value):
-    job = jobs(repo, name)["release"]
-    # By tag only when pubrel's tags could not be read; by commit otherwise.
-    pubrel = re.escape(f"{refs.OWNER}/pubrel/.github/workflows/release.yml@")
-    assert re.fullmatch(rf"{pubrel}([0-9a-f]{{40}}|v{re.escape(version)})", job["uses"]), job["uses"]
-    text = (repo / ".github" / "workflows" / name).read_text()
-    assert re.search(rf"release\.yml@(v|[0-9a-f]{{40}} # v){re.escape(version)}\n", text)
-    assert job["with"]["pubrel-version"] == f"v{version}"
-    assert job["with"][key] == value
-    assert job["needs"] == "passed"
-
-
-APP_SECRETS = {"RELEASE_APP_CLIENT_ID": "${{ secrets.RELEASE_APP_CLIENT_ID || vars.RELEASE_APP_CLIENT_ID }}",
-               "RELEASE_APP_KEY": "${{ secrets.RELEASE_APP_KEY }}"}
-APP_ID_SECRETS = {"RELEASE_APP_ID": "${{ secrets.RELEASE_APP_ID }}",
-                  "RELEASE_APP_KEY": "${{ secrets.RELEASE_APP_KEY }}"}
-GIVEN = {"the app's client id and key": APP_SECRETS, "the app's id and key": APP_ID_SECRETS}
-
-
-@then(parsers.re(r'in "pr.yml" and "main.yml" the release is given (?P<given>.+)$'))
-def app_secrets(repo, given):
-    for name in ("pr.yml", "main.yml"):
-        release = jobs(repo, name)["release"]
-        if given == "no secrets":
-            assert "secrets" not in release, (name, release)
-        else:
-            assert release["secrets"] == GIVEN[given], (name, release)
-
 
 @when(parsers.parse('every pin reader reads "{line}"'), target_fixture="read")
 def read_pin(line):
@@ -678,15 +405,6 @@ def read_as(read, readers, owner, version, commit):
     for reader in readers.split(", "):
         want = (owner, version, None if commit == "none" else commit)
         assert read.get(reader) == want, (reader, read)
-
-
-@then(parsers.parse('every job in "{name}" but release is named "ci", and passed "ci / passed"'))
-def names(repo, name):
-    for job, spec in jobs(repo, name).items():
-        if job == "release":
-            assert "name" not in spec
-        else:
-            assert spec["name"] == ("ci / passed" if job == "passed" else "ci"), job
 
 
 @when(parsers.parse('I read the job table for "{language}"'), target_fixture="table")
@@ -731,27 +449,12 @@ def well_formed(table):
                 assert re.search(r"@[0-9a-f]{40} # v\d", line), line
 
 
-@then(parsers.parse('"{workflow}" runs the steps of the "{name}" job in "{shared}"'))
-def same_steps(shipped, workflow, name, shared):
-    own = yaml.safe_load(shipped["workflows"][workflow])["jobs"][name]
-    theirs = yaml.safe_load(shipped["workflows"][shared])["jobs"][name]
-    assert own["steps"] == theirs["steps"]
-    assert own["runs-on"] == theirs["runs-on"]
-
-
 @then(parsers.parse('no written workflow passes "{text}"'))
 def no_inherit(repo, text):
     written = list((repo / ".github" / "workflows").glob("*.yml"))
     assert written
     for path in written:
         assert text not in path.read_text(), path.name
-
-
-@then(parsers.parse('every job "{names}" in "{name}" passes SONAR_TOKEN by name'))
-def token_by_name(repo, names, name):
-    found = jobs(repo, name)
-    for job in names.split(", "):
-        assert found[job]["secrets"] == {"SONAR_TOKEN": "${{ secrets.SONAR_TOKEN }}"}, job
 
 
 # tests/install-lock and the launcher's wheel mirror.
@@ -1064,39 +767,6 @@ def calling_job(repo, name, uses, job, events):
     path.write_text(f"on: [{on}]\njobs:\n  {job}:\n    uses: {uses}\n")
 
 
-@then(parsers.parse('no job in "{name}" is given a runner, and passed runs on ubuntu-latest'))
-def no_runner(repo, name):
-    found = jobs(repo, name)
-    assert all("runs-on" not in (job.get("with") or {}) for job in found.values())
-    assert found["passed"]["runs-on"] == "ubuntu-latest"
-    assert "runs-on" not in (repo / ".github" / "workflows" / name).read_text().replace(
-        "    runs-on: ubuntu-latest\n", "")
-
-
-@then(parsers.re(r'every job in "(?P<name>[^"]+)" but (?P<exempt>.+) runs on "(?P<label>[^"]+)"'))
-def every_job_runs_on(repo, name, exempt, label):
-    skipped = set() if exempt == "none" else set(exempt.split(" and "))
-    found = jobs(repo, name)
-    assert set(found) & {"tested", "passed"}, found
-    for job_name, job in found.items():
-        given = (job.get("with") or {}).get("runs-on")
-        where = given if "uses" in job else job["runs-on"]
-        if job_name in skipped:
-            assert where is None, (job_name, job)
-        else:
-            assert where == label, (job_name, job)
-
-
-@then(parsers.parse('in "{name}" the "{job}" job runs on "{label}"'))
-def job_runs_on(repo, name, job, label):
-    assert jobs(repo, name)[job]["runs-on"] == label
-
-
-@then(parsers.parse('in "{name}" the "{job}" job is given no runner'))
-def given_no_runner(repo, name, job):
-    assert "runs-on" not in (jobs(repo, name)[job].get("with") or {})
-
-
 def _takes_runs_on(shipped, name):
     data = yaml.safe_load(shipped["workflows"][name])
     spec = triggers(data)["workflow_call"]["inputs"]["runs-on"]
@@ -1113,25 +783,6 @@ def job_workflows_take_runs_on(shipped):
         _takes_runs_on(shipped, name)
     assert all(job.workflow == "job-rust-test.yml"
                for table in ci.JOBS.values() for job in table.values() if job.matrix)
-
-
-@then("python-ci.yml, node-ci.yml, rust-ci.yml and service-ci.yml take runs-on, ubuntu-latest by default")
-def whole_workflows_take_runs_on(shipped):
-    for name in ("python-ci.yml", "node-ci.yml", "rust-ci.yml", "service-ci.yml"):
-        _takes_runs_on(shipped, name)
-
-
-@then("no workflow that runs in the merge queue scans there")
-def no_queue_scan(repo):
-    from pubrules import protect  # noqa: PLC0415
-    for path in sorted((repo / ".github" / "workflows").glob("*.yml")):
-        data = yaml.safe_load(path.read_text())
-        if "merge_group" not in triggers(data):
-            continue
-        for job_id, job in data["jobs"].items():
-            if protect.SONAR_SCAN.search(str(job.get("uses", ""))):
-                assert ci.NO_QUEUE in str(job.get("if", "")), (path.name, job_id)
-    assert not protect.reported(repo, "merge_group")[2]
 
 
 def _all_steps(data):
@@ -1176,13 +827,6 @@ def config_reads(repo, text):
     assert json.loads((repo / "pubrules.json").read_text()) == json.loads(text)
 
 
-@then(parsers.parse('in "{name}" the "{job}" job calls "{workflow}" with "{key}" "{value}"'))
-def job_calls_with(repo, name, job, workflow, key, value):
-    spec = jobs(repo, name)[job]
-    assert f"/pubrules/.github/workflows/{workflow}@" in spec["uses"], spec
-    assert spec["with"][key] == value, spec
-
-
 @then("no workflow pubrules writes scans with SonarQube Cloud")
 def no_scan(repo):
     for path in sorted((repo / ".github" / "workflows").glob("*.yml")):
@@ -1208,44 +852,12 @@ def entry_tags(entry, tags):
 
 # pubtest's cassettes in the data repository.
 
-DATA_SECRETS = {"DATA_APP_CLIENT_ID": "${{ secrets.DATA_APP_CLIENT_ID || vars.DATA_APP_CLIENT_ID }}",
-                "DATA_APP_KEY": "${{ secrets.DATA_APP_KEY }}"}
-
 
 @given(parsers.parse("pubrules.json's pubtest block is '{text}'"))
 def pubtest_block(repo, text):
     config = json.loads((repo / "pubrules.json").read_text())
     config["pubtest"] = json.loads(text)
     (repo / "pubrules.json").write_text(json.dumps(config))
-
-
-def _reads_data(job):
-    return job.get("with", {}).get("data-repo") is True
-
-
-@then(parsers.parse('in "{name}" the jobs "{names}" read the data repository, passed the data reader app\'s '
-                    'client id and key by name'))
-def reads_data(repo, name, names):
-    found = jobs(repo, name)
-    for job in names.split(", "):
-        assert _reads_data(found[job]), (job, found[job])
-        assert DATA_SECRETS.items() <= found[job]["secrets"].items(), (job, found[job])
-
-
-@then(parsers.parse('in "{name}" no other job reads the data repository'))
-def no_other_reads(repo, name):
-    readers = {job for job, spec in jobs(repo, name).items() if _reads_data(spec)}
-    suites = {n for n, job in ci.JOBS[ci.settings(json.loads((repo / "pubrules.json").read_text()), repo)[
-        "language"]].items() if job.suite}
-    assert readers <= suites, readers
-    for job, spec in jobs(repo, name).items():
-        if job not in readers and job != "release":
-            assert "DATA_APP_KEY" not in spec.get("secrets", {}), job
-
-
-@then(parsers.parse('in "{name}" the "{job}" job is passed "{secret}" as "{value}"'))
-def passed_secret(repo, name, job, secret, value):
-    assert jobs(repo, name)[job]["secrets"][secret] == value
 
 
 @then("every workflow sync wrote is byte for byte the one it writes without the pubtest block")
@@ -1258,8 +870,473 @@ def same_without_block(repo):
     assert written == ci.generated(config, repo)
 
 
-@then(parsers.parse('in "{name}" no job but the release is passed the release app\'s secrets'))
-def app_only_release(repo, name):
-    for job, spec in jobs(repo, name).items():
+
+
+# The ci.yml sync writes: one job, ci, calling the kind's entry with a plan.
+
+def ci_yml(repo):
+    return generated(repo, "ci.yml")
+
+
+def calling(repo):
+    """ci.yml's job that calls the entry."""
+    return ci_yml(repo)["jobs"]["ci"]
+
+
+def the_plan(data):
+    return json.loads(data["with"]["plan"])
+
+
+def entry_name(repo):
+    uses = calling(repo)["uses"]
+    m = re.fullmatch(rf"{re.escape(refs.OWNER)}/pubrules/\.github/workflows/(?P<name>[\w-]+\.yml)@\S+", uses)
+    assert m, uses
+    return m["name"]
+
+
+@pytest.fixture
+def parsed_entry():
+    return None
+
+
+def the_entry(repo, parsed_entry):
+    """The entry workflow ci.yml calls, as this pubrules ships it."""
+    if parsed_entry is not None:
+        return parsed_entry
+    return yaml.safe_load((WORKFLOWS / entry_name(repo)).read_text())
+
+
+@when(parsers.parse('I parse the entry "{name}"'), target_fixture="parsed_entry")
+def parse_entry(name):
+    return yaml.safe_load((WORKFLOWS / name).read_text())
+
+
+def release_runs(release, event):
+    """Whether ci.yml's release job runs on a GitHub event."""
+    return f"github.event_name != '{event}'" not in release["if"]
+
+
+def ran(repo, event):
+    """The jobs ci runs on an event: the plan's, the site check, passed and the release."""
+    data = ci_yml(repo)
+    assert event in triggers(data), (event, list(triggers(data)))
+    names = list(the_plan(data["jobs"]["ci"])["on"].get(event, {}))
+    if "site" in data["jobs"] and event in ("pull_request", "merge_group"):
+        names.append("site")
+    names.append("passed")
+    release = data["jobs"].get("release")
+    if release and release_runs(release, event):
+        names.append("release")
+    return names
+
+
+@then(parsers.parse('ci runs on "{events}"'))
+def ci_runs_on(repo, events):
+    assert list(triggers(ci_yml(repo))) == events.split(", ")
+
+
+@then(parsers.parse('on "{event}" ci runs the jobs "{expected}"'))
+def runs_jobs(repo, event, expected):
+    assert ran(repo, event) == expected.split(", ")
+
+
+@then(parsers.parse('on "{event}" ci runs the "{job}" job'))
+def runs_job(repo, event, job):
+    assert job in ran(repo, event)
+
+
+def on(repo, event):
+    return the_plan(calling(repo))["on"][event]
+
+
+@then(parsers.parse('on "{event}" every job runs whatever an earlier run passed'))
+def runs_whatever(repo, event):
+    planned = on(repo, event)
+    assert planned and set(planned.values()) == {ci.RUN}, planned
+    assert "tested" not in planned
+
+
+@then(parsers.parse('on "{event}" the "{job}" job runs whatever an earlier run passed'))
+def job_runs_whatever(repo, event, job):
+    assert on(repo, event)[job] == ci.RUN
+
+
+@then(parsers.parse('on "{event}" ci first asks whether an earlier run of ci.yml passed the commit\'s tree'))
+def asks_tested(repo, parsed_entry, event):
+    first, how = next(iter(on(repo, event).items()))
+    assert (first, how) == ("tested", ci.RUN)
+    tested = the_entry(repo, parsed_entry)["jobs"]["tested"]
+    assert tested["uses"] == "./.github/workflows/job-tested.yml"
+    assert tested["with"]["workflow"] == ".github/workflows/ci.yml"
+    assert tested["permissions"] == {"actions": "read", "contents": "read"}
+    assert tested["if"] == f"{ci.ON}.tested == '{ci.RUN}'"
+
+
+@then(parsers.parse('on "{event}" every job but tested and the scan runs only when no earlier run passed '
+                    'the commit\'s tree'))
+def runs_untested(repo, event):
+    for name, how in on(repo, event).items():
+        if name not in ("tested", "sonar"):
+            assert how == ci.UNTESTED, (name, how)
+
+
+@then(parsers.parse('on "push" the scan runs either way, reading the coverage of the run that ran the tests'))
+def scan_either_way(repo, parsed_entry):
+    planned = on(repo, "push")
+    assert planned.get("sonar") == ci.SCAN, planned
+    sonar = the_entry(repo, parsed_entry)["jobs"]["sonar"]
+    assert sonar["with"]["coverage-run"] == (
+        f"${{{{ {ci.ON}.sonar == '{ci.SCAN}' && needs.tested.outputs.run-id || '' }}}}")
+    assert sonar["permissions"] == {"actions": "read", "contents": "read", "pull-requests": "read"}
+
+
+@then(parsers.parse('on "merge_group" ci never scans'))
+def never_scans_queued(repo):
+    assert "sonar" not in on(repo, "merge_group")
+
+
+@then(parsers.parse('on "pull_request" ci scans'))
+def scans_pull_requests(repo):
+    assert on(repo, "pull_request").get("sonar") == ci.RUN
+
+
+@then("the release runs after ci passed, on pull requests, in the merge queue and on main")
+def release_after_ci(repo):
+    release = ci_yml(repo)["jobs"].get("release")
+    if release is None:  # a service has no release
+        return
+    assert release["needs"] == "ci"
+    assert release["if"].startswith("${{ !cancelled() && needs.ci.result == 'success'"), release["if"]
+    assert all(release_runs(release, e) for e in ("pull_request", "merge_group", "push"))
+
+
+@then(parsers.parse('ci calls the entry "{name}"'))
+def calls_entry(repo, name):
+    assert entry_name(repo) == name
+
+
+@then(parsers.parse('ci runs on the schedule "{cron}"'))
+def scheduled(repo, cron):
+    found = triggers(ci_yml(repo))
+    assert found["schedule"] == [{"cron": cron}]
+    assert "workflow_dispatch" in found
+
+
+@then(parsers.parse('the plan gives the "{job}" job the targets "{targets}"'))
+def plan_targets(repo, job, targets):
+    assert the_plan(calling(repo))["required"][job] == targets
+
+
+@then(parsers.parse('ci gives the entry "{key}" "{value}"'))
+def gives_entry(repo, key, value):
+    assert calling(repo)["with"][key] == value
+
+
+@then(parsers.parse('ci gives the entry no "{key}"'))
+def gives_entry_no(repo, key):
+    assert key not in calling(repo)["with"]
+
+
+@then(parsers.parse('ci passes the entry "{secret}" as "{value}"'))
+def passes_entry(repo, secret, value):
+    assert calling(repo)["secrets"][secret] == value
+
+
+@then("ci passes the entry no secrets")
+def passes_entry_none(repo):
+    assert "secrets" not in calling(repo)
+
+
+@then(parsers.parse('the entry\'s "{job}" job needs "{needs}"'))
+def entry_needs(repo, parsed_entry, job, needs):
+    assert the_entry(repo, parsed_entry)["jobs"][job]["needs"] == needs.split(", ")
+
+
+@then(parsers.parse('the entry\'s "{job}" job calls "{workflow}"'))
+def entry_calls(repo, parsed_entry, job, workflow):
+    assert the_entry(repo, parsed_entry)["jobs"][job]["uses"] == f"./.github/workflows/{workflow}"
+
+
+@then(parsers.parse('the entry gives its "{job}" job no "{key}"'))
+def entry_gives_no(repo, parsed_entry, job, key):
+    assert key not in the_entry(repo, parsed_entry)["jobs"][job].get("with", {})
+
+
+@then(parsers.parse('the entry gives its "{job}" job "{key}" "{value}"'))
+def entry_gives(repo, parsed_entry, job, key, value):
+    assert the_entry(repo, parsed_entry)["jobs"][job]["with"][key] == value
+
+
+@then(parsers.parse('the entry takes "{name}", "{default}" by default'))
+def entry_default(repo, parsed_entry, name, default):
+    inputs = triggers(the_entry(repo, parsed_entry))["workflow_call"]["inputs"]
+    assert inputs[name]["default"] == default
+
+
+@then(parsers.parse('ci calls pubrel\'s release workflow at "{version}" with "{key}" "{value}"'))
+def release(repo, version, key, value):
+    job = ci_yml(repo)["jobs"]["release"]
+    # By tag only when pubrel's tags could not be read; by commit otherwise.
+    pubrel = re.escape(f"{refs.OWNER}/pubrel/.github/workflows/release.yml@")
+    assert re.fullmatch(rf"{pubrel}([0-9a-f]{{40}}|v{re.escape(version)})", job["uses"]), job["uses"]
+    text = (repo / ".github" / "workflows" / "ci.yml").read_text()
+    assert re.search(rf"release\.yml@(v|[0-9a-f]{{40}} # v){re.escape(version)}\n", text)
+    assert job["with"]["pubrel-version"] == f"v{version}"
+    assert job["with"][key] == value
+    assert job["needs"] == "ci"
+
+
+APP_SECRETS = {"RELEASE_APP_CLIENT_ID": "${{ secrets.RELEASE_APP_CLIENT_ID || vars.RELEASE_APP_CLIENT_ID }}",
+               "RELEASE_APP_KEY": "${{ secrets.RELEASE_APP_KEY }}"}
+APP_ID_SECRETS = {"RELEASE_APP_ID": "${{ secrets.RELEASE_APP_ID }}",
+                  "RELEASE_APP_KEY": "${{ secrets.RELEASE_APP_KEY }}"}
+GIVEN = {"the app's client id and key": APP_SECRETS, "the app's id and key": APP_ID_SECRETS}
+
+
+@then("ci calls the repository's own release workflow")
+def local_release(repo):
+    job = ci_yml(repo)["jobs"]["release"]
+    assert job["uses"] == "./.github/workflows/release.yml"
+    assert job["needs"] == "ci"
+    assert "with" not in job
+    assert job["permissions"] == {"contents": "write"}
+    assert job["secrets"] == APP_SECRETS
+
+
+@then("ci has no release")
+def no_release(repo):
+    assert "release" not in ci_yml(repo)["jobs"]
+
+
+@then(parsers.re(r"ci's release is given (?P<given>.+)$"))
+def release_given(repo, given):
+    release = ci_yml(repo)["jobs"]["release"]
+    if given == "no runner":
+        assert "runs-on" not in release.get("with", {}), release
+    elif given == "no secrets":
+        assert "secrets" not in release, release
+    else:
+        assert release["secrets"] == GIVEN[given], release
+
+
+@then(parsers.parse('ci\'s job calling the entry is "ci", so the entry\'s passed reads "ci / passed"'))
+def check_names(repo, parsed_entry):
+    job = calling(repo)
+    assert "name" not in job
+    assert "name" not in the_entry(repo, parsed_entry)["jobs"]["passed"]
+    assert ci_yml(repo)["name"] == "ci"
+
+
+@then(parsers.parse('ci\'s release job is "release", so pubrel\'s reads "release / release"'))
+def release_name(repo):
+    assert "name" not in ci_yml(repo)["jobs"]["release"]
+
+
+@then("ci.yml reads contents alone, and its job calling the entry reads actions, contents and pull requests")
+def least_permissions(repo):
+    assert ci_yml(repo)["permissions"] == {"contents": "read"}
+    assert calling(repo)["permissions"] == {"actions": "read", "contents": "read", "pull-requests": "read"}
+
+
+@then("ci's release alone writes contents")
+def release_writes(repo):
+    for name, job in ci_yml(repo)["jobs"].items():
+        writes = (job.get("permissions") or {}).get("contents") == "write"
+        assert writes == (name == "release"), name
+    assert ci_yml(repo)["jobs"]["release"]["permissions"] == {"contents": "write"}
+
+
+@then("on a pull request a new run cancels the one in progress, and on any other event no run is cancelled or replaced")
+def concurrency(repo):
+    # A group of its own for every run but a pull request's: GitHub keeps
+    # one run waiting per group, and would cancel any other waiting one.
+    assert ci_yml(repo)["concurrency"] == {
+        "group": "${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number)"
+                 " || format('ci-{0}', github.run_id) }}",
+        "cancel-in-progress": "${{ github.event_name == 'pull_request' }}"}
+
+
+@given(parsers.parse('the per-event workflows "{names}" an earlier pubrules wrote'))
+def per_event(repo, names):
+    folder = repo / ".github" / "workflows"
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in names.split(", "):
+        (folder / name).write_text(f"{ci.HEADER}name: {name[:-4]}\n")
+
+
+@then(parsers.parse('"{path}" pins pubrules once'))
+def pins_once(repo, path):
+    calls = re.findall(r"uses: \S+/pubrules/\S+", (repo / path).read_text())
+    assert len(calls) == 1, calls
+
+
+# The site check, beside the entry.
+
+@then(parsers.parse('ci checks the site in "{folder}" after running "{build}", deploying nothing, '
+                    'on pull requests and in the merge queue'))
+def site_checked(repo, folder, build):
+    data = ci_yml(repo)
+    job = data["jobs"]["site"]
+    assert job["name"] == "ci / site"
+    assert job["if"] == "github.event_name == 'pull_request' || github.event_name == 'merge_group'"
+    steps = job["steps"]
+    assert steps[0]["uses"].startswith("actions/checkout@")
+    runs = [s["run"] for s in steps if "run" in s]
+    assert runs == ([] if build == "nothing" else [build]), runs
+    action = steps[-1]
+    # The deploy-static the repository's deploy workflow pins, as it pins it.
+    assert action["uses"] == "Sustenaut/pubhost/actions/deploy-static@2196c741d3de6c92c6035c42435c6e517c8ba0ce", action["uses"]
+    assert "deploy-static@2196c741d3de6c92c6035c42435c6e517c8ba0ce # v0.1.0\n" in (
+        repo / ".github" / "workflows" / "ci.yml").read_text()
+    assert action["with"]["dir"] == folder
+    assert action["with"]["check-only"] == "true"
+    assert not set(action["with"]) & {"deploy-key", "cloudflare-api-token"}
+
+
+def entry_passes(entry, results, plan, event, tested="false", before="{}"):
+    """Whether the entry's passed job passes, on what its needs gave."""
+    (step,) = entry["jobs"]["passed"]["steps"]
+    return subprocess.run(["bash", "-e", "-c", step["run"]], capture_output=True, check=False, env={
+        **os.environ, "RESULTS": json.dumps(results), "BEFORE": before, "PLAN": json.dumps(plan),
+        "EVENT": event, "TESTED": tested}).returncode == 0
+
+
+@then("ci's passed takes the site check's result")
+def passed_takes_site(repo, parsed_entry):
+    job = calling(repo)
+    assert job["needs"] == "site"
+    assert job["if"] == "${{ !cancelled() }}"
+    assert job["with"]["before"] == "${{ toJSON(needs) }}"
+    entry = the_entry(repo, parsed_entry)
+    plan = the_plan(job)
+    every = {name: {"result": "success"} for name in entry["jobs"]["passed"]["needs"]}
+    assert entry_passes(entry, every, plan, "pull_request", before=json.dumps({"site": {"result": "success"}}))
+    assert not entry_passes(entry, every, plan, "pull_request", before=json.dumps({"site": {"result": "failure"}}))
+    assert entry_passes(entry, every, plan, "push", before=json.dumps({"site": {"result": "skipped"}}))
+
+
+@then(parsers.parse('ci\'s site check is given "{key}" "{value}"'))
+def site_given(repo, key, value):
+    assert ci_yml(repo)["jobs"]["site"]["steps"][-1]["with"][key] == value
+
+
+@then("ci has no site job")
+def no_site(repo):
+    assert "site" not in ci_yml(repo)["jobs"]
+    assert "needs" not in calling(repo)
+
+
+# pubrules' own ci.yml.
+
+@then("it calls python-ci.yml from its own checkout, with a plan")
+def own_entry(own):
+    job = own["jobs"]["ci"]
+    assert job["uses"] == "./.github/workflows/python-ci.yml"
+    assert set(the_plan(job)["on"]) == {"pull_request", "merge_group", "push"}
+    assert job["with"]["sync-check"] is False
+
+
+@then("in the merge queue and on a push to main it skips the tests an earlier run passed on the same tree")
+def own_shortcut(own):
+    plan = the_plan(own["jobs"]["ci"])
+    for event in ("merge_group", "push"):
+        first, *rest = plan["on"][event].items()
+        assert first == ("tested", ci.RUN), event
+        assert all(how == ci.UNTESTED for name, how in rest if name != "sonar"), (event, rest)
+    assert "needs.ci.result == 'success'" in own["jobs"]["release"]["if"]
+
+
+@then("it scans on pull requests and pushes to main, never in the merge queue")
+def own_scan(own):
+    plan = the_plan(own["jobs"]["ci"])
+    assert plan["on"]["pull_request"]["sonar"] == ci.RUN
+    assert plan["on"]["push"]["sonar"] == ci.SCAN
+    assert "sonar" not in plan["on"]["merge_group"]
+
+
+# Runners, by the plan.
+
+@then("the plan gives no job a runner, so each runs on ubuntu-latest")
+def no_runner(repo):
+    assert "runs-on" not in the_plan(calling(repo))
+
+
+@then(parsers.re(r'the plan runs every job but (?P<exempt>.+) on "(?P<label>[^"]+)"'))
+def every_job_runs_on(repo, exempt, label):
+    skipped = set() if exempt == "none" else set(exempt.split(" and "))
+    plan = the_plan(calling(repo))
+    runners = plan.get("runs-on", {})
+    names = {"tested", "passed", *(n for jobs_ in plan["on"].values() for n in jobs_)}
+    for name in names:
+        assert runners.get(name) == (None if name in skipped else label), (name, runners)
+
+
+@then(parsers.parse('the plan runs the "{job}" job on "{label}"'))
+def job_runs_on(repo, job, label):
+    assert the_plan(calling(repo))["runs-on"][job] == label
+
+
+@then(parsers.parse('the plan gives the "{job}" job no runner'))
+def plan_no_runner(repo, job):
+    assert job not in the_plan(calling(repo)).get("runs-on", {})
+
+
+@then("every entry gives each job but Rust's test the runner the plan names, ubuntu-latest by default")
+def entries_runners(shipped):
+    for kind, name in ci.ENTRY.items():
+        data = yaml.safe_load(shipped["workflows"][name])
+        for job_name, job in data["jobs"].items():
+            wanted = f"${{{{ fromJSON(inputs.plan).runs-on.{job_name} || 'ubuntu-latest' }}}}"
+            if job_name == "passed":
+                assert job["runs-on"] == wanted, name
+            elif job_name in ci.JOBS[kind] and ci.JOBS[kind][job_name].matrix:
+                assert "runs-on" not in job.get("with", {}), (name, job_name)
+            else:
+                assert job["with"]["runs-on"] == wanted, (name, job_name)
+
+
+# The scan, and pubtest's data repository.
+
+@then("no workflow that runs in the merge queue scans there")
+def no_queue_scan(repo):
+    assert "sonar" not in on(repo, "merge_group")
+    assert not protect.reported(repo, "merge_group")[2]
+
+
+@then("no workflow pubrules writes scans with SonarQube Cloud")
+def no_scan(repo):
+    for path in sorted((repo / ".github" / "workflows").glob("*.yml")):
+        assert "SONAR_TOKEN" not in path.read_text(), path
+    assert all("sonar" not in jobs_ for jobs_ in the_plan(calling(repo))["on"].values())
+
+
+DATA_SECRETS = {"DATA_APP_CLIENT_ID": "${{ secrets.DATA_APP_CLIENT_ID || vars.DATA_APP_CLIENT_ID }}",
+                "DATA_APP_KEY": "${{ secrets.DATA_APP_KEY }}"}
+
+
+@then("ci gives the entry data-repo, and passes it the data reader app's client id and key by name")
+def gives_data(repo):
+    job = calling(repo)
+    assert job["with"]["data-repo"] is True
+    assert DATA_SECRETS.items() <= job["secrets"].items(), job
+
+
+@then(parsers.parse('the entry hands data-repo to the jobs "{names}" alone'))
+def hands_data(repo, parsed_entry, names):
+    found = {name for name, job in the_entry(repo, parsed_entry)["jobs"].items()
+             if job.get("with", {}).get("data-repo") == "${{ inputs.data-repo }}"}
+    assert found == set(names.split(", ")), found
+
+
+@then(parsers.re(r'the entry passes its "(?P<job>[^"]+)" job (?P<secrets>.+) by name$'))
+def entry_secrets(repo, parsed_entry, job, secrets):
+    names = re.findall(r'"([A-Z_]+)"', secrets)
+    given = the_entry(repo, parsed_entry)["jobs"][job]["secrets"]
+    assert given == {n: f"${{{{ secrets.{n} }}}}" for n in names}, given
+
+
+@then("in ci.yml no job but the release is passed the release app's secrets")
+def app_only_release(repo):
+    for job, spec in ci_yml(repo)["jobs"].items():
         if job != "release":
-            assert not {"RELEASE_APP_ID", "RELEASE_APP_KEY"} & set(spec.get("secrets", {})), job
+            assert not {"RELEASE_APP_ID", "RELEASE_APP_KEY", "RELEASE_APP_CLIENT_ID"} & set(spec.get("secrets", {})), job

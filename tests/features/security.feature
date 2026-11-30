@@ -79,12 +79,6 @@ Feature: pubrules.json's security block configures Dependabot and SonarQube Clou
     And I run pubrules "sync" "--check"
     Then it fails
 
-  Scenario Outline: Every sonar job adds the properties pubrules.json gives
-    When I parse the workflow "<workflow>"
+  Scenario: The sonar job, which every entry workflow calls, adds the properties pubrules.json gives
+    When I parse the workflow "job-sonar.yml"
     Then its sonar job reads security.sonar.args from pubrules.json into the scan
-
-    Examples:
-      | workflow      |
-      | rust-ci.yml   |
-      | node-ci.yml   |
-      | python-ci.yml |

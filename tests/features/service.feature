@@ -11,10 +11,10 @@ Feature: A service runs its secret-needing commands through ./with-secrets
     Given an empty repository
     When I run pubrules "init" "--kind=service" "--project=infra"
     Then it succeeds
-    And the repository has "with-secrets", "with-secrets.json", ".github/workflows/pr.yml", ".github/workflows/main.yml", "tests/requirements-pubrules.txt"
+    And the repository has "with-secrets", "with-secrets.json", ".github/workflows/ci.yml", "tests/requirements-pubrules.txt"
     And the file "with-secrets" can be run
     And the file "with-secrets.json" includes ""project": "infra""
-    And the file ".github/workflows/pr.yml" includes "job-service-checks.yml@v"
+    And the file ".github/workflows/ci.yml" includes "service-ci.yml@v"
   Scenario: A service names the project its secrets are in
     Given an empty repository
     When I run pubrules "init" "--kind=service"

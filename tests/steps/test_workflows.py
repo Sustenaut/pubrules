@@ -59,37 +59,114 @@ def aggregate(workflow, name):
     assert set(job["needs"]) == set(jobs) - {name}, job["needs"]
 
 
-@then("every job pubrules required plans for reads its targets from the plan job")
-def jobs_read_plan(workflow):
-    jobs = workflow["data"]["jobs"]
-    outputs = jobs["plan"]["outputs"]
-    for job in standard.JOBS:
-        assert job in outputs, f"plan does not output {job}"
-        assert f"needs.plan.outputs.{job}" in workflow["text"], f"no job reads {job}"
-        assert "plan" in jobs[job]["needs"], f"{job} does not need plan"
+ON = "fromJSON(inputs.plan).on[github.event_name]"
 
 
-@then("the gates and functional inputs only add targets")
-def inputs_only_add(workflow):
+def _called(workflow):
+    """Each job of an entry that calls a job workflow: (its id, the job, that workflow parsed)."""
+    for name, job in workflow["data"]["jobs"].items():
+        if "uses" in job:
+            called = yaml.safe_load((WORKFLOWS / job["uses"].removeprefix("./.github/workflows/")).read_text())
+            yield name, job, called
+
+
+@then("its passed job takes a job the plan does not run on the event as skipped, and fails on any other skip")
+def passed_reads_plan(workflow):
+    job = workflow["data"]["jobs"]["passed"]
+    run = job["steps"][0]["run"]
+    assert "jq -n -e" in run and "$plan.on[$event]" in run, run
+    assert '.value.result == "skipped" and ($on[.key] == null' in run, run
+    assert '$on[.key] == "untested" and $tested == "true"' in run, run
+    assert 'all($before[]; .result == "success" or .result == "skipped")' in run, run
+    assert job["steps"][0]["env"]["PLAN"] == "${{ inputs.plan }}"
+
+
+@then("it takes the plan, required, and before, optional")
+def takes_plan(workflow):
     inputs = triggers(workflow)["workflow_call"]["inputs"]
-    for name in ("gates", "functional"):
-        assert inputs[name]["default"] == "", name
-        assert f"EXTRA: '${{{{ inputs.{name} }}}}'" in workflow["text"], name
-        assert f"REQUIRED: '${{{{ needs.plan.outputs.{name} }}}}'" in workflow["text"], name
+    assert inputs["plan"] == {"type": "string", "required": True, "description": inputs["plan"]["description"]}
+    assert inputs["before"]["default"] == "{}"
+    assert not any(spec.get("required") for name, spec in inputs.items() if name != "plan")
 
 
-@then("the plan job compares a pull request with its base and passes it to pubrules required")
-def plan_passes_changes(workflow):
-    steps = workflow["data"]["jobs"]["plan"]["steps"]
-    checkout = next(s for s in steps if s.get("uses", "").startswith("actions/checkout"))
-    assert checkout.get("with", {}).get("fetch-depth") == 2, checkout
-    diff = next(s for s in steps if "git diff --name-only HEAD^1 HEAD" in s.get("run", ""))
-    assert diff.get("if") == "github.event_name == 'pull_request'", diff
-    required = next(s for s in steps if s.get("id") == "required")
-    for flag in ("--event", "--head-ref", "--changed-files"):
-        assert flag in required["run"], flag
-    assert required["env"] == {"EVENT": "${{ github.event_name }}",
-                               "HEAD_REF": "${{ github.head_ref }}"}
+@then("every job but passed runs only where the plan names it for the event")
+def jobs_obey_plan(workflow):
+    for name, job in workflow["data"]["jobs"].items():
+        if name == "passed":
+            continue
+        condition = str(job.get("if", ""))
+        assert f"{ON}.{name} ==" in condition, (name, condition)
+        if name != "tested":
+            assert condition.startswith("${{ !failure() && !cancelled() && ("), (name, condition)
+            assert f"({ON}.{name} == 'untested' && needs.tested.outputs.tested != 'true')" in condition
+            assert job["needs"][0] == "tested", (name, job["needs"])
+
+
+@then("every job but passed calls a job workflow of pubrules' by ./, so the entry's own commit")
+def jobs_local(workflow):
+    jobs = workflow["data"]["jobs"]
+    for name, job in jobs.items():
+        if name != "passed":
+            assert job["uses"].startswith("./.github/workflows/job-"), (name, job["uses"])
+            assert (WORKFLOWS / job["uses"].removeprefix("./.github/workflows/")).is_file(), job["uses"]
+    assert set(jobs["passed"]["needs"]) == set(jobs) - {"passed"}
+
+
+@then("every job workflow it calls is given only inputs that job workflow declares")
+def given_declared(workflow):
+    for name, job, called in _called(workflow):
+        call = called.get("on", called.get(True))["workflow_call"]
+        assert set(job.get("with", {})) <= set(call.get("inputs") or {}), name
+        assert set(job.get("secrets", {})) <= set(call.get("secrets") or {}), name
+
+
+@then("it is the entry python -m pubrules.ci writes from the job table")
+def entry_in_step(workflow):
+    from pubrules import ci
+    written = dict(ci.entries(SOURCE))
+    path = next(p for p in written if (WORKFLOWS / Path(p).name).read_text() == workflow["text"])
+    assert written[path] == workflow["text"], "run python -m pubrules.ci"
+
+
+@then("every job pubrules required plans for reads its targets from the plan")
+def jobs_read_plan(workflow):
+    from pubrules.ci import JOBS
+    jobs = workflow["data"]["jobs"]
+    for job in standard.JOBS:
+        if "required" in JOBS["rust"][job].internal:
+            assert jobs[job]["with"]["required"] == f"${{{{ fromJSON(inputs.plan).required.{job} }}}}", job
+
+
+@then(parsers.parse('its "{name}" job is passed SONAR_TOKEN by name'))
+def sonar_by_name(workflow, name):
+    assert workflow["data"]["jobs"][name]["secrets"]["SONAR_TOKEN"] == "${{ secrets.SONAR_TOKEN }}"
+
+
+@then(parsers.parse('on main its "{name}" job reads the coverage of the run tested names, when the plan scans'))
+def sonar_coverage_run(workflow, name):
+    job = workflow["data"]["jobs"][name]
+    assert job["with"]["coverage-run"] == f"${{{{ {ON}.{name} == 'scan' && needs.tested.outputs.run-id || '' }}}}"
+    assert job["permissions"] == {"actions": "read", "contents": "read", "pull-requests": "read"}
+
+
+@then(parsers.parse('its passed job needs "{names}"'))
+def passed_needs(workflow, names):
+    needs = workflow["data"]["jobs"]["passed"]["needs"]
+    assert {n.strip() for n in names.split(",")} <= set(needs), needs
+
+
+@then(parsers.parse('its jobs "{names}" are given data-repo and the data reader app\'s DATA_APP_CLIENT_ID and '
+                    'DATA_APP_KEY by name'))
+def entry_data(workflow, names):
+    wanted = {n.strip() for n in names.split(",")}
+    for name, job in workflow["data"]["jobs"].items():
+        given = job.get("with", {}).get("data-repo")
+        if name in wanted:
+            assert given == "${{ inputs.data-repo }}", name
+            for secret in ("DATA_APP_CLIENT_ID", "DATA_APP_KEY"):
+                assert job["secrets"][secret] == f"${{{{ secrets.{secret} }}}}", name
+        else:
+            assert given is None, name
 
 
 @then("it takes an optional SONAR_TOKEN secret")
@@ -162,20 +239,6 @@ def reports_outside(workflow):
     assert 'find "$RUNNER_TEMP/coverage-download"' in report["run"], report["run"]
 
 
-@then("the scan waits for the quality gate, so a failing gate fails the job")
-def sonar_gate(workflow):
-    """Without the wait the scan only uploads, so `ci / passed` stays green
-    while SonarQube Cloud's quality gate fails. The timeout
-    keeps a stuck analysis from holding the job for the default 5 minutes
-    longer than it needs."""
-    steps = workflow["data"]["jobs"]["sonar"]["steps"]
-    args = next(s for s in steps if "sonarqube-scan-action" in s.get("uses", ""))["with"]["args"].split()
-    assert "-Dsonar.qualitygate.wait=true" in args
-    assert "-Dsonar.qualitygate.timeout=300" in args
-    # Before the caller's properties, so a caller can still override it.
-    assert args.index("-Dsonar.qualitygate.wait=true") < args.index("${{")
-
-
 @then("the gate step fails the job on a failed quality gate")
 def gate_step(workflow):
     """The scan only uploads (the gate step asks SonarQube Cloud for the gate
@@ -216,23 +279,24 @@ def npx_no_install(workflow):
 @then(parsers.parse('the "{name}" job hands its coverage report to the sonar scan as "{prop}"'))
 def coverage_handed_over(workflow, name, prop):
     jobs = workflow["data"]["jobs"]
-    upload = next(s for s in jobs[name]["steps"]
-                  if s.get("uses", "").startswith("actions/upload-artifact@"))
+    called = dict((n, c) for n, _, c in _called(workflow))
+    tests = called[name]["jobs"][name]
+    upload = next(s for s in tests["steps"] if s.get("uses", "").startswith("actions/upload-artifact@"))
     assert upload["with"]["if-no-files-found"] == "ignore", upload
-    inputs = triggers(workflow)["workflow_call"]["inputs"]
+    inputs = called[name].get("on", called[name].get(True))["workflow_call"]["inputs"]
     report = "browser-coverage-report" if name == "browser" else "coverage-report"
     if report in inputs:
         assert upload["with"]["path"] == f"${{{{ inputs.{report} }}}}", upload
-    needs = jobs["sonar"]["needs"]
-    assert name in ([needs] if isinstance(needs, str) else needs), jobs["sonar"]
-    download = next(s for s in jobs["sonar"]["steps"]
-                    if s.get("uses", "").startswith("actions/download-artifact@"))
+        assert jobs[name]["with"][report] == f"${{{{ inputs.{report} }}}}", jobs[name]["with"]
+    assert name in jobs["sonar"]["needs"], jobs["sonar"]
+    sonar = called["sonar"]["jobs"]["sonar"]
+    download = next(s for s in sonar["steps"] if s.get("uses", "").startswith("actions/download-artifact@"))
     wanted = download["with"].get("name") or download["with"]["pattern"]
     assert fnmatch.fnmatchcase(upload["with"]["name"], wanted), download
     assert "merge-multiple" not in download["with"], "reports of the same name would overwrite each other"
     assert download.get("continue-on-error") is True, download
-    scan = next(s for s in jobs["sonar"]["steps"] if "sonarqube-scan-action" in s.get("uses", ""))
-    assert f"-D{prop}=" in scan["with"]["args"], scan["with"]["args"]
+    assert f"{prop}=" in jobs["sonar"]["with"]["reports"], jobs["sonar"]["with"]["reports"]
+    assert "${{ inputs.reports }}" in yaml.safe_dump(sonar["steps"]), "the scan does not read reports"
 
 
 @then("the sonar job waits for the browser job, and runs when it was skipped")
@@ -240,13 +304,9 @@ def sonar_waits_for_browser(workflow):
     jobs = workflow["data"]["jobs"]
     sonar = jobs["sonar"]
     assert "browser" in sonar["needs"], sonar["needs"]
-    tests = next(n for n in sonar["needs"] if n != "browser")
-    assert sonar["if"] == (
-        f"always() && needs.{tests}.result == 'success' && "
-        "contains(fromJSON('[\"success\", \"skipped\"]'), needs.browser.result)"), sonar["if"]
-    upload = next(s for s in jobs["browser"]["steps"]
-                  if s.get("uses", "").startswith("actions/upload-artifact@"))
-    assert upload["with"]["path"] == "${{ inputs.browser-coverage-report }}", upload
+    # Skipped is no failure: the scan runs after a browser job the plan did not run.
+    assert sonar["if"].startswith("${{ !failure() && !cancelled() && "), sonar["if"]
+    assert jobs["browser"]["with"]["browser-coverage-report"] == "${{ inputs.browser-coverage-report }}"
 
 
 @then("the functional job runs make coverage in place of make functional when given a SONAR_TOKEN")
@@ -260,7 +320,7 @@ def coverage_in_place(workflow):
     assert re.search(r"^\.PHONY: .*\bcoverage\b", shipped, re.M), "coverage is not phony"
 
 
-@then("the token itself never reaches the functional job")
+@then("the token itself never reaches the step that runs the targets")
 def token_kept_out(workflow):
     job = workflow["data"]["jobs"]["functional"]
     text = yaml.safe_dump(job)
@@ -272,7 +332,6 @@ def audit_job(workflow, name, check):
     job = workflow["data"]["jobs"][name]
     assert "if" not in job
     assert check in yaml.safe_dump(job["steps"])
-    assert name in workflow["data"]["jobs"]["passed"]["needs"]
 
 
 @then("no input turns the audit job off")
@@ -307,12 +366,10 @@ def property_runs(workflow, name, language):
     assert inputs["fuzz-runs-scheduled"]["default"] == "10000"
 
 
-@then(parsers.parse('its "{name}" job runs dependency review on public pull requests only'))
+@then(parsers.parse('its "{name}" job runs dependency review'))
 def review_job(workflow, name):
     job = workflow["data"]["jobs"][name]
-    assert job["if"] == "github.event_name == 'pull_request' && !github.event.repository.private"
     assert job["steps"][-1]["uses"].startswith("actions/dependency-review-action@")
-    assert name in workflow["data"]["jobs"]["passed"]["needs"]
 
 
 @then("its passed job lets the review job be skipped")
