@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "pubrules sync writes one workflow, ci.yml, in place of pr.yml, queue.yml, main.yml and nightly.yml: its one job, ci, calls this pubrules' entry workflow for the repository's kind (node-ci.yml, python-ci.yml, rust-ci.yml, service-ci.yml, and the new content-ci.yml) with a plan of what runs on each event, so a repository pins pubrules once; the entries call each job workflow from their own commit. Checks keep their required names (ci / passed, release / release); the other jobs' checks read ci / <job> / <job>. sync removes the per-event workflows an earlier pubrules wrote, and moves the repository's own workflows that ran after main.yml (workflow_run on main) to run after ci. A hand-called rust-ci.yml, python-ci.yml, node-ci.yml or service-ci.yml now takes a plan"
-}

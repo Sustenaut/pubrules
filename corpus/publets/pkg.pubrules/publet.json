@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.51.0 is released as v0.51.0 from commit 2478bbb3b057dc23c1a2a891d3e80aabbaa6ca77.",
+      "content": "pubrules 0.52.0 is released as v0.52.0 from commit da060283bf42e292b3bb034a605b88ea0ef4c1ac.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.51.0",
+            "0.52.0",
             "pubrules --version",
-            "pubrules 0.51.0",
-            "v0.51.0",
-            "2478bbb3b057dc23c1a2a891d3e80aabbaa6ca77"
+            "pubrules 0.52.0",
+            "v0.52.0",
+            "da060283bf42e292b3bb034a605b88ea0ef4c1ac"
           ]
         ]
       },
-      "scope": "the published release v0.51.0 of pubrules",
+      "scope": "the published release v0.52.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "2478bbb3b057dc23c1a2a891d3e80aabbaa6ca77"
+          "revision": "da060283bf42e292b3bb034a605b88ea0ef4c1ac"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.51.0 was released on 2026-11-30 from commit 2478bbb3b057dc23c1a2a891d3e80aabbaa6ca77 with these changes.",
+      "content": "pubrules 0.52.0 was released on 2026-11-30 from commit da060283bf42e292b3bb034a605b88ea0ef4c1ac with these changes.",
       "data": {
         "columns": [
           {
@@ -57,31 +57,19 @@
         ],
         "rows": [
           [
-            "added",
-            "With pubrules.json's \"pubtest\": {\"cassettes\": true}, every generated job that runs the suite (Node's test and browser, Python's functional and browser, Rust's functional, a service's or content repository's tests) checks out the private <owner>/<repo>-data, where pubtest's cassettes are, and moves it beside the checkout, where pubtest looks: data-repo is passed to its reusable workflow with the Sustenaut data reader app's DATA_APP_CLIENT_ID (a secret, or the repository's variable) and DATA_APP_KEY, by name, for a token of that one repository with contents read only, minted with actions/create-github-app-token's client-id. A missing client id or key, a client id that does not start Iv, or a missing data repository fails the job saying what to set, and a pull request from a fork or Dependabot, which GitHub gives no secrets, fails saying so rather than pass untested. \"cassettes\": \"DIR\" and no pubtest block change no workflow; sync refuses a pubtest block it cannot read, and declares github.app-token in integrations.json for the workflows that read the data repository."
-          ],
-          [
-            "added",
-            "python-ci.yml, node-ci.yml and service-ci.yml take the same data-repo input and optional DATA_APP_CLIENT_ID and DATA_APP_KEY secrets, for a hand-written caller whose suite reads pubtest's cassettes from the data repository."
-          ],
-          [
-            "added",
-            "pubrules.json's github_app block may name an app's client_id, a variable that starts Iv, which actions/create-github-app-token takes as client-id; pubrel's release workflow, from pubrel 0.9.0 and in a repository's own, gets the release app's RELEASE_APP_CLIENT_ID in place of RELEASE_APP_ID"
-          ],
-          [
             "changed",
-            "pubrules pins (so the nightly) moves another repository's reusable workflow or action pinned to a branch's commit (@<commit> # main, as the integrations scan is pinned) to that repository's latest release once it has one, and leaves it quietly while it has none; sync --check says such a pin is there, as a warning only"
+            "pubrules sync writes one workflow, ci.yml, in place of pr.yml, queue.yml, main.yml and nightly.yml: its one job, ci, calls this pubrules' entry workflow for the repository's kind (node-ci.yml, python-ci.yml, rust-ci.yml, service-ci.yml, and the new content-ci.yml) with a plan of what runs on each event, so a repository pins pubrules once; the entries call each job workflow from their own commit. Checks keep their required names (ci / passed, release / release); the other jobs' checks read ci / <job> / <job>. sync removes the per-event workflows an earlier pubrules wrote, and moves the repository's own workflows that ran after main.yml (workflow_run on main) to run after ci. A hand-called rust-ci.yml, python-ci.yml, node-ci.yml or service-ci.yml now takes a plan"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.51.0 of pubrules",
+      "scope": "the published release v0.52.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "2478bbb3b057dc23c1a2a891d3e80aabbaa6ca77"
+          "revision": "da060283bf42e292b3bb034a605b88ea0ef4c1ac"
         }
       ]
     }
