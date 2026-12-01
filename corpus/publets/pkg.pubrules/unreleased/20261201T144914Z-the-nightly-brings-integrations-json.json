@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "The nightly brings integrations.json along when it moves the pin of the integrations scan to another release: it runs that release's own integrations migrate, from a checkout of its tag at the pinned commit and with no token, with --except-until 2026-12-31 until that day, and says what it did in the pull request. A release with no migrate command, or one that fails, leaves the file as it was, and stderr says why"
-}
