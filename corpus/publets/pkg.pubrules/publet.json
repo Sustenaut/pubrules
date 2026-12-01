@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.52.0 is released as v0.52.0 from commit da060283bf42e292b3bb034a605b88ea0ef4c1ac.",
+      "content": "pubrules 0.52.1 is released as v0.52.1 from commit 9400b80a5c19413adf2a019e7bff4c9c5af0f9ef.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.52.0",
+            "0.52.1",
             "pubrules --version",
-            "pubrules 0.52.0",
-            "v0.52.0",
-            "da060283bf42e292b3bb034a605b88ea0ef4c1ac"
+            "pubrules 0.52.1",
+            "v0.52.1",
+            "9400b80a5c19413adf2a019e7bff4c9c5af0f9ef"
           ]
         ]
       },
-      "scope": "the published release v0.52.0 of pubrules",
+      "scope": "the published release v0.52.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "da060283bf42e292b3bb034a605b88ea0ef4c1ac"
+          "revision": "9400b80a5c19413adf2a019e7bff4c9c5af0f9ef"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.52.0 was released on 2026-11-30 from commit da060283bf42e292b3bb034a605b88ea0ef4c1ac with these changes.",
+      "content": "pubrules 0.52.1 was released on 2026-12-01 from commit 9400b80a5c19413adf2a019e7bff4c9c5af0f9ef with these changes.",
       "data": {
         "columns": [
           {
@@ -57,24 +57,28 @@
         ],
         "rows": [
           [
-            "changed",
-            "pubrules sync writes one workflow, ci.yml, in place of pr.yml, queue.yml, main.yml and nightly.yml: its one job, ci, calls this pubrules' entry workflow for the repository's kind (node-ci.yml, python-ci.yml, rust-ci.yml, service-ci.yml, and the new content-ci.yml) with a plan of what runs on each event, so a repository pins pubrules once; the entries call each job workflow from their own commit. Checks keep their required names (ci / passed, release / release); the other jobs' checks read ci / <job> / <job>. sync removes the per-event workflows an earlier pubrules wrote, and moves the repository's own workflows that ran after main.yml (workflow_run on main) to run after ci. A hand-called rust-ci.yml, python-ci.yml, node-ci.yml or service-ci.yml now takes a plan"
+            "fixed",
+            "pubrules pins (so the nightly) locks tests/requirements.txt once, after a repository's own requirements files have moved with deploy.providers: a hand-written pin of pubsec or pubdeploy (an image's requirements.in, included by tests/requirements.txt) no longer leaves pip two versions of one package to resolve. A lock pip cannot resolve, or a uv pip compile lock with no uv installed, is said as a warning, and the nightly still makes its pull request for CI to show, in place of stopping before one"
+          ],
+          [
+            "fixed",
+            "pubrules sync declares ci.yml under github.app-token in integrations.json when it passes on an app's secrets (the release app's id or client id and key, for pubrel's release workflow), as main.yml and pr.yml were, so the integrations scan passes after the move to ci.yml; a use whose every path sync removed goes too, rather than stay with no paths"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.52.0 of pubrules",
+      "scope": "the published release v0.52.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "da060283bf42e292b3bb034a605b88ea0ef4c1ac"
+          "revision": "9400b80a5c19413adf2a019e7bff4c9c5af0f9ef"
         }
       ]
     }
   },
-  "created": "2026-11-30T00:00:00Z",
+  "created": "2026-12-01T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
