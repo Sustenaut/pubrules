@@ -390,7 +390,8 @@ def sonar_warns(workflow):
 
 # The data repository, where pubtest's cassettes are.
 
-CHECKOUT = "actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09"
+# At whichever release the nightly moved it to.
+CHECKOUT = "actions/checkout@"
 APP_TOKEN = "actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc"
 DATA_PATH = ".pubrules-data"
 
