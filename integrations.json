@@ -1,4 +1,5 @@
 {
+  "version": 2,
   "uses": [
     {
       "plugin": "anthropic.api",
@@ -133,6 +134,86 @@
     {
       "path": "corpus/**",
       "reason": "Release records, not code"
+    }
+  ],
+  "outside_caller": [
+    {
+      "path": "src/pubrules/audit_draft.py",
+      "program": "git",
+      "until": "2026-12-31",
+      "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
+    },
+    {
+      "path": "src/pubrules/conform.py",
+      "program": "cargo",
+      "until": "2026-12-31",
+      "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
+    },
+    {
+      "path": "src/pubrules/doc_coverage.py",
+      "program": "cargo",
+      "until": "2026-12-31",
+      "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
+    },
+    {
+      "path": "src/pubrules/gherkin.py",
+      "program": "git",
+      "until": "2026-12-31",
+      "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
+    },
+    {
+      "path": "src/pubrules/integrations_file.py",
+      "program": "git",
+      "until": "2026-12-31",
+      "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
+    },
+    {
+      "path": "src/pubrules/new.py",
+      "program": "git",
+      "until": "2026-12-31",
+      "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
+    },
+    {
+      "path": "src/pubrules/nightly.py",
+      "program": "cargo",
+      "until": "2026-12-31",
+      "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
+    },
+    {
+      "path": "src/pubrules/nightly.py",
+      "program": "git",
+      "until": "2026-12-31",
+      "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
+    },
+    {
+      "path": "src/pubrules/nightly.py",
+      "program": "npm",
+      "until": "2026-12-31",
+      "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
+    },
+    {
+      "path": "src/pubrules/protect.py",
+      "program": "git",
+      "until": "2026-12-31",
+      "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
+    },
+    {
+      "path": "src/pubrules/refs.py",
+      "program": "git",
+      "until": "2026-12-31",
+      "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
+    },
+    {
+      "path": "src/pubrules/standard.py",
+      "program": "cargo",
+      "until": "2026-12-31",
+      "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
+    },
+    {
+      "path": "src/pubrules/supply_chain.py",
+      "program": "cargo",
+      "until": "2026-12-31",
+      "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
     }
   ]
 }

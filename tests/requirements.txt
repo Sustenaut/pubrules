@@ -10,4 +10,4 @@ PyYAML==6.0.3
 pubint==0.20.0
 coverage==7.16.2
 # The steps and plugin the suite runs with, as every suite gets them.
-pubtestrules==0.4.1
+pubtestrules==0.6.0
