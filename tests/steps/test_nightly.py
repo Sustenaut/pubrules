@@ -419,6 +419,14 @@ def the_day(env, day):
     env["PUBRULES_TODAY"] = day
 
 
+@given("pubrules.json is a Node repository's, and its lock pins this pubrules")
+def node_repository(repo):
+    (repo / "pubrules.json").write_text(json.dumps({"kind": "utility", "ci": {"language": "node"}}) + "\n")
+    lock = repo / "tests" / "requirements.lock"
+    lock.parent.mkdir(exist_ok=True)
+    lock.write_text(f"pubrules=={nightly.__version__} \\\n    --hash=sha256:{'0' * 64}\n")
+
+
 @given(parsers.parse('"{path}" calls its scan at that release'))
 def calls_scan(repo, released, path):
     (slug, commit), = released.items()

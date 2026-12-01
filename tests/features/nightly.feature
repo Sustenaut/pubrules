@@ -350,6 +350,24 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     And the file "tests/requirements.txt" includes "v0.2.1/somelib-0.2.1"
     And the file "README.md" includes "v0.1.0/somelib-0.1.0"
 
+  Scenario: pins writes ci.yml again once the deploy-static its deploy workflow pins has moved
+    Given "example-org/somehost" releases "v0.4.0"
+    And pubrules.json is a Node repository's, and its lock pins this pubrules
+    And a file ".github/workflows/deploy.yml" holding:
+      """
+      jobs:
+        deploy:
+          steps:
+            - uses: example-org/somehost/actions/deploy-static@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.1.0
+              with: { dir: public }
+      """
+    When I run pubrules "sync"
+    And I run pubrules "pins" "--no-lock"
+    Then it succeeds
+    And it prints "deploy.yml: example-org/somehost 0.1.0 -> 0.4.0"
+    And ".github/workflows/deploy.yml" pins "example-org/somehost" to the commit of "v0.4.0"
+    And ".github/workflows/ci.yml" pins "example-org/somehost" to the commit of "v0.4.0"
+
   Scenario: pins run by an older pubrules than the repository's leaves pubrules' files alone
     Given a file "tests/requirements.lock" holding "pubrules @ https://github.com/Sustenaut/pubrules/releases/download/v99.0.0/pubrules-99.0.0-py3-none-any.whl"
     When I run pubrules "pins" "--no-lock"

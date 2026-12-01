@@ -737,12 +737,13 @@ def pins(root: Path, pubrel: str, lock: bool = True) -> list[str]:
             print(line, file=sys.stderr)
     changes += moved
     package = (pinned_package(root) or ("pubrules", None))[0]
+    newer = False
     before = pinned(root)
     if before and RELEASE_TAG.fullmatch(f"v{before}") and release_key(before) > release_key(__version__):
         # Never backwards: sync would write this older pubrules' managed files.
         print(f"pubrules: warning: this repository runs pubrules {before}, newer than this {__version__}, "
               "so pubrules' managed files and lock stay", file=sys.stderr)
-        before, moved = __version__, []
+        before, moved, newer = __version__, [], True
     # The lock waits for the hand-written pins below: a repository's own
     # requirements may pin a provider's wheel too (an image's requirements.in,
     # included by tests/requirements.txt), and locking before that pin moves
@@ -769,6 +770,7 @@ def pins(root: Path, pubrel: str, lock: bool = True) -> list[str]:
     scans = scan_pins(root)
     calls = owner_of(root)
     skip = {"pubrules", "pubrel"} | provided(root)
+    written = False
     for path in sorted((root / ".github" / "workflows").glob("*.y*ml")):
         text = path.read_text(encoding="utf-8")
         if is_generated(text):  # pubrules sync writes these, from pubrules.json
@@ -805,6 +807,12 @@ def pins(root: Path, pubrel: str, lock: bool = True) -> list[str]:
         new = others_by_release(new, path.name, skip, changes)
         if new != text:
             path.write_text(new, encoding="utf-8")
+            written = True
+    if written and before and not newer:
+        # What sync writes may take a pin from a hand-written workflow (ci.yml's check of a
+        # static deploy, deploy-static's from deploy.yml), so it is written again after they move.
+        from .cli import sync  # noqa: PLC0415
+        sync(root, check=False)
     changes += follow(root, scans)
     modules_by_release(root, skip, changes)
     # deploy.providers' wheels too: a hand-written requirement of one keeps up with
