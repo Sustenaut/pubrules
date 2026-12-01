@@ -16,7 +16,9 @@ latest release, every pub* package a requirements file pins by name
 (`name==X`, pubtestrules' in tests/requirements.txt among them) to its newest
 release on PyPI, or on the PyPI mirror, forward only, with each `uv pip compile` lock made from a moved file
 compiled again, and the crates `nightly.pins.crates` names in
-`Cargo.lock`, within their requirements.
+`Cargo.lock`, within their requirements. When the integrations scan's pin moves,
+integrations.json moves with it, by that release's own `integrations migrate`
+(integrations_file.py).
 
 `pubrules crates --report FILE` then tries each upgrade `cargo update` would
 make to the other crates, one at a time on top of those it kept, and keeps
@@ -763,6 +765,8 @@ def pins(root: Path, pubrel: str, lock: bool = True) -> list[str]:
         from .cli import sync  # noqa: PLC0415
         sync(root, check=False)
     from .ci import is_generated  # noqa: PLC0415
+    from .integrations_file import follow, scan_pins  # noqa: PLC0415
+    scans = scan_pins(root)
     calls = owner_of(root)
     skip = {"pubrules", "pubrel"} | provided(root)
     for path in sorted((root / ".github" / "workflows").glob("*.y*ml")):
@@ -801,6 +805,7 @@ def pins(root: Path, pubrel: str, lock: bool = True) -> list[str]:
         new = others_by_release(new, path.name, skip, changes)
         if new != text:
             path.write_text(new, encoding="utf-8")
+    changes += follow(root, scans)
     modules_by_release(root, skip, changes)
     # deploy.providers' wheels too: a hand-written requirement of one keeps up with
     # the providers entry its package's hook moved. pubrules' are sync's to write.

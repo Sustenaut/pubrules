@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from pubrules import cbor, conform, new, nightly
+from pubrules import cbor, conform, integrations_file, new, nightly
 
 scenarios("nightly.feature")
 
@@ -366,6 +366,83 @@ def releases(tmp_path, env, released, slug, tag):
     fake.chmod(0o755)
     env["PATH"] = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
     env["PUBRULES_GIT_BASE"] = str(tmp_path / "remotes")
+
+
+# A stand-in integrations release: its command, as `python -m integrations`.
+MIGRATES = """
+import json, os, sys
+if sys.argv[1:] == ["migrate", "--help"]:
+    sys.exit(0)
+assert sys.argv[1] == "migrate", sys.argv
+with open({seen!r}, "w") as out:
+    json.dump(dict(os.environ), out)
+data = json.load(open("integrations.json"))
+does = {does!r}
+if does == "changes nothing":
+    sys.exit(0)
+data = {{"version": 2, **data}}
+if "--except-until" in sys.argv:
+    data["outside_caller"] = [{{"until": sys.argv[sys.argv.index("--except-until") + 1]}}]
+json.dump(data, open("integrations.json", "w"))
+if does == "fails after writing":
+    sys.exit("it is not to be migrated")
+"""
+
+
+@given(parsers.parse('"{slug}" releases "{tag}", with no migrate command'))
+def releases_no_migrate(tmp_path, env, released, slug, tag):
+    release_of(tmp_path, env, released, slug, tag, "import sys; sys.exit(2)\n")
+
+
+@given(parsers.parse('"{slug}" releases "{tag}", whose migrate command {does}'))
+def releases_migrate(tmp_path, env, released, slug, tag, does):
+    env["GH_TOKEN"] = "a-token"
+    release_of(tmp_path, env, released, slug, tag, MIGRATES.format(seen=str(tmp_path / "seen.json"), does=does))
+
+
+def release_of(tmp_path, env, released, slug, tag, command):
+    releases(tmp_path, env, released, slug, tag)
+    source = tmp_path / "remotes" / slug / "src" / "integrations"
+    source.mkdir(parents=True)
+    (source / "__init__.py").write_text("")
+    (source / "__main__.py").write_text(command)
+    git = ["git", "-C", str(tmp_path / "remotes" / slug), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run([*git, "add", "-A"], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "its command"], check=True)
+    subprocess.run([*git, "tag", "-f", "-a", tag, "-m", tag], check=True, capture_output=True)
+    released[slug] = subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True,
+                                    text=True).stdout.strip()
+
+
+@given(parsers.parse('the day is "{day}"'))
+def the_day(env, day):
+    env["PUBRULES_TODAY"] = day
+
+
+@given(parsers.parse('"{path}" calls its scan at that release'))
+def calls_scan(repo, released, path):
+    (slug, commit), = released.items()
+    file = repo / path
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(f"    uses: {slug}/.github/workflows/scan.yml@{commit} # v0.20.0\n")
+
+
+@when(parsers.parse('integrations.json follows "{slug}" to "{version}" at "{commit}"'), target_fixture="said")
+def follows(repo, env, monkeypatch, capsys, slug, version, commit):
+    monkeypatch.setenv("PUBRULES_GIT_BASE", env["PUBRULES_GIT_BASE"])
+    assert integrations_file.migrate(repo, slug, version, commit) == []
+    return capsys.readouterr().err
+
+
+@then(parsers.parse('what it said mentions "{text}"'))
+def said_mentions(said, text):
+    assert text in said, said
+
+
+@then("the migrate command was given no token")
+def no_token(tmp_path):
+    seen = json.loads((tmp_path / "seen.json").read_text())
+    assert "PATH" in seen and not [name for name in seen if "TOKEN" in name], seen
 
 
 @given(parsers.parse('pubrules.json lists "{wheel}" in deploy.providers'))
