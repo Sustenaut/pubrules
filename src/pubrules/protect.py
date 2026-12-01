@@ -47,7 +47,7 @@ repositories reads `./pubrules.json`, for the repository `origin` points at.
 
 `pubrules protect [REPO...]` creates each ruleset in each repository, or
 updates the one already on its default branch or its release tags,
-renaming it, so a repository never carries two. It calls the GitHub API through `gh`, which
+renaming it, so a repository never carries two. It calls the GitHub API through `gh`, by integrations.clients.gh, which
 must be signed in as someone who administers the repositories.
 `pubrules protect --check` changes nothing: it prints how each repository
 differs, and fails when one does. `--repos FILE` reads a repos file (repos.py): the
@@ -61,10 +61,12 @@ import json
 import re
 import subprocess
 import sys
-from collections.abc import Callable
 from importlib import resources
 from pathlib import Path
 from typing import Any
+
+from integrations.calls import Caller, Unavailable
+from integrations.clients.gh import GhRefused, gh_api
 
 from .repos import REPO, read
 
@@ -73,8 +75,6 @@ GITHUB_ACTIONS = 15368
 # The release app a repository of this owner gets when its entry names no
 # `release_app`, with a warning, until every one of them does.
 APPS = {"SonarCloud Code Analysis": 12526}
-
-Api = Callable[[str, str, Any], Any]
 
 OWN = "pubrules.json"
 
@@ -108,32 +108,6 @@ def ruleset(checks: list[str], queue: bool = True) -> dict:
     return out
 
 
-def gh(method: str, path: str, body: Any = None) -> Any:
-    """One GitHub API call through `gh api`; its JSON, or None when empty."""
-    argv = ["gh", "api", "-X", method, "-H", "Accept: application/vnd.github+json", path]
-    if body is not None:
-        argv += ["--input", "-"]
-    proc = subprocess.run(argv, input=None if body is None else json.dumps(body),
-                          capture_output=True, text=True, check=False)
-    if proc.returncode != 0:
-        raise ApiError(f"gh api -X {method} {path}: {proc.stderr.strip()}", proc.stdout)
-    return json.loads(proc.stdout) if proc.stdout.strip() else None
-
-
-class ApiError(Exception):
-    """A refused call: gh's message, then the reasons GitHub's response gives."""
-
-    def __init__(self, message: str, response: str = ""):
-        m = re.search(r"\(HTTP (\d+)\)", message)
-        self.status = int(m.group(1)) if m else None
-        try:
-            errors = json.loads(response).get("errors") or []
-        except (ValueError, AttributeError):
-            errors = []
-        reasons = [e if isinstance(e, str) else e.get("message") or json.dumps(e) for e in errors]
-        super().__init__("; ".join([message, *reasons]))
-
-
 def on_default_branch(rs: dict) -> bool:
     include = rs.get("conditions", {}).get("ref_name", {}).get("include", [])
     return rs.get("target") == "branch" and bool(
@@ -145,11 +119,11 @@ def on_release_tags(rs: dict) -> bool:
     return rs.get("target") == "tag" and bool({"~ALL", "refs/tags/v*"} & set(include))
 
 
-def current(api: Api, repo: str, target: str = "branch") -> list[dict]:
+def current(caller: Caller, repo: str, target: str = "branch") -> list[dict]:
     """The repository's own rulesets that govern its default branch, or
     with target "tag" its release tags."""
-    listed = api("GET", f"repos/{repo}/rulesets?includes_parents=false", None) or []
-    full = [api("GET", f"repos/{repo}/rulesets/{r['id']}", None)
+    listed = gh_api(caller, "GET", f"repos/{repo}/rulesets?includes_parents=false") or []
+    full = [gh_api(caller, "GET", f"repos/{repo}/rulesets/{r['id']}")
             for r in listed if r.get("target") == target]
     return [r for r in full if (on_default_branch if target == "branch" else on_release_tags)(r)]
 
@@ -202,12 +176,12 @@ NO_QUEUE = ("main merges only after its required checks pass on a branch up to d
             "with main")
 
 
-def no_queue(api: Api, repo: str) -> str | None:
+def no_queue(caller: Caller, repo: str) -> str | None:
     """Why GitHub offers `repo` no merge queue, or None when it does, or
     when that cannot be read (GitHub's answer to the ruleset then says)."""
     try:
-        info = api("GET", f"repos/{repo}", None) or {}
-    except ApiError:
+        info = gh_api(caller, "GET", f"repos/{repo}") or {}
+    except (GhRefused, Unavailable):
         return None
     if info.get("owner", {}).get("type", "Organization") != "Organization":
         return "GitHub offers a merge queue only to an organization's repositories"
@@ -216,8 +190,8 @@ def no_queue(api: Api, repo: str) -> str | None:
         return None
     owner = repo.split("/", 1)[0]
     try:
-        plan = ((api("GET", f"orgs/{owner}", None) or {}).get("plan") or {}).get("name", "")
-    except ApiError:
+        plan = ((gh_api(caller, "GET", f"orgs/{owner}") or {}).get("plan") or {}).get("name", "")
+    except (GhRefused, Unavailable):
         plan = ""
     if plan == "enterprise":
         return None
@@ -225,7 +199,7 @@ def no_queue(api: Api, repo: str) -> str | None:
             f"Cloud" + (f", and {owner} is on {plan}" if plan else ""))
 
 
-def protect(api: Api, repo: str, checks: list[str], check: bool,
+def protect(caller: Caller, repo: str, checks: list[str], check: bool,
             tags: bool = True, queue: bool = True,
             auto_merge: bool | None = None,
             release_app: int | None = None,
@@ -237,18 +211,18 @@ def protect(api: Api, repo: str, checks: list[str], check: bool,
     auto-merge" setting to `auto_merge`; its report lines, and whether it
     differed (with `check`) or could not be brought in line."""
     notes = []
-    if queue and (why := no_queue(api, repo)):
+    if queue and (why := no_queue(caller, repo)):
         queue = False
         notes.append(f"{repo}: no merge queue: {why}; {NO_QUEUE}")
 
     def branch() -> tuple[list[str], bool]:
         try:
-            return bring(api, repo, ruleset(checks, queue), current(api, repo),
+            return bring(caller, repo, ruleset(checks, queue), current(caller, repo),
                          "its default branch", check)
-        except ApiError as e:
+        except GhRefused as e:
             if not queue or e.status != 422 or "merge_queue" not in str(e):
                 raise
-        lines, bad = bring(api, repo, ruleset(checks, False), current(api, repo),
+        lines, bad = bring(caller, repo, ruleset(checks, False), current(caller, repo),
                            "its default branch", check)
         return [f"{repo}: warning: GitHub refused the merge_queue rule, so main goes without "
                 f"the queue; {NO_QUEUE}", *lines], bad
@@ -256,40 +230,40 @@ def protect(api: Api, repo: str, checks: list[str], check: bool,
     lines, bad = attempt(branch, repo, check)
     lines = notes + lines
     if tags:
-        tag_lines, tag_bad = attempt(lambda: bring(api, repo, tag_ruleset(release_app),
-                                                   current(api, repo, "tag"),
+        tag_lines, tag_bad = attempt(lambda: bring(caller, repo, tag_ruleset(release_app),
+                                                   current(caller, repo, "tag"),
                                                    "its release tags", check), repo, check)
         lines, bad = lines + tag_lines, bad or tag_bad
     if auto_merge is not None:
-        merge_lines, merge_bad = attempt(lambda: allow_auto_merge(api, repo, auto_merge, check),
+        merge_lines, merge_bad = attempt(lambda: allow_auto_merge(caller, repo, auto_merge, check),
                                          repo, check)
         lines, bad = lines + merge_lines, bad or merge_bad
     if scanning:
-        scan_lines, scan_bad = attempt(lambda: secret_scanning(api, repo, check), repo, check)
-        graph_lines, graph_bad = attempt(lambda: dependency_graph(api, repo, check), repo, check)
+        scan_lines, scan_bad = attempt(lambda: secret_scanning(caller, repo, check), repo, check)
+        graph_lines, graph_bad = attempt(lambda: dependency_graph(caller, repo, check), repo, check)
         lines, bad = lines + scan_lines + graph_lines, bad or scan_bad or graph_bad
     return lines, bad
 
 
-def allow_auto_merge(api: Api, repo: str, want: bool, check: bool) -> tuple[list[str], bool]:
+def allow_auto_merge(caller: Caller, repo: str, want: bool, check: bool) -> tuple[list[str], bool]:
     """Bring the repository's "Allow auto-merge" setting to `want`."""
     def said(on: bool) -> str:
         return "allowed" if on else "not allowed"
-    have = (api("GET", f"repos/{repo}", None) or {}).get("allow_auto_merge")
+    have = (gh_api(caller, "GET", f"repos/{repo}") or {}).get("allow_auto_merge")
     if have is None and check:
         return [f"{repo}: auto-merge not readable; reading it needs push access"], True
     if have == want:
         return [f"{repo}: auto-merge {said(want)}, up to date"], False
     if check:
         return [f"{repo}: auto-merge is {said(bool(have))}; pubrules wants it {said(want)}"], True
-    api("PATCH", f"repos/{repo}", {"allow_auto_merge": want})
+    gh_api(caller, "PATCH", f"repos/{repo}", {"allow_auto_merge": want})
     return [f"{repo}: auto-merge now {said(want)}"], False
 
 
-def secret_scanning(api: Api, repo: str, check: bool) -> tuple[list[str], bool]:
+def secret_scanning(caller: Caller, repo: str, check: bool) -> tuple[list[str], bool]:
     """Bring a public repository's secret scanning and push protection on. It
     never turns them off, and a token that can't read them changes nothing."""
-    info = api("GET", f"repos/{repo}", None) or {}
+    info = gh_api(caller, "GET", f"repos/{repo}") or {}
     if info.get("visibility", "public") != "public":
         return [f"{repo}: secret scanning left alone: it needs GitHub Advanced Security on "
                 f"a private repository"], False
@@ -303,33 +277,33 @@ def secret_scanning(api: Api, repo: str, check: bool) -> tuple[list[str], bool]:
     said = ", ".join(LABELS[name] for name in off)
     if check:
         return [f"{repo}: {said} off; pubrules wants it on"], True
-    api("PATCH", f"repos/{repo}",
+    gh_api(caller, "PATCH", f"repos/{repo}",
         {"security_and_analysis": {name: {"status": "enabled"} for name in off}})
     return [f"{repo}: turned on {said}"], False
 
 
-def dependency_graph(api: Api, repo: str, check: bool) -> tuple[list[str], bool]:
+def dependency_graph(caller: Caller, repo: str, check: bool) -> tuple[list[str], bool]:
     """Bring a public repository's dependency graph and Dependabot alerts on
     (one setting: turning the alerts on turns the graph on), which the review
     job's dependency review needs. It never turns them off."""
-    info = api("GET", f"repos/{repo}", None) or {}
+    info = gh_api(caller, "GET", f"repos/{repo}") or {}
     if info.get("visibility", "public") != "public":
         return [], False
     try:
-        api("GET", f"repos/{repo}/vulnerability-alerts", None)
+        gh_api(caller, "GET", f"repos/{repo}/vulnerability-alerts")
         return [f"{repo}: dependency graph and Dependabot alerts on, up to date"], False
-    except ApiError as e:
+    except GhRefused as e:
         if e.status != 404:
             return [f"{repo}: dependency graph not readable; reading it needs Administration read"], False
     if check:
         return [f"{repo}: dependency graph and Dependabot alerts off; pubrules wants them on "
                 f"(the review job's dependency review needs them)"], True
     try:
-        api("PUT", f"repos/{repo}/vulnerability-alerts", None)
-    except ApiError as e:
+        gh_api(caller, "PUT", f"repos/{repo}/vulnerability-alerts")
+    except GhRefused as e:
         # A token that may set rulesets but not this changes nothing here, and
         # stops nothing else: say so, as for secret scanning.
-        return [f"{repo}: warning: the dependency graph stays off: {e}; turning it on needs "
+        return [f"{repo}: warning: the dependency graph stays off: {e.detail}; turning it on needs "
                 f"a repository admin"], False
     return [f"{repo}: turned on the dependency graph and Dependabot alerts"], False
 
@@ -339,21 +313,23 @@ def attempt(step, repo: str, check: bool) -> tuple[list[str], bool]:
     so the other ruleset's report is not lost."""
     try:
         return step()
-    except ApiError as e:
-        lines = [f"{repo}: {e}"]
+    except GhRefused as e:
+        lines = [f"{repo}: {e.detail}"]
         if not check and e.status in (403, 404):
             lines.append("  changing a ruleset needs a repository admin: "
                          "`gh auth login` as its owner, then run this again")
         return lines, True
+    except Unavailable as e:
+        return [f"{repo}: GitHub could not be asked: {e}"], True
 
 
-def bring(api: Api, repo: str, want: dict, have: list[dict], where: str,
+def bring(caller: Caller, repo: str, want: dict, have: list[dict], where: str,
           check: bool) -> tuple[list[str], bool]:
     """Bring the rulesets on `where` to `want`, as protect does."""
     if not have:
         if check:
             return [f"{repo}: no ruleset on {where}"], True
-        api("POST", f"repos/{repo}/rulesets", want)
+        gh_api(caller, "POST", f"repos/{repo}/rulesets", want)
         return [f"{repo}: created \"{want['name']}\""], False
     named = [r for r in have if r.get("name") == want["name"]]
     target = (named or have)[0]
@@ -366,7 +342,7 @@ def bring(api: Api, repo: str, want: dict, have: list[dict], where: str,
     if check:
         return [f"{repo}: differs from pubrules' \"{want['name']}\"", *(f"  {d}" for d in diff),
                 *lines], True
-    api("PUT", f"repos/{repo}/rulesets/{target['id']}", want)
+    gh_api(caller, "PUT", f"repos/{repo}/rulesets/{target['id']}", want)
     return [f"{repo}: updated \"{target['name']}\" (id {target['id']})",
             *(f"  was: {d}" for d in diff), *lines], bool(others)
 
@@ -511,17 +487,19 @@ def parse(text: str | bytes, where: str) -> Any:
         raise ValueError(f"{where} is not JSON ({e})") from e
 
 
-def remote(api: Api, repo: str) -> dict:
+def remote(caller: Caller, repo: str) -> dict:
     """`repo`'s entry, from the pubrules.json on its default branch."""
-    return entry(repo, remote_config(api, repo), f"its {OWN}")
+    return entry(repo, remote_config(caller, repo), f"its {OWN}")
 
 
-def remote_config(api: Api, repo: str) -> Any:
+def remote_config(caller: Caller, repo: str) -> Any:
     """The pubrules.json on `repo`'s default branch, parsed, or a ValueError saying why not."""
     try:
-        found = api("GET", f"repos/{repo}/contents/{OWN}", None)
-    except ApiError as e:
-        raise ValueError(f"no {OWN} on its default branch ({e})") from e
+        found = gh_api(caller, "GET", f"repos/{repo}/contents/{OWN}", operation="repo-read")
+    except GhRefused as e:
+        raise ValueError(f"no {OWN} on its default branch ({e.detail})") from e
+    except Unavailable as e:
+        raise ValueError(f"GitHub could not be asked for its {OWN} ({e})") from e
     if not isinstance(found, dict) or found.get("type", "file") != "file" \
             or found.get("encoding", "base64") != "base64" or not found.get("content"):
         raise ValueError(f"GitHub did not return its {OWN} as a file")
@@ -532,29 +510,31 @@ def remote_config(api: Api, repo: str) -> Any:
     return parse(text, f"its {OWN}")
 
 
-def gh_set(kind: str, name: str, repo: str, value: str, environment: str | None = None) -> str | None:
-    """Set one secret or variable in `repo` through gh, the value on its standard
-    input; what gh said if it refused, else None. What `pubrules variables --apply`
-    sets a state file's values with (pubdeploy keeps a copy for the walk's ctx.send)."""
-    done = subprocess.run(["gh", kind, "set", name, "-R", repo,
-                           *(["--env", environment] if environment else [])],
-                          input=value, text=True, capture_output=True, check=False)
-    return done.stderr.strip() if done.returncode != 0 else None
-
-
-def origin() -> str:
-    """OWNER/NAME of the GitHub repository `origin` points at."""
+def origin_slug() -> str | None:
+    """OWNER/NAME of the GitHub repository `origin` points at, or None when it is none."""
     proc = subprocess.run(["git", "remote", "get-url", "origin"],
                           capture_output=True, text=True, check=False)
     m = re.search(r"github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$",
                   proc.stdout.strip())
-    if not m:
+    return m.group(1) if m else None
+
+
+def origin() -> str:
+    """OWNER/NAME of the GitHub repository `origin` points at."""
+    slug = origin_slug()
+    if slug is None:
         sys.exit("pubrules protect: origin is not a GitHub repository; name it as OWNER/NAME")
-    return m.group(1)
+    return slug
+
+
+def github_caller(app: str = "pubrules") -> Caller:
+    """The Caller `app` makes its GitHub calls through, as the repository it runs in:
+    live, or under pubtest replaying or recording them."""
+    return Caller(origin_slug() or "", app)
 
 
 def run(repos: list[str], check: bool, requires: list[str] | None = None,
-        api: Api = gh, tags: bool = True, queue: bool = True,
+        caller: Caller | None = None, tags: bool = True, queue: bool = True,
         repos_file: Path | None = None) -> int:
     """Protect `repos`, each as its own pubrules.json on GitHub says. Given `requires`,
     they require those checks instead. Given `repos_file`, it says which to protect when
@@ -586,18 +566,19 @@ def run(repos: list[str], check: bool, requires: list[str] | None = None,
             except ValueError as e:
                 sys.exit(f"pubrules protect: {e}")
     known = {e["repo"]: e for e in entries or []}
+    caller = caller or github_caller()
     failed = False
     for name in repos or list(known):
         if name in known:
             item = known[name]
         else:
             try:
-                item = remote(api, name)
+                item = remote(caller, name)
             except ValueError as e:
                 print(f"{name}: {e}")
                 failed = True
                 continue
-        lines, bad = protect(api, item["repo"], item["checks"], check,
+        lines, bad = protect(caller, item["repo"], item["checks"], check,
                              tags and item.get("tags", True), queue and item.get("queue", True),
                              item.get("auto_merge"), item.get("release_app"),
                              item.get("secret_scanning", True))
