@@ -476,6 +476,15 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     Then the result is "[]"
     And stderr mentions "requirements.lock could not be compiled again: no such wheel"
 
+  Scenario: A uv lock is said and left when uv is not installed
+    Given a scratch directory
+    And a file "requirements.in" holding "x"
+    And a file "requirements.lock" holding "#    uv pip compile requirements.in -o requirements.lock"
+    And "uv" is not installed
+    When the nightly compiles again the locks made from "requirements.in"
+    Then the result is "[]"
+    And stderr mentions "requirements.lock could not be compiled again: no uv installed"
+
   Scenario Outline: The lock's pubrules pin is read by its version alone, as pubfleet's board reads it
     When I find the pubrules pins in a lock pinning "<wheel>"
     Then the result is:

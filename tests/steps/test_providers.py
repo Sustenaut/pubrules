@@ -170,13 +170,35 @@ def bump_hook_still(hooks):
 
 @pytest.fixture
 def recorded():
-    return {"lock": [], "sync": []}
+    return {"lock": [], "sync": [], "files": []}
+
+
+@pytest.fixture
+def releases():
+    """The latest release GitHub gives each repository, by OWNER/NAME: none unless a step says."""
+    return {}
 
 
 @given(parsers.parse("{what} the repository is recorded, not done"))
 def recorded_not_done(monkeypatch, recorded, what):
     verb = {"locking": "lock", "syncing": "sync"}[what]
-    monkeypatch.setattr(f"pubrules.cli.{verb}", lambda root, *args, **kwargs: recorded[verb].append(root))
+
+    def record(root, *args, **kwargs):
+        recorded[verb].append(root)
+        recorded["files"].append({p.relative_to(root).as_posix(): p.read_text() for p in root.rglob("*.in")})
+    monkeypatch.setattr(f"pubrules.cli.{verb}", record)
+
+
+@given("locking the repository fails as pip does")
+def lock_fails(monkeypatch):
+    def fail(root, *args, **kwargs):
+        raise subprocess.CalledProcessError(1, ["pip", "install", "--dry-run"])
+    monkeypatch.setattr("pubrules.cli.lock", fail)
+
+
+@given(parsers.parse('"{slug}"\'s latest release is "{tag}"'))
+def latest_is(releases, slug, tag):
+    releases[slug] = tag
 
 
 # --- the action ------------------------------------------------------------------
@@ -196,12 +218,17 @@ def bumps(pubtest_ctx, repo, hooks):
 
 
 @when("the nightly moves the repository's pins", target_fixture="result")
-def nightly_pins(pubtest_ctx, repo, hooks, monkeypatch):
+def nightly_pins(pubtest_ctx, repo, hooks, monkeypatch, releases):
     from pubrules import nightly  # noqa: PLC0415
     # Only the hooks move pins here: GitHub says no other release, so the
     # wheels the repository pins (pubtest's) stay whatever has been released.
-    monkeypatch.setattr(nightly, "latest_release", lambda repo: None)
+    monkeypatch.setattr(nightly, "latest_release", releases.get)
+    monkeypatch.setattr(nightly, "release_assets", lambda repo, tag: None)
+    nightly.latest_tag.cache_clear()
+    nightly.release_wheel.cache_clear()
     pubtest_ctx.attempt(lambda: nightly.pins(repo, ""))
+    nightly.latest_tag.cache_clear()
+    nightly.release_wheel.cache_clear()
     return pubtest_ctx.outcome
 
 
@@ -242,6 +269,11 @@ def ends_with(pubtest_ctx, path, text):
 @then(parsers.parse('pubdeploy\'s sync hook was asked of the namespace "{namespace}" to write, then to check'))
 def hook_asked(hooks, namespace):
     assert hooks["calls"] == [(namespace, False), (namespace, True)], hooks["calls"]
+
+
+@then(parsers.parse('when it was locked, "{path}" held "{text}"'))
+def held_when_locked(recorded, path, text):
+    assert recorded["files"] and text in recorded["files"][-1].get(path, ""), recorded["files"]
 
 
 @then(parsers.parse("the repository was {verb} {count:d} times"))

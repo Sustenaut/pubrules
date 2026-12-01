@@ -558,6 +558,22 @@ def launchers_by_release(root: Path, changes: list[str]) -> bool:
     return moved
 
 
+def relocked(root: Path) -> None:
+    """tests/requirements.lock locked again, when the repository has one to
+    lock. One pip cannot resolve is said, and left for the pull request's CI
+    to show, as a lock `recompile` cannot compile is: the pins still come."""
+    from .cli import REQUIREMENTS, lock as lock_requirements  # noqa: PLC0415
+    if not (root / REQUIREMENTS).is_file():
+        return
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            lock_requirements(root)
+    except subprocess.CalledProcessError:
+        # pip has said why, above.
+        print(f"pubrules: warning: {REQUIREMENTS.as_posix()} could not be locked again, so "
+              "tests/requirements.lock stays as it was", file=sys.stderr)
+
+
 def recompile(root: Path, moved: list[Path], changes: list[str]) -> None:
     """Each `uv pip compile` lock (its header names the command) whose input
     moved, compiled again with that command, so its hashes are the new wheels'.
@@ -577,8 +593,13 @@ def recompile(root: Path, moved: list[Path], changes: list[str]) -> None:
         here = lock.parent.relative_to(root)
         if not any((here / a).as_posix() in names for a in argv if a.endswith((".in", ".txt", ".toml"))):
             continue
-        done = subprocess.run(argv, cwd=lock.parent, capture_output=True, text=True, check=False)
         rel = lock.relative_to(root).as_posix()
+        try:
+            done = subprocess.run(argv, cwd=lock.parent, capture_output=True, text=True, check=False)
+        except FileNotFoundError:
+            print(f"pubrules: warning: {rel} could not be compiled again: no {argv[0]} installed",
+                  file=sys.stderr)
+            continue
         if done.returncode != 0:
             print(f"pubrules: warning: {rel} could not be compiled again: "
                   f"{(done.stderr.strip().splitlines() or ['uv failed'])[-1]}", file=sys.stderr)
@@ -709,11 +730,15 @@ def pins(root: Path, pubrel: str, lock: bool = True) -> list[str]:
         print(f"pubrules: warning: this repository runs pubrules {before}, newer than this {__version__}, "
               "so pubrules' managed files and lock stay", file=sys.stderr)
         before, moved = __version__, []
+    # The lock waits for the hand-written pins below: a repository's own
+    # requirements may pin a provider's wheel too (an image's requirements.in,
+    # included by tests/requirements.txt), and locking before that pin moves
+    # asks pip for two versions of one package.
+    relock = False
     if (before and before != __version__) or moved:
-        from .cli import lock as lock_requirements, sync  # noqa: PLC0415
+        from .cli import sync  # noqa: PLC0415
         sync(root, check=False)
-        if lock:
-            lock_requirements(root)
+        relock = True
     if before and before != __version__:
         # A rule this pubrules brings that the repository fails is waived,
         # for a while, by the move that brings it.
@@ -770,11 +795,8 @@ def pins(root: Path, pubrel: str, lock: bool = True) -> list[str]:
     # the providers entry its package's hook moved. pubrules' are sync's to write.
     wheels = wheels_by_release(root, {"pubrules"}, changes)
     wheels += [p for p in names_by_release(root, {"pubrules"}, changes) if p not in wheels]
-    if wheels and lock:
-        from .cli import REQUIREMENTS, lock as lock_requirements  # noqa: PLC0415
-        if (root / REQUIREMENTS).is_file():
-            with contextlib.redirect_stdout(io.StringIO()):
-                lock_requirements(root)
+    if (wheels or relock) and lock:
+        relocked(root)
         recompile(root, wheels, changes)
     old = locked(root)
     moving = pin_crates(root)
@@ -840,8 +862,14 @@ def python(root: Path) -> list[str]:
     if not (root / REQUIREMENTS).is_file() or not (root / LOCK).is_file():
         return []
     old = python_locked(root)
-    with contextlib.redirect_stdout(io.StringIO()):
-        lock(root)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            lock(root)
+    except subprocess.CalledProcessError:
+        # pip has said why, above; the pins' commit is made, and its CI shows the rest.
+        print(f"pubrules: warning: {REQUIREMENTS.as_posix()} could not be resolved, so no Python "
+              "package moves tonight", file=sys.stderr)
+        return []
     return changed(old, python_locked(root))
 
 
