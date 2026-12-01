@@ -11,7 +11,7 @@ license = "Apache-2.0"
 requires-python = ">=3.11"
 authors = [{ name = "David Schryer", email = "schryer@gmail.com" }]
 # PyYAML reads the workflows sync and conform check.
-dependencies = ["PyYAML>=6"]
+dependencies = ["PyYAML>=6", "pubint>=0.20.0"]
 
 [project.urls]
 Repository = "https://github.com/Sustenaut/pubrules"

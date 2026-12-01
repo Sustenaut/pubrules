@@ -236,7 +236,8 @@ def latest_release(tmp_path, env, slug, tag):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     fake = bin_dir / "gh"
-    fake.write_text(f'#!/bin/sh\n[ "$4" = "{slug}" ] || exit 1\nprintf "%s\\n" "{tag}"\n')
+    fake.write_text(f'#!/bin/sh\n[ "$6" = "repos/{slug}/releases/latest" ] || exit 1\n'
+                    f'printf \'{{"tag_name": "%s"}}\\n\' "{tag}"\n')
     fake.chmod(0o755)
     env["PATH"] = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
 

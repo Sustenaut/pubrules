@@ -67,7 +67,6 @@
         ".github/workflows/job-tested.yml",
         ".github/workflows/wheel.yml",
         "Makefile",
-        "src/pubrules/api.py",
         "src/pubrules/nightly.py",
         "src/pubrules/protect.py"
       ],

@@ -378,6 +378,8 @@ parse_type==0.6.6 \
 pluggy==1.7.0 \
     --hash=sha256:7dd7b0d8832ba3cb632c306926ded123429211b83641b35dc5c41ad2d34f9bec \
     --hash=sha256:d1eaa46ebb595891b860ab086b4d09c8588af65ebd4361b8e8f4bb8920b90ba8
+pubint==0.20.0 \
+    --hash=sha256:1a637bd57bcfc54c01b974d45eb78939112b709b725cb93e83b985e7e9f67d07
 pubtestrules==0.4.1 \
     --hash=sha256:c52c545fea8b685aab517ce8e90e962b18094559f3ff3af0cb014d37f382e150
 Pygments==2.21.0 \

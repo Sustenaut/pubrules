@@ -53,6 +53,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+from integrations.calls import Caller, Unavailable
+from integrations.clients.gh import GhRefused, gh_api
+
 from . import __version__
 from .paths import confined
 from .refs import (ANY_OWNER, AT, BRANCH_PIN, PUBRULES_PIN, RELEASE_PIN, TF_SOURCE, VERSION, owner_of,
@@ -276,14 +279,21 @@ def written_pubrel(root: Path) -> str | None:
     return None
 
 
+@functools.cache
+def _github() -> Caller:
+    """The Caller the nightly reads other repositories' releases through, by `gh api`."""
+    from .protect import github_caller  # noqa: PLC0415
+    return github_caller()
+
+
 def latest_release(repo: str) -> str | None:
     """The tag of `repo`'s latest release, or None when GitHub does not say."""
     try:
-        out = subprocess.run(["gh", "release", "view", "--repo", repo, "--json", "tagName",
-                              "--jq", ".tagName"], capture_output=True, text=True, check=False)
-    except OSError:
+        found = gh_api(_github(), "GET", f"repos/{repo}/releases/latest", operation="release-read")
+    except (GhRefused, Unavailable):
         return None
-    return out.stdout.strip() if out.returncode == 0 else None
+    tag = (found or {}).get("tag_name") if isinstance(found, dict) else None
+    return tag if isinstance(tag, str) and tag else None
 
 
 def tools_by_config(root: Path, changes: list[str]) -> bool:
@@ -317,11 +327,12 @@ def tools_by_config(root: Path, changes: list[str]) -> bool:
 def release_assets(repo: str, tag: str) -> list[str] | None:
     """The file names release `tag` of `repo` carries, or None when GitHub does not say."""
     try:
-        out = subprocess.run(["gh", "release", "view", tag, "--repo", repo, "--json", "assets",
-                              "--jq", ".assets[].name"], capture_output=True, text=True, check=False)
-    except OSError:
+        found = gh_api(_github(), "GET", f"repos/{repo}/releases/tags/{tag}", operation="release-read")
+    except (GhRefused, Unavailable):
         return None
-    return out.stdout.split() if out.returncode == 0 else None
+    if not isinstance(found, dict):
+        return None
+    return [str(a.get("name", "")) for a in found.get("assets") or [] if isinstance(a, dict)]
 
 
 @functools.cache
@@ -465,7 +476,7 @@ def wheels_by_release(root: Path, skip: set[str], changes: list[str]) -> list[Pa
 
 # The pub* packages PyPI has, which a requirements file pins by name
 # (`name==X`): the nightly moves each to its newest release there.
-PUBLISHED = ("pubrules", "pubdeploy", "pubsec", "pubfleet", "pubhost", "pubtestrules", "pubdocrules")
+PUBLISHED = ("pubrules", "pubdeploy", "pubsec", "pubfleet", "pubhost", "pubtestrules", "pubdocrules", "pubint")
 NAME_PIN = re.compile(r"^(?P<name>" + "|".join(PUBLISHED) + r")==(?P<version>[0-9]+\.[0-9]+\.[0-9]+)"
                       r"(?=[ \t]*(?:#|;|\\|$))", re.M)
 def read_url(url: str) -> str:

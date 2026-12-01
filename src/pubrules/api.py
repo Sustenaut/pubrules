@@ -18,7 +18,7 @@ from .hosting import dnskey
 from .hosting import settings as hosting_settings
 from .nightly import PUBREL_VERSION as PUBREL_VERSION_INPUT
 from .paths import confined
-from .protect import Api, ApiError, gh, gh_set, on_default_branch, on_release_tags, remote_config, ruleset, tag_ruleset
+from .protect import github_caller, on_default_branch, on_release_tags, remote_config, ruleset, tag_ruleset
 from .protect import differences as ruleset_differences
 from .protect import entry as protection_entry
 from .protect import remote as remote_protection_entry
@@ -36,8 +36,9 @@ __all__ = [
     # The standard's protection: a repository's entry and the rulesets it implies.
     "protection_entry", "remote_protection_entry", "ruleset", "tag_ruleset", "ruleset_differences",
     "on_default_branch", "on_release_tags",
-    # The GitHub calls pubrules makes.
-    "Api", "ApiError", "gh", "gh_set", "remote_config",
+    # GitHub: the Caller a tool makes its calls through (integrations.clients.gh makes
+    # them), and a repository's pubrules.json read through it.
+    "github_caller", "remote_config",
     # The repos file.
     "read_repos", "repo_entries",
     # The variables block's shape and defaults.
