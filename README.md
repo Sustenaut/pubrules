@@ -998,7 +998,15 @@ request per repository on its `pubrules-nightly` branch. The commits:
    names in `Cargo.lock`. Another repository's workflow or action pinned to
    a branch's commit (`@<commit> # main`) moves to that repository's latest
    release once it has one, and is left, without a warning, while it has
-   none; `sync --check` says such a pin is there, as a warning only. A pin moves to the commit of the new release's
+   none; `sync --check` says such a pin is there, as a warning only. Where the pin
+   of the integrations scan (`OWNER/integrations/.github/workflows/scan.yml`) moves
+   to another release and the repository has an integrations.json, that release's own
+   `integrations migrate` runs in the same commit, from a checkout of the tag at the
+   pinned commit and with none of the nightly's tokens: it chains the file's steps to
+   the shape the scan reads, and, until 2026-12-31, excepts the programs the
+   repository still runs outside `Caller.run` (`--except-until`). A release with no
+   `migrate` is noted on stderr, and one that fails is warned of; the file then stays
+   as it was. A pin moves to the commit of the new release's
    tag, with its version in a comment (for a module source, after the
    closing quote: `?ref=<commit>" # vX.Y.Z`), and one still pinned by tag
    moves to its commit. A pin of a pubrules action, workflow or module this
