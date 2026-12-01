@@ -1,4 +1,0 @@
-{
-  "category": "removed",
-  "change": "pubrules.api no longer exports Api, ApiError, gh or gh_set: a package calls GitHub through integrations.clients.gh (gh_api, gh_set, GhRefused) on the Caller pubrules.api.github_caller(app) gives, and remote_config and remote_protection_entry take that Caller"
-}
