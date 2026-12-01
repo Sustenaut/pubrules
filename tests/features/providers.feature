@@ -232,6 +232,30 @@ Feature: What sync and bump do for a deploy, now that the walk is pubdeploy's
     And the repository was locked 1 times
     And the file "pubdeploy" includes "fetch https://github.com/example-org/pubdeploy/releases/download/v9.2.0/pubdeploy-9.2.0-py3-none-any.whl 3333333333333333333333333333333333333333333333333333333333333333 providers deploy.providers"
 
+  Scenario: The nightly locks only once a hand-written pin of a provider has moved with it
+    A repository's own requirements may pin a provider's wheel too, as an image's
+    requirements.in does: locked before that pin moves, the lock would ask pip
+    for two versions of one package.
+    Given a repository with a deploy block that lists both providers at their releases
+    And pubrules has synced it
+    And a file "requirements.in" holding "pubdeploy @ https://github.com/example-org/pubdeploy/releases/download/v9.1.0/pubdeploy-9.1.0-py3-none-any.whl"
+    And pubdeploy's bump hook moves its pin to "https://github.com/example-org/pubdeploy/releases/download/v9.2.0/pubdeploy-9.2.0-py3-none-any.whl" with the sha256 "3333333333333333333333333333333333333333333333333333333333333333"
+    And "example-org/pubdeploy"'s latest release is "v9.2.0"
+    And locking the repository is recorded, not done
+    When the nightly moves the repository's pins
+    Then the result includes "requirements.in: example-org/pubdeploy 9.1.0 -> 9.2.0"
+    And the repository was locked 1 times
+    And when it was locked, "requirements.in" held "v9.2.0/pubdeploy-9.2.0-py3-none-any.whl"
+
+  Scenario: The nightly says a lock pip cannot resolve, and still moves the pins
+    Given a repository with a deploy block that lists both providers at their releases
+    And pubrules has synced it
+    And pubdeploy's bump hook moves its pin to "https://github.com/example-org/pubdeploy/releases/download/v9.2.0/pubdeploy-9.2.0-py3-none-any.whl" with the sha256 "3333333333333333333333333333333333333333333333333333333333333333"
+    And locking the repository fails as pip does
+    When the nightly moves the repository's pins
+    Then the result includes "pubrules.json (deploy.providers pubdeploy: 9.2.0)"
+    And stderr mentions "tests/requirements.txt could not be locked again"
+
   Scenario: The nightly with nothing moved neither syncs nor locks
     Given a repository with a deploy block that lists both providers at their releases
     And pubrules has synced it

@@ -1036,6 +1036,9 @@ CLIENT_ID_SECRET = {"name": "DATA_APP_CLIENT_ID",
 SERVICE_NEEDS = ".github/workflows/service-needs.yml"  # service_needs.CALLER
 # ci.yml giving the entry data-repo: its suite reads the data repository.
 DATA_REPO_GIVEN = re.compile(r"^\s+data-repo: true$", re.M)
+# A GitHub App's secrets a workflow passes on, as ci.yml passes the release app's id or
+# client id and its key to pubrel's release workflow: the scan wants it under github.app-token.
+APP_SECRET = re.compile(r"\bsecrets\.[A-Z0-9_]+_APP_(?:ID|CLIENT_ID|KEY)\b")
 
 
 def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = frozenset()) -> tuple[str, str] | None:
@@ -1043,14 +1046,15 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
     workflow pubrules writes that takes SONAR_TOKEN listed under a sonarcloud use, adding
     them to "sonarcloud.scan" where none lists them, and the service-needs caller, whose OIDC
     token is GitHub's identity, under "github.actions-oidc", and every workflow whose suite reads the
-    data repository with the data reader app's token, under "github.app-token", with its client id
-    DATA_APP_CLIENT_ID under "other_secrets". None where the repository keeps no
+    data repository with the data reader app's token, or passes on an app's secrets (ci.yml's
+    RELEASE_APP_ID and RELEASE_APP_KEY, for pubrel's release workflow), under "github.app-token",
+    with the data reader's client id DATA_APP_CLIENT_ID under "other_secrets". None where the repository keeps no
     integrations.json, or one that isn't JSON, which the scan reports itself. A path
     already listed, by name or by a pattern, leaves the file as it is, byte for byte;
     nothing else is taken out, since something else may need it, but for the paths this
     sync removes (`gone`, such as the go-live caller service-needs replaced, or the
     per-event workflows ci.yml replaced), which come out of every use, so one sync
-    leaves the file as the scan wants it.
+    leaves the file as the scan wants it; a use left with no path by that goes too.
 
     The one path moved: the with-secrets pubrules writes runs `./pubsec run` and
     no longer calls bws, so the scan calls a Bitwarden use declared on it stale. Where
@@ -1086,7 +1090,8 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
                 and not any(name == p or fnmatch(name, p) for p in oidc)]
     # The suite's jobs that mint the data reader app's token to read the data repository.
     tokens = [p for u in uses if u.get("plugin") == APP_TOKEN for p in u.get("paths") or [] if isinstance(p, str)]
-    reader = [name for name, body in wanted if name.startswith(".github/workflows/") and DATA_REPO_GIVEN.search(body)
+    reader = [name for name, body in wanted if name.startswith(".github/workflows/")
+              and (DATA_REPO_GIVEN.search(body) or APP_SECRET.search(body))
               and not any(name == p or fnmatch(name, p) for p in tokens)]
     others = data.get("other_secrets", [])
     client_id = (any(DATA_REPO_GIVEN.search(body) for name, body in wanted if name.startswith(".github/workflows/"))
@@ -1095,11 +1100,14 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
     if client_id:
         data["other_secrets"] = [*others, dict(CLIENT_ID_SECRET)]
         moved = True
+    emptied = []
     for use in uses:
         paths = use.get("paths")
         if isinstance(paths, list) and set(paths) & gone:
             use["paths"] = [p for p in paths if p not in gone]
             moved = True
+            if not use["paths"]:
+                emptied.append(use)
     if not missing and not moved and not identity and not reader:
         return INTEGRATIONS, text
     for plugin, paths in (("sonarcloud.scan", missing), (OIDC, identity), (APP_TOKEN, reader)):
@@ -1111,6 +1119,8 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
             uses.append(use)
             uses.sort(key=lambda u: str(u.get("plugin", "")))
         use["paths"] = sorted({*use.get("paths", []), *paths})
+    # A use whose every path this sync removed declares nothing: the scan calls it stale.
+    data["uses"] = [u for u in uses if u.get("paths") or not any(u is e for e in emptied)]
     return INTEGRATIONS, json.dumps(data, indent=2) + "\n"
 
 

@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "pubrules pins (so the nightly) locks tests/requirements.txt once, after a repository's own requirements files have moved with deploy.providers: a hand-written pin of pubsec or pubdeploy (an image's requirements.in, included by tests/requirements.txt) no longer leaves pip two versions of one package to resolve. A lock pip cannot resolve, or a uv pip compile lock with no uv installed, is said as a warning, and the nightly still makes its pull request for CI to show, in place of stopping before one"
+}

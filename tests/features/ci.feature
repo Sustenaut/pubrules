@@ -962,6 +962,22 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     When I run pubrules "sync" "--check"
     Then it succeeds
 
+  Scenario: sync declares the release app's token on ci.yml where the per-event workflows had it
+    The scan wants every workflow that passes on an app's secrets under github.app-token:
+    ci.yml passes RELEASE_APP_ID and RELEASE_APP_KEY to pubrel's release workflow, as
+    main.yml and pr.yml did. A use only the removed workflows had goes with them.
+    Given a Node repository whose ci block is '{"release": {"pubrel": "0.9.0"}, "jobs": {"sonar": false}}'
+    And the per-event workflows "pr.yml, main.yml" an earlier pubrules wrote
+    And a file "integrations.json" holding "{"uses": [{"plugin": "github.app-token", "paths": [".github/workflows/main.yml", ".github/workflows/pr.yml"], "mode": "required"}, {"plugin": "example.gone", "paths": [".github/workflows/pr.yml"], "mode": "required"}]}"
+    When I run pubrules "sync"
+    Then it succeeds
+    And the file "integrations.json" includes ""plugin": "github.app-token""
+    And the file "integrations.json" includes "".github/workflows/ci.yml""
+    And the file "integrations.json" does not include "main.yml"
+    And the file "integrations.json" does not include "example.gone"
+    When I run pubrules "sync" "--check"
+    Then it succeeds
+
   Scenario: A token already declared, by name or pattern, leaves integrations.json alone
     Given a Node repository whose ci block is '{}'
     And a file "integrations.json" holding "{"uses": [{"plugin": "sonarcloud.read", "paths": [".github/workflows/*.yml"], "mode": "required"}]}"
