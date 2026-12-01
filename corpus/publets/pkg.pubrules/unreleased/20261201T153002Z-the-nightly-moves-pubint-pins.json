@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "The nightly moves a requirements pin of pubint (integrations' PyPI name) by name, as it does the other pub* packages"
-}

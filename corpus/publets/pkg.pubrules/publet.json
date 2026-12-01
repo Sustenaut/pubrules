@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.52.1 is released as v0.52.1 from commit 9400b80a5c19413adf2a019e7bff4c9c5af0f9ef.",
+      "content": "pubrules 0.53.0 is released as v0.53.0 from commit 23c62a4dc79158021c0abba10fe7066810a4d18c.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.52.1",
+            "0.53.0",
             "pubrules --version",
-            "pubrules 0.52.1",
-            "v0.52.1",
-            "9400b80a5c19413adf2a019e7bff4c9c5af0f9ef"
+            "pubrules 0.53.0",
+            "v0.53.0",
+            "23c62a4dc79158021c0abba10fe7066810a4d18c"
           ]
         ]
       },
-      "scope": "the published release v0.52.1 of pubrules",
+      "scope": "the published release v0.53.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "9400b80a5c19413adf2a019e7bff4c9c5af0f9ef"
+          "revision": "23c62a4dc79158021c0abba10fe7066810a4d18c"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.52.1 was released on 2026-12-01 from commit 9400b80a5c19413adf2a019e7bff4c9c5af0f9ef with these changes.",
+      "content": "pubrules 0.53.0 was released on 2026-12-01 from commit 23c62a4dc79158021c0abba10fe7066810a4d18c with these changes.",
       "data": {
         "columns": [
           {
@@ -57,23 +57,27 @@
         ],
         "rows": [
           [
-            "fixed",
-            "pubrules pins (so the nightly) locks tests/requirements.txt once, after a repository's own requirements files have moved with deploy.providers: a hand-written pin of pubsec or pubdeploy (an image's requirements.in, included by tests/requirements.txt) no longer leaves pip two versions of one package to resolve. A lock pip cannot resolve, or a uv pip compile lock with no uv installed, is said as a warning, and the nightly still makes its pull request for CI to show, in place of stopping before one"
+            "changed",
+            "pubrules makes every GitHub call through integrations.clients.gh on a Caller (pubint, now a dependency): protect's rulesets, settings and pubrules.json reads, and the nightly's release reads (`gh api repos/R/releases/...` in place of `gh release view`). Each call is recorded in the call log, and under pubtest it is replayed or recorded. A refusal's text is unchanged; GitHub that cannot be asked (gh missing, every try timed out) is a failed line rather than a traceback"
           ],
           [
-            "fixed",
-            "pubrules sync declares ci.yml under github.app-token in integrations.json when it passes on an app's secrets (the release app's id or client id and key, for pubrel's release workflow), as main.yml and pr.yml were, so the integrations scan passes after the move to ci.yml; a use whose every path sync removed goes too, rather than stay with no paths"
+            "removed",
+            "pubrules.api no longer exports Api, ApiError, gh or gh_set: a package calls GitHub through integrations.clients.gh (gh_api, gh_set, GhRefused) on the Caller pubrules.api.github_caller(app) gives, and remote_config and remote_protection_entry take that Caller"
+          ],
+          [
+            "changed",
+            "The nightly moves a requirements pin of pubint (integrations' PyPI name) by name, as it does the other pub* packages"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.52.1 of pubrules",
+      "scope": "the published release v0.53.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "9400b80a5c19413adf2a019e7bff4c9c5af0f9ef"
+          "revision": "23c62a4dc79158021c0abba10fe7066810a4d18c"
         }
       ]
     }
