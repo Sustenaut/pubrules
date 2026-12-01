@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.54.0 is released as v0.54.0 from commit d33c9174e55c0a31ff18565b2de1d0d40627022c.",
+      "content": "pubrules 0.54.1 is released as v0.54.1 from commit b38b49102e2eca103a25db23d25e09b2251880de.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.54.0",
+            "0.54.1",
             "pubrules --version",
-            "pubrules 0.54.0",
-            "v0.54.0",
-            "d33c9174e55c0a31ff18565b2de1d0d40627022c"
+            "pubrules 0.54.1",
+            "v0.54.1",
+            "b38b49102e2eca103a25db23d25e09b2251880de"
           ]
         ]
       },
-      "scope": "the published release v0.54.0 of pubrules",
+      "scope": "the published release v0.54.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "d33c9174e55c0a31ff18565b2de1d0d40627022c"
+          "revision": "b38b49102e2eca103a25db23d25e09b2251880de"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.54.0 was released on 2026-12-01 from commit d33c9174e55c0a31ff18565b2de1d0d40627022c with these changes.",
+      "content": "pubrules 0.54.1 was released on 2026-12-01 from commit b38b49102e2eca103a25db23d25e09b2251880de with these changes.",
       "data": {
         "columns": [
           {
@@ -57,19 +57,19 @@
         ],
         "rows": [
           [
-            "changed",
-            "The nightly brings integrations.json along when it moves the pin of the integrations scan to another release: it runs that release's own integrations migrate, from a checkout of its tag at the pinned commit and with no token, with --except-until 2026-12-31 until that day, and says what it did in the pull request. A release with no migrate command, or one that fails, leaves the file as it was, and stderr says why"
+            "fixed",
+            "The nightly runs sync again after it moves the pins in hand-written workflows, so what sync copies from one (ci.yml's check of a static deploy, at deploy-static's pin in the deploy workflow) moves in the same commit"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.54.0 of pubrules",
+      "scope": "the published release v0.54.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "d33c9174e55c0a31ff18565b2de1d0d40627022c"
+          "revision": "b38b49102e2eca103a25db23d25e09b2251880de"
         }
       ]
     }
