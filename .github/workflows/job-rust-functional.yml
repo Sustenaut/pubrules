@@ -37,7 +37,7 @@ jobs:
       # itself stays out of this job.
       COVERAGE: ${{ secrets.SONAR_TOKEN != '' }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # pubrules.json's "pubtest": {"cassettes": true}: pubtest's cassettes are
       # in the private <owner>/<repo>-data, which pubtest reads beside the
       # checkout, as on a developer's machine. The data reader app reads it
@@ -85,7 +85,7 @@ jobs:
       # actions/checkout keeps a path inside the workspace: the data repository
       # is checked out there, then moved beside it.
       - if: inputs.data-repo && steps.data-token.outcome == 'success'
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: '${{ github.repository_owner }}/${{ steps.data.outputs.repo }}'
           token: '${{ steps.data-token.outputs.token }}'

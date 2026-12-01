@@ -48,7 +48,7 @@ jobs:
           fi
         env: { FORK: '${{ github.event.pull_request.head.repo.fork || false }}' }
       - if: env.SONAR_TOKEN != ''
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
       - if: env.SONAR_TOKEN != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -89,7 +89,7 @@ jobs:
       # being unreachable, which the scanner reports alike, can be told apart.
       - if: env.SONAR_TOKEN != ''
         id: scan
-        uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6.0.0
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         continue-on-error: true
         with:
           args: >-
