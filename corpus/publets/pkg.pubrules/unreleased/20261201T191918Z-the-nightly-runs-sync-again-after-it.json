@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "The nightly runs sync again after it moves the pins in hand-written workflows, so what sync copies from one (ci.yml's check of a static deploy, at deploy-static's pin in the deploy workflow) moves in the same commit"
-}
