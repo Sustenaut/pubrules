@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "pubrules sync declares ci.yml under github.app-token in integrations.json when it passes on an app's secrets (the release app's id or client id and key, for pubrel's release workflow), as main.yml and pr.yml were, so the integrations scan passes after the move to ci.yml; a use whose every path sync removed goes too, rather than stay with no paths"
-}
