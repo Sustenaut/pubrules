@@ -1175,7 +1175,9 @@ def generated(config: dict[str, Any], root: Path) -> list[tuple[str, str]]:
 
 
 def is_generated(text: str) -> bool:
-    return text.startswith(HEADER)
+    """Whether sync wrote it: ci.yml, or wheel.yml (src/pubrules/wheel.py)."""
+    from .wheel import HEADER as WHEEL_HEADER  # noqa: PLC0415
+    return text.startswith((HEADER, WHEEL_HEADER))
 
 
 def leftovers(config: dict[str, Any], root: Path) -> list[str]:

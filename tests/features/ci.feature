@@ -103,11 +103,11 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     And ci checks the site in "public" after running "nothing", deploying nothing, on pull requests and in the merge queue
     And ci's passed takes the site check's result
 
-  Scenario: pubrules' own CI runs its entry from its checkout, in the merge queue too, and its wheel follows main's run alone
+  Scenario: pubrules' own CI runs its entry from its checkout, in the merge queue too, and its wheel follows its releases
     When I read pubrules' own ci.yml
     Then it runs on pull requests, in the merge queue and on pushes to main
     And it calls python-ci.yml from its own checkout, with a plan
-    And its wheel is built by wheel.yml, after a passing run of ci on main, and uploaded to PyPI only when attached
+    And its wheel is built by the wheel.yml sync writes, when a release is published, and uploaded to PyPI only when attached
     And in the merge queue and on a push to main it skips the tests an earlier run passed on the same tree
     And it scans on pull requests and pushes to main, never in the merge queue
 
