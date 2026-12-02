@@ -38,7 +38,8 @@
         ".github/workflows/service-needs.yml",
         ".github/workflows/wheel.yml",
         "src/pubrules/ci.py",
-        "src/pubrules/service_needs.py"
+        "src/pubrules/service_needs.py",
+        "src/pubrules/wheel.py"
       ],
       "mode": "required"
     },
@@ -69,7 +70,8 @@
         ".github/workflows/wheel.yml",
         "Makefile",
         "src/pubrules/nightly.py",
-        "src/pubrules/protect.py"
+        "src/pubrules/protect.py",
+        "src/pubrules/wheel.py"
       ],
       "mode": "required"
     },

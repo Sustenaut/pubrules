@@ -92,3 +92,15 @@ Feature: The wheel workflow of a Python package that releases its wheel
     Then it succeeds
     And pubrules.json has no wheel block
     And the file ".github/workflows/wheel.yml" includes "gh-action-pypi-publish@v1"
+
+  Scenario: integrations.json declares what wheel.yml uses, for the scan
+    Given a Python package whose ci block is '{"release": {"pubrel": "0.9.1"}}'
+    And pubrules.json's wheel block is '{"pypi": true}'
+    And pubrel's repository tags "v0.9.1"
+    And a file "integrations.json" holding:
+      """
+      {"version": 2, "uses": []}
+      """
+    When I run pubrules "sync"
+    Then it succeeds
+    And integrations.json declares ".github/workflows/wheel.yml" under "github.repo-ops" and "github.actions-oidc"

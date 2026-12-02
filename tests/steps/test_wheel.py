@@ -104,3 +104,9 @@ def no_credentials(repo):
     steps = workflow(repo)["jobs"]["wheel"]["steps"]
     assert all(s["with"]["persist-credentials"] is False for s in steps
                if str(s.get("uses", "")).startswith("actions/checkout@")), steps
+
+
+@then(parsers.parse('integrations.json declares "{path}" under "{first}" and "{second}"'))
+def declares(repo, path, first, second):
+    uses = {u["plugin"]: u["paths"] for u in json.loads((repo / "integrations.json").read_text())["uses"]}
+    assert path in uses.get(first, []) and path in uses.get(second, []), uses
