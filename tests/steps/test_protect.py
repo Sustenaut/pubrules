@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import subprocess
 
-from github_worlds import world
+from github_worlds import recorded, world
 from pubtest.steps.integrations import asked, tape, wrote_nothing
 from pytest_bdd import given, parsers, scenarios, then, when
 
@@ -130,11 +130,13 @@ def remote_config(ctx, slug, checks, setting):
 
 @given(parsers.re(r'the working directory is a clone of "(?P<slug>[^"]+)" whose pubrules.json '
                   r'requires "(?P<checks>[^"]+)"(?:, (?P<setting>without tags))?$'))
-def local_config(repo, slug, checks, setting):
+def local_config(ctx, repo, slug, checks, setting):
+    """Its origin is the https URL of the repository as the code under test calls it (the test
+    org's while recording, which takes no SSH remote), set once SLUG is declared."""
     (repo / "pubrules.json").write_text(json.dumps(_block(checks, setting)))
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
-    subprocess.run(["git", "-C", str(repo), "remote", "add", "origin",
-                    f"git@github.com:{slug}.git"], check=True)
+    recorded(ctx, slug, lambda name: subprocess.run(
+        ["git", "-C", str(repo), "remote", "add", "origin", f"https://github.com/{name}.git"], check=True))
 
 
 @given("its pubrules.json has no protect block")
