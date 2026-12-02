@@ -328,3 +328,10 @@ def rendered(pubtest_ctx, config):
 @when(parsers.parse("pubrules renders the utility launcher for '{config}'"))
 def renders(pubtest_ctx, config):
     pubtest_ctx.attempt(lambda: render_launcher(pubtest_ctx, config))
+
+
+def pytest_bdd_before_step(request, feature, scenario, step, step_func):
+    """A scenario's GitHub worlds (github_worlds.py) are declared before its first When."""
+    if step.type == "when":
+        from github_worlds import declare_worlds  # noqa: PLC0415
+        declare_worlds(request.getfixturevalue("pubtest_ctx"), request)

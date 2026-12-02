@@ -10,6 +10,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from github_worlds import recorded, world
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from pubrules import cbor, conform, integrations_file, new, nightly
@@ -347,25 +348,32 @@ def released():
 
 
 @given(parsers.parse('"{slug}" releases "{tag}"'))
-def releases(tmp_path, env, released, slug, tag):
-    remote = tmp_path / "remotes" / slug
-    remote.mkdir(parents=True)
+def releases(ctx, tmp_path, env, released, slug, tag):
+    _released(ctx, tmp_path, env, released, slug, tag)
+
+
+def _released(ctx, tmp_path, env, released, slug, tag):
+    """SLUG's latest release on GitHub is TAG, unless TAG is a branch ("main"): then it has
+    none. Its tags are in a local git repository too, named as the code under test calls
+    SLUG (the test org's name while recording), which `git ls-remote` reads."""
+    world(ctx, slug)["releases"] = [{"tag": tag}] if tag.startswith("v") else []
+    stand_in = tmp_path / "stand-ins" / slug.replace("/", "-")
+    stand_in.mkdir(parents=True)
     who = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
-    git = ["git", "-C", str(remote), *who]
-    subprocess.run(["git", "init", "-q", str(remote)], check=True)
+    git = ["git", "-C", str(stand_in), *who]
+    subprocess.run(["git", "init", "-q", str(stand_in)], check=True)
     subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", tag], check=True)
     if tag.startswith("v"):
         subprocess.run([*git, "tag", "-a", tag, "-m", tag], check=True)
     released[slug] = subprocess.run(
         [*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir(exist_ok=True)
-    fake = bin_dir / "gh"
-    fake.write_text(f'#!/bin/sh\n[ "$6" = "repos/{slug}/releases/latest" ] || exit 1\n'
-                    f'printf \'{{"tag_name": "%s"}}\\n\' "{tag}"\n')
-    fake.chmod(0o755)
-    env["PATH"] = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
     env["PUBRULES_GIT_BASE"] = str(tmp_path / "remotes")
+
+    def place(name):
+        (tmp_path / "remotes" / name).parent.mkdir(parents=True, exist_ok=True)
+        stand_in.rename(tmp_path / "remotes" / name)
+    recorded(ctx, slug, place)
+    return stand_in
 
 
 # A stand-in integrations release: its command, as `python -m integrations`.
@@ -390,23 +398,23 @@ if does == "fails after writing":
 
 
 @given(parsers.parse('"{slug}" releases "{tag}", with no migrate command'))
-def releases_no_migrate(tmp_path, env, released, slug, tag):
-    release_of(tmp_path, env, released, slug, tag, "import sys; sys.exit(2)\n")
+def releases_no_migrate(ctx, tmp_path, env, released, slug, tag):
+    release_of(ctx, tmp_path, env, released, slug, tag, "import sys; sys.exit(2)\n")
 
 
 @given(parsers.parse('"{slug}" releases "{tag}", whose migrate command {does}'))
-def releases_migrate(tmp_path, env, released, slug, tag, does):
+def releases_migrate(ctx, tmp_path, env, released, slug, tag, does):
     env["GH_TOKEN"] = "a-token"
-    release_of(tmp_path, env, released, slug, tag, MIGRATES.format(seen=str(tmp_path / "seen.json"), does=does))
+    release_of(ctx, tmp_path, env, released, slug, tag, MIGRATES.format(seen=str(tmp_path / "seen.json"), does=does))
 
 
-def release_of(tmp_path, env, released, slug, tag, command):
-    releases(tmp_path, env, released, slug, tag)
-    source = tmp_path / "remotes" / slug / "src" / "integrations"
+def release_of(ctx, tmp_path, env, released, slug, tag, command):
+    stand_in = _released(ctx, tmp_path, env, released, slug, tag)
+    source = stand_in / "src" / "integrations"
     source.mkdir(parents=True)
     (source / "__init__.py").write_text("")
     (source / "__main__.py").write_text(command)
-    git = ["git", "-C", str(tmp_path / "remotes" / slug), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    git = ["git", "-C", str(stand_in), "-c", "user.name=t", "-c", "user.email=t@example.com"]
     subprocess.run([*git, "add", "-A"], check=True)
     subprocess.run([*git, "commit", "-q", "-m", "its command"], check=True)
     subprocess.run([*git, "tag", "-f", "-a", tag, "-m", tag], check=True, capture_output=True)
