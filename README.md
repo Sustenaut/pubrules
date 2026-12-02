@@ -1265,6 +1265,10 @@ reaches its job that can write, and that job checks out the release's tag and no
 that attaches the wheel; where it has a `wheel.yml` of its own, `sync` writes the block that
 does what that one did (`sync --check` says so first), and the managed one in its place.
 
+It builds only from a tag whose commit is on the default branch (GitHub's compare of the
+two is `identical` or `behind`), and only where the release tags are protected (the protect
+block's `tags`, true by default), so a wheel is only ever built from what was merged.
+
 A release the workflow's own token makes starts no workflow, so pubrel's release workflow must
 make it as the release app: the ci block's release needs pubrel 0.6.1 or later, which ci.yml
 gives the app's client id and key, and the repository needs both secrets (`RELEASE_APP_CLIENT_ID`,

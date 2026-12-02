@@ -82,6 +82,22 @@ Feature: The wheel workflow of a Python package that releases its wheel
       | pypi not a boolean               | {"release": {"pubrel": "0.9.1"}}         | {"pypi": "yes"}                          | the wheel block's pypi is true or false                 |
       | a commit file outside the source | {"release": {"pubrel": "0.9.1"}}         | {"release_commit": "../x"}               | the wheel block's release_commit is a file of the package |
 
+  Scenario: Release tags no ruleset protects stop sync, as anyone who can push could tag a wheel
+    Given a Python package whose ci block is '{"release": {"pubrel": "0.9.1"}}'
+    And pubrules.json's protect block is '{"checks": ["ci / passed"], "tags": false}'
+    And pubrel's repository tags "v0.9.1"
+    When I run pubrules "sync"
+    Then it fails
+    And stderr mentions "turn tag protection on (the protect block's tags: true, the default)"
+
+  Scenario: The wheel job builds only a tag whose commit is on the default branch, before it checks out anything
+    Given a Python package whose ci block is '{"release": {"pubrel": "0.9.1"}}'
+    And pubrel's repository tags "v0.9.1"
+    When I run pubrules "sync"
+    Then it succeeds
+    And wheel.yml's wheel job runs, in order, "The release's tag", "The tag's commit is on the default branch", then its checkout
+    And the step "The tag's commit is on the default branch" runs in bash and asks GitHub to compare the default branch with the tag, building only when it is "identical" or "behind"
+
   Scenario: A package that makes no release gets no wheel.yml, and keeps one of its own
     Given a Python package whose ci block is '{"release": false}'
     When I run pubrules "sync"

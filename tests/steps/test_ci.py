@@ -355,7 +355,7 @@ def own_wheel(own):
     wheel = yaml.safe_load((WORKFLOWS / "wheel.yml").read_text())
     assert (WORKFLOWS / "wheel.yml").read_text().startswith("# Written by `pubrules sync` from the wheel block")
     assert sorted(wheel[True]) == ["release", "workflow_dispatch"]
-    checkout = wheel["jobs"]["wheel"]["steps"][1]
+    checkout = next(s for s in wheel["jobs"]["wheel"]["steps"] if str(s.get("uses", "")).startswith("actions/checkout@"))
     assert checkout["with"]["ref"] == "refs/tags/${{ steps.tag.outputs.tag }}", "the release's tag, nothing else"
     pypi = wheel["jobs"]["pypi"]
     assert pypi["needs"] == "wheel" and pypi["environment"] == "pypi"

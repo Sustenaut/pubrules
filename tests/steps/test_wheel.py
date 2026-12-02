@@ -110,3 +110,26 @@ def no_credentials(repo):
 def declares(repo, path, first, second):
     uses = {u["plugin"]: u["paths"] for u in json.loads((repo / "integrations.json").read_text())["uses"]}
     assert path in uses.get(first, []) and path in uses.get(second, []), uses
+
+
+@given(parsers.parse("pubrules.json's protect block is '{text}'"))
+def protect_block(repo, text):
+    config = json.loads((repo / "pubrules.json").read_text())
+    config["protect"] = json.loads(text)
+    (repo / "pubrules.json").write_text(json.dumps(config, indent=2) + "\n")
+
+
+@then(parsers.parse('wheel.yml\'s wheel job runs, in order, "{first}", "{second}", then its checkout'))
+def in_order(repo, first, second):
+    steps = workflow(repo)["jobs"]["wheel"]["steps"]
+    names = [s.get("name") or s["uses"].split("@")[0] for s in steps]
+    assert names[:3] == [first, second, "actions/checkout"], names
+
+
+@then(parsers.parse('the step "{name}" runs in bash and asks GitHub to compare the default branch with the tag, '
+                    'building only when it is "{one}" or "{other}"'))
+def compares(repo, name, one, other):
+    step = next(s for s in workflow(repo)["jobs"]["wheel"]["steps"] if s.get("name") == name)
+    assert step["shell"] == "bash", step
+    assert 'compare/$branch...$TAG' in step["run"] and f"{one}|{other}) ;;" in step["run"], step["run"]
+    assert all(s["shell"] == "bash" for s in workflow(repo)["jobs"]["wheel"]["steps"][:2])

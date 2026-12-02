@@ -75,6 +75,10 @@ def problems(given: Any, config: dict[str, Any], root: Path) -> list[str]:
     if commit is not None and not (isinstance(commit, str) and RELEASE_COMMIT.fullmatch(commit)
                                    and ".." not in commit.split("/")):
         out.append("the wheel block's release_commit is a file of the package, under src/")
+    protect = config.get("protect")
+    if isinstance(protect, dict) and protect.get("tags") is False:
+        out.append("wheel.yml builds the wheel of whatever a release's tag names, so only the release app may "
+                   "make one: turn tag protection on (the protect block's tags: true, the default)")
     from .ci import settings  # noqa: PLC0415
     ci = settings(config, root) if config.get("ci") is not None else None
     release = (ci or {}).get("release")
@@ -141,9 +145,23 @@ jobs:
         id: tag
         env:
           TAG: ${{{{ github.event.release.tag_name || format('v{{0}}', inputs.version) }}}}
+        shell: bash
         run: |
           [[ "$TAG" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+$ ]] || {{ echo "$TAG is no release's tag, vX.Y.Z"; exit 1; }}
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      # Only what was merged is built: the tag's commit is on the default branch.
+      - name: The tag's commit is on the default branch
+        shell: bash
+        env:
+          GH_TOKEN: ${{{{ github.token }}}}
+          TAG: ${{{{ steps.tag.outputs.tag }}}}
+        run: |
+          branch=$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$branch...$TAG" --jq .status)
+          case "$status" in
+            identical|behind) ;;
+            *) echo "$TAG's commit is not on $branch (it is $status of it): no wheel is built from it"; exit 1 ;;
+          esac
       - uses: {CHECKOUT}
         with:
           persist-credentials: false
