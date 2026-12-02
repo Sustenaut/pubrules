@@ -389,6 +389,9 @@ def init_files(root: Path, config: dict[str, str], layers: tuple[str, ...] | Non
     from .security import DEPENDABOT_PATH, dependabot  # noqa: PLC0415
     from .ci import generated as workflows  # noqa: PLC0415
     written = workflows(config, root)
+    from . import wheel  # noqa: PLC0415
+    if (wheel_block := wheel.block(config, root, is_python(config, root))[0]) is not None:
+        written.append((wheel.PATH, wheel.render(wheel_block)))
     if (generated := dependabot(config)) is not None:
         written.append((DEPENDABOT_PATH, generated))
     from .ci import review_licenses  # noqa: PLC0415
@@ -514,6 +517,20 @@ def sync(root: Path, check: bool) -> int:
         if not check and not (root / "Makefile").exists():
             (root / "Makefile").write_text(python_templates["Makefile"], encoding="utf-8")
             print("seeded   Makefile")
+    from . import wheel  # noqa: PLC0415
+    wheel_block, wheel_missing = wheel.block(config, root, python)
+    if wheel_block is not None:
+        if bad := wheel.problems(wheel_block, config, root):
+            sys.exit(f"pubrules: {CONFIG}: {'; '.join(bad)}")
+        if wheel_missing and check:
+            print(f"pubrules: {CONFIG} has no wheel block, and pubrules writes {wheel.PATH} now; run `pubrules sync`, "
+                  f"which adds {json.dumps(wheel_block)} as the wheel.yml here does", file=sys.stderr)
+            renamed = True
+        elif wheel_missing:
+            (root / CONFIG).write_text(wheel.with_block((root / CONFIG).read_text(encoding="utf-8"), wheel_block),
+                                       encoding="utf-8")
+            print(f"updated  {CONFIG} (its wheel block, as the wheel.yml here did)")
+            config = read_config(root)
     linted = lints(config)
     if linted:
         owned = [*owned, RUFF_CONFIG]
@@ -521,6 +538,8 @@ def sync(root: Path, check: bool) -> int:
     filled = values(config, root, frozenset(owned) & {PUBSEC, PUBDEPLOY})
     wanted = [(path, render(every[path], filled)) for path in owned]
     wanted += workflows(config, root)
+    if wheel_block is not None:
+        wanted.append((wheel.PATH, wheel.render(wheel_block)))
     from .service_needs import CALLER, OLD_CALLER, caller, is_caller  # noqa: PLC0415
     from .refs import owner, ref, release_commit  # noqa: PLC0415
     if (service_needs := caller(config, owner(config), ref(__version__, release_commit()))) is not None:

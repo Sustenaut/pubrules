@@ -1246,6 +1246,35 @@ Each is one line of text, and sync refuses any other key.
 
 The checks keep the names a ruleset requires: the job calling the entry is `ci`, so the entry's jobs read `ci / test / test`, `ci / sonar / sonar` and so on, and the entry ends in `ci / passed`, which runs whatever came before (`if: always()`) and passes only when every job succeeded, or was skipped because the plan does not run it on that event, or, where an earlier run passed on the tree, because it ran there. pubrel's release job is `release`, so its check reads `release / release`. ci.yml reads contents alone; its `ci` job reads actions, contents and pull requests, and `release` alone writes contents. ci.yml is a managed file, so `pubrules sync --check` fails when it is edited; a hand-written `ci.yml` beside a ci block stops sync, which would write over it. A repository without a ci block keeps its own `ci.yml`.
 
+### The wheel workflow
+
+A Python package that pubrel releases gets `.github/workflows/wheel.yml` from `pubrules sync`,
+by pubrules.json's wheel block. It builds the wheel of each release from the release's tag,
+attaches it to the release, and with `"pypi": true` uploads that same file to PyPI by trusted
+publishing (the publisher names the repository, `wheel.yml` and the `pypi` environment), checked
+against the sha256 GitHub records for the asset. It starts when a release is published, or by hand
+with the version of a release made already. Nothing a pull request does, a fork's included,
+reaches its job that can write, and that job checks out the release's tag and nothing else.
+
+```json
+"wheel": {"pypi": true, "release_commit": "src/pubrules/release-commit"}
+```
+
+`release_commit` writes the tag's commit into that file of the wheel, and checks it is there.
+`"wheel": false` leaves `wheel.yml` the repository's own. With no block, the package gets one
+that attaches the wheel; where it has a `wheel.yml` of its own, `sync` writes the block that
+does what that one did (`sync --check` says so first), and the managed one in its place.
+
+It builds only from a tag whose commit is on the default branch (GitHub's compare of the
+two is `identical` or `behind`), and only where the release tags are protected (the protect
+block's `tags`, true by default), so a wheel is only ever built from what was merged.
+
+A release the workflow's own token makes starts no workflow, so pubrel's release workflow must
+make it as the release app: the ci block's release needs pubrel 0.6.1 or later, which ci.yml
+gives the app's client id and key, and the repository needs both secrets (`RELEASE_APP_CLIENT_ID`,
+`RELEASE_APP_KEY`, the organisation's or its own). `sync` checks the first; GitHub alone knows the
+second, so a release whose author is github-actions[bot] and not the app has no wheel.
+
 ### SonarQube Cloud
 
 Public code integrates with SonarQube Cloud, whatever its kind: `rust-ci.yml`, `python-ci.yml`, `node-ci.yml` and `service-ci.yml` each run a `sonar` job, part of `passed`, and so does the CI `pubrules sync` writes for every kind but content, which holds no code. Only a private repository, which SonarQube Cloud does not analyse for free, leaves it out (`"jobs": {"sonar": false}`). Given a `SONAR_TOKEN` secret, passed by name (`secrets: { SONAR_TOKEN: '${{ secrets.SONAR_TOKEN }}' }`, since `secrets: inherit` reaches only a workflow of the caller's own owner and GitHub drops it without a word for pubrules' once the owners differ), it sends the code to SonarQube Cloud as the project `OWNER_REPO` (the owner as GitHub spells it) in the organization whose key is the owner in lower case, or `security.sonar.organization` in pubrules.json, with the full history so it can tell new code from old; `sonar-args` adds properties. Without a token, as in a private repository or a pull request from a fork, it passes with a notice. To turn it on for a public repository:

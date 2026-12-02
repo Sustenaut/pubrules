@@ -346,20 +346,17 @@ def own_triggers(own):
     assert on["push"] == {"branches": ["main"]}
 
 
-@then("its wheel is built by wheel.yml, after a passing run of ci on main, and uploaded to PyPI only when attached")
+@then("its wheel is built by the wheel.yml sync writes, when a release is published, and uploaded to PyPI only when attached")
 def own_wheel(own):
     # The release itself tags from a push to main alone: pubrel's
     # release.yml runs `pubrel tag` only then. The wheel is pubrules' own,
     # in a workflow of its own: PyPI's trusted publisher names it.
     assert "wheel" not in own["jobs"]
     wheel = yaml.safe_load((WORKFLOWS / "wheel.yml").read_text())
-    trigger = wheel[True]["workflow_run"]
-    assert (trigger["workflows"], trigger["branches"], trigger["types"]) == (["ci"], ["main"], ["completed"])
-    condition = wheel["jobs"]["wheel"]["if"]
-    assert "github.event.workflow_run.conclusion == 'success'" in condition
-    assert "github.event.workflow_run.event == 'push'" in condition
-    checkout = wheel["jobs"]["wheel"]["steps"][0]
-    assert "ref" not in checkout["with"], "a workflow_run job checks out main, not the run's commit"
+    assert (WORKFLOWS / "wheel.yml").read_text().startswith("# Written by `pubrules sync` from the wheel block")
+    assert sorted(wheel[True]) == ["release", "workflow_dispatch"]
+    checkout = next(s for s in wheel["jobs"]["wheel"]["steps"] if str(s.get("uses", "")).startswith("actions/checkout@"))
+    assert checkout["with"]["ref"] == "refs/tags/${{ steps.tag.outputs.tag }}", "the release's tag, nothing else"
     pypi = wheel["jobs"]["pypi"]
     assert pypi["needs"] == "wheel" and pypi["environment"] == "pypi"
     assert pypi["if"] == "needs.wheel.outputs.upload == 'true'"

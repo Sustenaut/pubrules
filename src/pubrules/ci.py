@@ -1034,6 +1034,8 @@ CLIENT_ID_SECRET = {"name": "DATA_APP_CLIENT_ID",
                     "reason": "The Sustenaut data reader GitHub App's client id, for actions/create-github-app-token's "
                               "client-id (github.app-token, declared)"}
 SERVICE_NEEDS = ".github/workflows/service-needs.yml"  # service_needs.CALLER
+WHEEL = ".github/workflows/wheel.yml"  # wheel.PATH
+REPO_OPS = "github.repo-ops"
 # ci.yml giving the entry data-repo: its suite reads the data repository.
 DATA_REPO_GIVEN = re.compile(r"^\s+data-repo: true$", re.M)
 # A GitHub App's secrets a workflow passes on, as ci.yml passes the release app's id or
@@ -1086,8 +1088,11 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
                 moved = True
     # The service-needs caller's OIDC token (id-token: write), under GitHub's OIDC use.
     oidc = [p for u in uses if u.get("plugin") == OIDC for p in u.get("paths") or [] if isinstance(p, str)]
-    identity = [name for name, body in wanted if name == SERVICE_NEEDS and "id-token: write" in body
+    identity = [name for name, body in wanted if name in (SERVICE_NEEDS, WHEEL) and "id-token: write" in body
                 and not any(name == p or fnmatch(name, p) for p in oidc)]
+    # The wheel workflow's gh, under the GitHub use the scan finds it by.
+    ops = [p for u in uses if u.get("plugin") == REPO_OPS for p in u.get("paths") or [] if isinstance(p, str)]
+    gh = [name for name, _ in wanted if name == WHEEL and not any(name == p or fnmatch(name, p) for p in ops)]
     # The suite's jobs that mint the data reader app's token to read the data repository.
     tokens = [p for u in uses if u.get("plugin") == APP_TOKEN for p in u.get("paths") or [] if isinstance(p, str)]
     reader = [name for name, body in wanted if name.startswith(".github/workflows/")
@@ -1108,9 +1113,9 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
             moved = True
             if not use["paths"]:
                 emptied.append(use)
-    if not missing and not moved and not identity and not reader:
+    if not missing and not moved and not identity and not reader and not gh:
         return INTEGRATIONS, text
-    for plugin, paths in (("sonarcloud.scan", missing), (OIDC, identity), (APP_TOKEN, reader)):
+    for plugin, paths in (("sonarcloud.scan", missing), (OIDC, identity), (APP_TOKEN, reader), (REPO_OPS, gh)):
         if not paths:
             continue
         use = next((u for u in uses if u.get("plugin") == plugin), None)
@@ -1175,7 +1180,9 @@ def generated(config: dict[str, Any], root: Path) -> list[tuple[str, str]]:
 
 
 def is_generated(text: str) -> bool:
-    return text.startswith(HEADER)
+    """Whether sync wrote it: ci.yml, or wheel.yml (src/pubrules/wheel.py)."""
+    from .wheel import HEADER as WHEEL_HEADER  # noqa: PLC0415
+    return text.startswith((HEADER, WHEEL_HEADER))
 
 
 def leftovers(config: dict[str, Any], root: Path) -> list[str]:
