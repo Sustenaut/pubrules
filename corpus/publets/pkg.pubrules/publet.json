@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.54.1 is released as v0.54.1 from commit b38b49102e2eca103a25db23d25e09b2251880de.",
+      "content": "pubrules 0.54.2 is released as v0.54.2 from commit 32a2b7baeaf8c28d23bef5333e2e0f3e767483ea.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.54.1",
+            "0.54.2",
             "pubrules --version",
-            "pubrules 0.54.1",
-            "v0.54.1",
-            "b38b49102e2eca103a25db23d25e09b2251880de"
+            "pubrules 0.54.2",
+            "v0.54.2",
+            "32a2b7baeaf8c28d23bef5333e2e0f3e767483ea"
           ]
         ]
       },
-      "scope": "the published release v0.54.1 of pubrules",
+      "scope": "the published release v0.54.2 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "b38b49102e2eca103a25db23d25e09b2251880de"
+          "revision": "32a2b7baeaf8c28d23bef5333e2e0f3e767483ea"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.54.1 was released on 2026-12-01 from commit b38b49102e2eca103a25db23d25e09b2251880de with these changes.",
+      "content": "pubrules 0.54.2 was released on 2026-12-02 from commit 32a2b7baeaf8c28d23bef5333e2e0f3e767483ea with these changes.",
       "data": {
         "columns": [
           {
@@ -57,24 +57,28 @@
         ],
         "rows": [
           [
-            "fixed",
-            "The nightly runs sync again after it moves the pins in hand-written workflows, so what sync copies from one (ci.yml's check of a static deploy, at deploy-static's pin in the deploy workflow) moves in the same commit"
+            "internal",
+            "Move GitHub Actions to their latest releases"
+          ],
+          [
+            "added",
+            "pubrules sync writes .github/workflows/wheel.yml for a Python package pubrel releases, from pubrules.json's wheel block: it builds the wheel of each release from its tag when the release is published (or by hand), attaches it, and with pypi uploads it to PyPI; a wheel.yml of the repository's own gives the block what it did, and wheel: false keeps it"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.54.1 of pubrules",
+      "scope": "the published release v0.54.2 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "b38b49102e2eca103a25db23d25e09b2251880de"
+          "revision": "32a2b7baeaf8c28d23bef5333e2e0f3e767483ea"
         }
       ]
     }
   },
-  "created": "2026-12-01T00:00:00Z",
+  "created": "2026-12-02T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",

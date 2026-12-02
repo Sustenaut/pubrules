@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "pubrules sync writes .github/workflows/wheel.yml for a Python package pubrel releases, from pubrules.json's wheel block: it builds the wheel of each release from its tag when the release is published (or by hand), attaches it, and with pypi uploads it to PyPI; a wheel.yml of the repository's own gives the block what it did, and wheel: false keeps it"
-}
