@@ -28,11 +28,21 @@ def recorded(ctx, slug, then) -> None:
     ctx.github_after = [*getattr(ctx, "github_after", []), (slug, then)]
 
 
+def written(ctx, slug) -> None:
+    """SLUG is what the test org can't hold (a private repository with rulesets, another plan, a
+    personal account): no world is declared for it, and the scenario's cassette, written by hand,
+    alone answers for it, by its own name in both modes."""
+    world(ctx, slug)
+    ctx.github_written = {*getattr(ctx, "github_written", set()), slug}
+
+
 def declare_worlds(ctx, request) -> None:
     """Declare each repository the Givens built, once, before the first When."""
+    unmade = getattr(ctx, "github_written", set())
     for slug, built in worlds(ctx).items():
-        declare(ctx, slug, built, request)
+        if slug not in unmade:
+            declare(ctx, slug, built, request)
     ctx.github_worlds = {}
     for slug, then in getattr(ctx, "github_after", []):
-        then(repositories(ctx)[slug].recorded)
+        then(slug if slug in unmade else repositories(ctx)[slug].recorded)
     ctx.github_after = []

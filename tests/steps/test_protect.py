@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import subprocess
 
-from github_worlds import recorded, world
+from github_worlds import recorded, world, written
 from pubtest.steps.integrations import asked, tape, wrote_nothing
 from pytest_bdd import given, parsers, scenarios, then, when
 
@@ -204,9 +204,9 @@ def rejects_tags(ctx, slug, reason):
 
 @given(parsers.parse('"{slug}" is a {visibility} repository of an organization on the "{plan}" plan'))
 def org_repo(ctx, slug, visibility, plan):
-    # The test org is on the free plan, which has no rulesets on a private repository: a
-    # private repository, or another plan, is answered by a cassette written by hand.
     world(ctx, slug)["settings"]["visibility"] = visibility
+    if visibility == "private" or plan != "free":
+        written(ctx, slug)
 
 
 @given(parsers.re(r'"(?P<slug>[^"]+)" (?P<on>allows|does not allow) auto-merge$'))
@@ -216,9 +216,7 @@ def auto_merge_setting(ctx, slug, on):
 
 @given(parsers.parse('"{slug}" is a public repository of a personal account'))
 def user_repo(ctx, slug):
-    # The test org is an organization: a personal account's repository is answered by a
-    # cassette written by hand.
-    world(ctx, slug)
+    written(ctx, slug)
 
 
 @given(parsers.parse('GitHub refuses the merge queue in "{slug}"'))
@@ -330,7 +328,7 @@ def bypass_reported(found):
 @given(parsers.parse('"{slug}" has secret scanning "{scanning}" and push protection "{push}"'))
 def scanning_settings(ctx, slug, scanning, push):
     world(ctx, slug)["settings"]["security_and_analysis"] = {
-        "secret_scanning": {"status": scanning}, "secret_scanning_push_protection": {"status": push}}
+        "secret_scanning": scanning, "secret_scanning_push_protection": push}
 
 
 @given(parsers.parse('"{slug}"\'s pubrules.json on GitHub says secret_scanning is false, requiring "{check}"'))
