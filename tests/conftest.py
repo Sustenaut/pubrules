@@ -351,7 +351,21 @@ def renders(pubtest_ctx, config):
 
 
 def pytest_bdd_before_step(request, feature, scenario, step, step_func):
-    """A scenario's GitHub worlds (github_worlds.py) are declared before its first When."""
-    if step.type == "when":
-        from github_worlds import declare_worlds  # noqa: PLC0415
-        declare_worlds(request.getfixturevalue("pubtest_ctx"), request)
+    """A scenario's GitHub worlds (github_worlds.py) are declared before its first When.
+    Recording, the JSON files the suite's own steps wrote (repos.json, pubrules.json) then
+    say the scenario's repositories as the test org's, as pubtest's file steps do
+    (pubtest.names); replaying, and for a file already mapped, nothing changes."""
+    if step.type != "when":
+        return
+    from github_worlds import declare_worlds  # noqa: PLC0415
+    from pubtest import names  # noqa: PLC0415
+    ctx = request.getfixturevalue("pubtest_ctx")
+    declare_worlds(ctx, request)
+    found = names.recorded()
+    if not found or ctx.directory is None:
+        return
+    for path in Path(ctx.directory).glob("*.json"):
+        text = path.read_text(encoding="utf-8")
+        mapped = names.to_real_file(text, found)
+        if mapped != text:
+            path.write_text(mapped, encoding="utf-8")
