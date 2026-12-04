@@ -164,6 +164,26 @@ def run_pubrules(repo, run, env, args):
     return run(pubrules(), *args.strip().strip('"').split('" "'), cwd=repo, env=variables)
 
 
+@when(parsers.re(r'I run pubrules (?P<args>(?:"[^"]*" ?)+) again'), target_fixture="result")
+def run_pubrules_again(pubtest_ctx, repo, run, env, args):
+    """The same run a second time, the calls before it counted first, so a Then can
+    read what this run alone asked."""
+    from pubtest.steps.integrations import tape  # noqa: PLC0415
+    pubtest_ctx.calls_before_again = len(tape(pubtest_ctx).made())
+    return run_pubrules(repo, run, env, args)
+
+
+@then(parsers.parse('the second run wrote nothing to "{name}"'))
+def second_run_wrote_nothing(pubtest_ctx, name):
+    """Run twice, a command that converges GitHub writes only the first time."""
+    from pubtest import made  # noqa: PLC0415
+    from pubtest.steps.integrations import tape  # noqa: PLC0415
+    calls = tape(pubtest_ctx).made()[pubtest_ctx.calls_before_again:]
+    assert calls, f"the second run asked {name} nothing"
+    writes = made.wrote(calls, name)
+    assert not writes, f"the second run wrote to {name}: {'; '.join(writes)}"
+
+
 @then(parsers.parse("the repository has {paths}"))
 def has(repo, paths):
     for path in paths.split(", "):

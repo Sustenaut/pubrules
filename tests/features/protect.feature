@@ -62,6 +62,17 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
     And GitHub was sent the ruleset for "o/foo" requiring "ci / passed, release / release"
     And GitHub was sent the tag ruleset for "o/foo"
 
+  Scenario: protect a second time changes nothing, against GitHub's own defaults too
+    Given "o/foo"'s pubrules.json on GitHub requires "ci / passed, release / release"
+    And GitHub has no ruleset in "o/foo"
+    When I run pubrules "protect" "o/foo"
+    And I run pubrules "protect" "o/foo" again
+    Then it succeeds
+    And it prints "o/foo: "main changes by pull request, after CI" up to date"
+    And it prints "o/foo: "release tags only from CI" up to date"
+    And it does not print "updated"
+    And the second run wrote nothing to "github"
+
   Scenario: protect --check reports a ruleset that differs, and changes nothing
     Given "o/foo"'s pubrules.json on GitHub requires "ci / passed"
     And GitHub has the ruleset "main" in "o/foo" requiring "test"
