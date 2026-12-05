@@ -18,6 +18,7 @@ on:
       setup: { type: string, default: '', description: 'Prepares the tests, for example make venv. Empty skips it.' }
       test: { type: string, required: true, description: Runs the tests. }
       coverage-report: { type: string, default: coverage/, description: "The coverage the test command writes, if any (Cobertura XML or LCOV lcov.info), which the sonar job reads." }
+      fetch-depth: { type: number, default: 1, description: "How many commits the checkout fetches: 1, the default, is the commit alone; 0 is the whole history, for tests that read earlier commits with git. From pubrules.json's ci.with.fetch-depth." }
       data-repo: { type: boolean, default: false, description: "Check out the private <owner>/<repo>-data beside the checkout, where pubtest finds its cassettes, with a read-only token of the data reader app (DATA_APP_CLIENT_ID, DATA_APP_KEY); pubrules sync gives it from pubrules.json's \"pubtest\": {\"cassettes\": true}." }
     secrets:
       DATA_APP_CLIENT_ID: { required: false, description: "The data reader GitHub App's client id (Iv...): with DATA_APP_KEY, it reads the data repository when data-repo is true. Pass it by name." }
@@ -28,6 +29,7 @@ jobs:
     runs-on: ${{ inputs.runs-on }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: '${{ inputs.fetch-depth }}' }
       # pubrules.json's "pubtest": {"cassettes": true}: pubtest's cassettes are
       # in the private <owner>/<repo>-data, which pubtest reads beside the
       # checkout, as on a developer's machine. The data reader app reads it
