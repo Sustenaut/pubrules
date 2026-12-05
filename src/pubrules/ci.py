@@ -262,7 +262,8 @@ JOBS: dict[str, dict[str, Job]] = {
     "service": {
         "checks": Job("job-service-checks.yml", ("python-version", "shellcheck", "sync-check")),
         "terraform": Job("job-service-terraform.yml", ("terraform-dir",), when="terraform-dir"),
-        "tests": Job("job-service-tests.yml", ("python-version", "apt-packages", "setup", "test", "coverage-report"),
+        "tests": Job("job-service-tests.yml", ("python-version", "apt-packages", "setup", "test", "coverage-report",
+                                               "fetch-depth"),
                      when="test", internal=DATA_REPO, suite=True),
         "lint": Job("job-python-lint.yml", ("python-version", "setup", "lint"), when="lint"),
         "sonar": Job("job-sonar.yml", ("sonar-args",), needs=("tests",), secrets=True,
@@ -278,7 +279,8 @@ JOBS: dict[str, dict[str, Job]] = {
     "content": {
         "checks": Job("job-service-checks.yml", ("python-version", "shellcheck", "sync-check"),
                       defaults={"shellcheck": "**/*.sh"}),
-        "tests": Job("job-service-tests.yml", ("python-version", "apt-packages", "setup", "test", "coverage-report"),
+        "tests": Job("job-service-tests.yml", ("python-version", "apt-packages", "setup", "test", "coverage-report",
+                                               "fetch-depth"),
                      when="test", internal=DATA_REPO, suite=True),
     },
 }

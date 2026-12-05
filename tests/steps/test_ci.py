@@ -1336,3 +1336,23 @@ def app_only_release(repo):
     for job, spec in ci_yml(repo)["jobs"].items():
         if job != "release":
             assert not {"RELEASE_APP_ID", "RELEASE_APP_KEY", "RELEASE_APP_CLIENT_ID"} & set(spec.get("secrets", {})), job
+
+
+@then(parsers.parse('ci gives the entry "{key}" the number {value:d}'))
+def gives_entry_number(repo, key, value):
+    assert calling(repo)["with"][key] == value
+
+
+@then(parsers.parse('the entry takes "{name}", {default:d} by default'))
+def entry_default_number(repo, parsed_entry, name, default):
+    inputs = triggers(the_entry(repo, parsed_entry))["workflow_call"]["inputs"]
+    assert inputs[name]["default"] == default and inputs[name]["type"] == "number"
+
+
+@then("the tests job checks out as deep as its fetch-depth input, 1 by default")
+def tests_checkout_depth():
+    job = yaml.safe_load((WORKFLOWS / "job-service-tests.yml").read_text())
+    inputs = triggers(job)["workflow_call"]["inputs"]
+    assert inputs["fetch-depth"]["default"] == 1 and inputs["fetch-depth"]["type"] == "number"
+    checkout = next(s for s in job["jobs"]["tests"]["steps"] if str(s.get("uses", "")).startswith("actions/checkout"))
+    assert checkout["with"]["fetch-depth"] == "${{ inputs.fetch-depth }}"

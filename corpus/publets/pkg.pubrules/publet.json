@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.54.2 is released as v0.54.2 from commit 32a2b7baeaf8c28d23bef5333e2e0f3e767483ea.",
+      "content": "pubrules 0.54.3 is released as v0.54.3 from commit 09b1326d7113dea98d54981e5360370289b0a42d.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.54.2",
+            "0.54.3",
             "pubrules --version",
-            "pubrules 0.54.2",
-            "v0.54.2",
-            "32a2b7baeaf8c28d23bef5333e2e0f3e767483ea"
+            "pubrules 0.54.3",
+            "v0.54.3",
+            "09b1326d7113dea98d54981e5360370289b0a42d"
           ]
         ]
       },
-      "scope": "the published release v0.54.2 of pubrules",
+      "scope": "the published release v0.54.3 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "32a2b7baeaf8c28d23bef5333e2e0f3e767483ea"
+          "revision": "09b1326d7113dea98d54981e5360370289b0a42d"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.54.2 was released on 2026-12-02 from commit 32a2b7baeaf8c28d23bef5333e2e0f3e767483ea with these changes.",
+      "content": "pubrules 0.54.3 was released on 2026-12-05 from commit 09b1326d7113dea98d54981e5360370289b0a42d with these changes.",
       "data": {
         "columns": [
           {
@@ -62,23 +62,23 @@
           ],
           [
             "added",
-            "pubrules sync writes .github/workflows/wheel.yml for a Python package pubrel releases, from pubrules.json's wheel block: it builds the wheel of each release from its tag when the release is published (or by hand), attaches it, and with pypi uploads it to PyPI; a wheel.yml of the repository's own gives the block what it did, and wheel: false keeps it"
+            "A service's or content repository's tests job takes ci.with.fetch-depth: how many commits its checkout fetches (1, the default; 0 for the whole history, for tests that read earlier commits with git)"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.54.2 of pubrules",
+      "scope": "the published release v0.54.3 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "32a2b7baeaf8c28d23bef5333e2e0f3e767483ea"
+          "revision": "09b1326d7113dea98d54981e5360370289b0a42d"
         }
       ]
     }
   },
-  "created": "2026-12-02T00:00:00Z",
+  "created": "2026-12-05T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",

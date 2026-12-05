@@ -247,6 +247,20 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
       | service |
       | content |
 
+  Scenario Outline: A service's or content repository's tests job checks out as deep as its ci block says
+    Given a <kind> repository whose ci block is '{"with": {"test": "make functional", "fetch-depth": 0}}'
+    When I run pubrules "sync"
+    Then it succeeds
+    And ci gives the entry "fetch-depth" the number 0
+    And the entry gives its "tests" job "fetch-depth" "${{ inputs.fetch-depth }}"
+    And the entry takes "fetch-depth", 1 by default
+    And the tests job checks out as deep as its fetch-depth input, 1 by default
+
+    Examples:
+      | kind    |
+      | service |
+      | content |
+
   Scenario: A service without Terraform or tests runs only its checks and its scan
     Given a service repository whose ci block is '{}'
     When I run pubrules "sync"
