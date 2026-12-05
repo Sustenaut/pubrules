@@ -428,10 +428,10 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     And the file ".github/workflows/ci.yml" does not include "Written by `pubrules sync`"
 
   Scenario: The tools a Rust repository lists reach its functional job
-    Given a Rust repository whose ci block is '{"tools": [{"crate": "some-cli", "git": "https://github.com/example-org/some-cli", "tag": "v1.2.3"}]}'
+    Given a Rust repository whose ci block is '{"tools": [{"crate": "some-cli", "git": "https://github.com/o/some-cli", "tag": "v1.2.3"}]}'
     When I run pubrules "sync"
     Then it succeeds
-    And ci gives the entry "tools" "[{"crate": "some-cli", "git": "https://github.com/example-org/some-cli", "tag": "v1.2.3"}]"
+    And ci gives the entry "tools" "[{"crate": "some-cli", "git": "https://github.com/o/some-cli", "tag": "v1.2.3"}]"
     And the entry gives its "functional" job "tools" "${{ inputs.tools }}"
     And the entry gives its "gates" job no "tools"
 
@@ -597,8 +597,8 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
       | job-review.yml  |
 
   Scenario: pins moves a tool to the latest release of its git repository
-    Given a Rust repository whose ci block is '{"tools": [{"crate": "some-cli", "git": "https://github.com/example-org/some-cli.git", "tag": "v1.2.3"}]}'
-    And the latest release of "example-org/some-cli" is "v1.3.0"
+    Given a Rust repository whose ci block is '{"tools": [{"crate": "some-cli", "git": "https://github.com/o/some-cli.git", "tag": "v1.2.3"}]}'
+    And the latest release of "o/some-cli" is "v1.3.0"
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
     And it prints "pubrules.json: ci.tools some-cli v1.2.3 -> v1.3.0"
@@ -607,8 +607,8 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     And the file ".github/workflows/ci.yml" does not include "v1.2.3"
 
   Scenario: pins leaves a tool already at its latest release
-    Given a Rust repository whose ci block is '{"tools": [{"crate": "some-cli", "git": "https://github.com/example-org/some-cli", "tag": "v1.3.0"}]}'
-    And the latest release of "example-org/some-cli" is "v1.3.0"
+    Given a Rust repository whose ci block is '{"tools": [{"crate": "some-cli", "git": "https://github.com/o/some-cli", "tag": "v1.3.0"}]}'
+    And the latest release of "o/some-cli" is "v1.3.0"
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
     And the file "pubrules.json" includes "v1.3.0"
@@ -616,7 +616,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
 
   Scenario Outline: pins leaves a tool whose latest release it cannot trust, and warns
     Given a Rust repository whose ci block is '{"tools": [{"crate": "some-cli", "git": "<git>", "tag": "v1.2.3"}]}'
-    And the latest release of "example-org/some-cli" is "<latest>"
+    And the latest release of "o/some-cli" is "<latest>"
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
     And stderr mentions "so some-cli stays at v1.2.3"
@@ -624,9 +624,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
 
     Examples:
       | git                                         | latest      |
-      | https://github.com/example-org/missing      | v1.3.0      |
-      | https://github.com/example-org/some-cli     | v1; rm -rf  |
-      | https://git.example.eu/example-org/some-cli | v1.3.0      |
+      | https://github.com/o/missing      | v1.3.0      |
+      | https://github.com/o/some-cli     | v1; rm -rf  |
+      | https://git.example.eu/o/some-cli | v1.3.0      |
 
   Scenario Outline: A tool pubrules cannot install stops sync with a message
     Given a Rust repository whose ci block is '<ci>'

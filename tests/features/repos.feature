@@ -3,21 +3,21 @@ Feature: A repos file says which repositories pubrules protect acts on
   the same file, and makes it from an owner's state file.
 
   Scenario: pubrules protect --check reads the repositories the file marks
-    Given the repos file marks "example-org/one" to protect, and "example-org/two" not
-    And "example-org/one" has a protect block requiring "ci / passed"
+    Given the repos file marks "o/one" to protect, and "o/two" not
+    And "o/one" has a protect block requiring "ci / passed"
     When I run pubrules "protect" "--check" "--repos" "repos.json"
-    Then it prints "example-org/one: no ruleset on its default branch"
-    And it does not print "example-org/two"
+    Then it prints "o/one: no ruleset on its default branch"
+    And it does not print "o/two"
     And it warns of nothing
 
   Scenario: A repository marked to protect needs a protect block
-    Given the repos file marks "example-org/one" to protect, and "example-org/two" not
+    Given the repos file marks "o/one" to protect, and "o/two" not
     When I run pubrules "protect" "--check" "--repos" "repos.json"
     Then it does not succeed
-    And it prints "example-org/one: no pubrules.json on its default branch"
+    And it prints "o/one: no pubrules.json on its default branch"
 
   Scenario: --repos takes the place of --require
-    Given the repos file marks "example-org/one" to protect, and "example-org/two" not
+    Given the repos file marks "o/one" to protect, and "o/two" not
     When I run pubrules "protect" "--repos" "repos.json" "--require" "build"
     Then it does not succeed
     And it warns "--repos takes the place of --require"
