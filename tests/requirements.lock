@@ -542,8 +542,8 @@ parse_type==0.6.6 \
 pluggy==1.7.0 \
     --hash=sha256:7dd7b0d8832ba3cb632c306926ded123429211b83641b35dc5c41ad2d34f9bec \
     --hash=sha256:d1eaa46ebb595891b860ab086b4d09c8588af65ebd4361b8e8f4bb8920b90ba8
-pubint==0.23.0 \
-    --hash=sha256:ccd583a212878f8b6e42a3d3bf3c5711d0a65aaeb645c080bd0306e47bbb7dcf
+pubint==0.23.2 \
+    --hash=sha256:38210e502cb5f818cfee11c361a9f14d269ec52b90697cc68e935abb228b0bee
 pubtestrules==0.8.1 \
     --hash=sha256:c0aea2967de99c76e264b4511feb5ef051a92b19664f32b0d8d6bf2c0981f45f
 pycparser==3.12 \
