@@ -454,7 +454,10 @@ def checks_out_data(workflow, job):
 @then(parsers.parse('its "{job}" job moves the data repository beside the checkout before it runs the suite'))
 def moves_before_suite(workflow, job):
     steps = workflow["data"]["jobs"][job]["steps"]
-    assert steps[0]["uses"].startswith(CHECKOUT) and "with" not in steps[0]
+    # The repository's own checkout first: it names no other repository or path
+    # (it may say how deep to fetch).
+    assert steps[0]["uses"].startswith(CHECKOUT)
+    assert not {"repository", "path"} & set(steps[0].get("with", {}))
     # Straight after the repository's own checkout, before anything runs.
     assert steps[1:5] == _data_steps(steps)
     assert f'mv {DATA_PATH} "$beside"' in steps[4]["run"]
