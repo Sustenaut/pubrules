@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from github_worlds import world
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from pubrules import __version__, ci, cli, protect, refs
@@ -232,14 +233,11 @@ def pubruless(exceptions):
 
 
 @given(parsers.parse('the latest release of "{slug}" is "{tag}"'))
-def latest_release(tmp_path, env, slug, tag):
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir(exist_ok=True)
-    fake = bin_dir / "gh"
-    fake.write_text(f'#!/bin/sh\n[ "$6" = "repos/{slug}/releases/latest" ] || exit 1\n'
-                    f'printf \'{{"tag_name": "%s"}}\\n\' "{tag}"\n')
-    fake.chmod(0o755)
-    env["PATH"] = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
+def latest_release(ctx, slug, tag):
+    """A tag GitHub would refuse to make ("v1; rm -rf") is in no world: the scenario's
+    cassette is written by hand for it."""
+    if re.fullmatch(r"[\w.-]+", tag):
+        world(ctx, slug)["releases"] = [{"tag": tag}]
 
 
 @then(parsers.parse('"{command}" reported no tool moving'))
