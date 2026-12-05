@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "A service's or content repository's tests job takes ci.with.fetch-depth: how many commits its checkout fetches (1, the default; 0 for the whole history, for tests that read earlier commits with git)"
-}
