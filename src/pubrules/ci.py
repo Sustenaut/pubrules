@@ -1046,8 +1046,9 @@ INTEGRATIONS = "integrations.json"
 WITH_SECRETS = "with-secrets"
 OIDC = "github.actions-oidc"
 APP_TOKEN = "github.app-token"
-# The integrations scan's github.app-token knows an app's *_APP_ID and *_APP_KEY,
-# not its client id: the data reader's is declared as a secret of its own.
+# The data reader's client id, as earlier releases declared it under other_secrets. The
+# integrations scan's github.app-token has known an app's *_APP_CLIENT_ID since v0.18.0,
+# so sync takes this entry out again; one worded otherwise was not sync's, and stays.
 CLIENT_ID_SECRET = {"name": "DATA_APP_CLIENT_ID",
                     "reason": "The Sustenaut data reader GitHub App's client id, for actions/create-github-app-token's "
                               "client-id (github.app-token, declared)"}
@@ -1068,7 +1069,8 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
     token is GitHub's identity, under "github.actions-oidc", and every workflow whose suite reads the
     data repository with the data reader app's token, or passes on an app's secrets (ci.yml's
     RELEASE_APP_ID and RELEASE_APP_KEY, for pubrel's release workflow), under "github.app-token",
-    with the data reader's client id DATA_APP_CLIENT_ID under "other_secrets". None where the repository keeps no
+    which covers the data reader's client id DATA_APP_CLIENT_ID too, so the "other_secrets"
+    entry earlier releases added for it comes out (an empty list with it). None where the repository keeps no
     integrations.json, or one that isn't JSON, which the scan reports itself. A path
     already listed, by name or by a pattern, leaves the file as it is, byte for byte;
     nothing else is taken out, since something else may need it, but for the paths this
@@ -1116,12 +1118,13 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
     reader = [name for name, body in wanted if name.startswith(".github/workflows/")
               and (DATA_REPO_GIVEN.search(body) or APP_SECRET.search(body))
               and not any(name == p or fnmatch(name, p) for p in tokens)]
-    others = data.get("other_secrets", [])
-    client_id = (any(DATA_REPO_GIVEN.search(body) for name, body in wanted if name.startswith(".github/workflows/"))
-                 and isinstance(others, list)
-                 and not any(isinstance(e, dict) and e.get("name") == CLIENT_ID_SECRET["name"] for e in others))
-    if client_id:
-        data["other_secrets"] = [*others, dict(CLIENT_ID_SECRET)]
+    others = data.get("other_secrets")
+    if isinstance(others, list) and CLIENT_ID_SECRET in others:
+        kept = [e for e in others if e != CLIENT_ID_SECRET]
+        if kept:
+            data["other_secrets"] = kept
+        else:
+            del data["other_secrets"]
         moved = True
     emptied = []
     for use in uses:
