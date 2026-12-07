@@ -10,7 +10,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from github_worlds import recorded, world
+from github_worlds import recorded, released as released_on_github, world
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from pubrules import cbor, conform, integrations_file, new, nightly
@@ -356,7 +356,7 @@ def _released(ctx, tmp_path, env, released, slug, tag):
     """SLUG's latest release on GitHub is TAG, unless TAG is a branch ("main"): then it has
     none. Its tags are in a local git repository too, named as the code under test calls
     SLUG (the test org's name while recording), which `git ls-remote` reads."""
-    world(ctx, slug)["releases"] = [{"tag": tag}] if tag.startswith("v") else []
+    released_on_github(ctx, slug, [tag] if tag.startswith("v") else [])
     stand_in = tmp_path / "stand-ins" / slug.replace("/", "-")
     stand_in.mkdir(parents=True)
     who = ["-c", "user.name=t", "-c", "user.email=t@example.com"]

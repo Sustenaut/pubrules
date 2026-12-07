@@ -55,9 +55,9 @@ def runs_on(repo, label):
 
 
 @given(parsers.re(r'I run pubrules (?P<args>(?:"[^"]*" ?)+)'))
-def ran_pubrules(repo, run, env, args):
+def ran_pubrules(pubtest_ctx, repo, run, env, args):
     from conftest import run_pubrules  # noqa: PLC0415
-    assert run_pubrules(repo, run, env, args).code == 0
+    assert run_pubrules(pubtest_ctx, repo, run, env, args).code == 0
 
 
 @then(parsers.parse('"{path}" lists "{listed}" under "{plugin}"'))

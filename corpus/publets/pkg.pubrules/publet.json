@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.54.3 is released as v0.54.3 from commit 09b1326d7113dea98d54981e5360370289b0a42d.",
+      "content": "pubrules 0.55.0 is released as v0.55.0 from commit ed02536ce176cc3d31341d20445500d20e7fc332.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.54.3",
+            "0.55.0",
             "pubrules --version",
-            "pubrules 0.54.3",
-            "v0.54.3",
-            "09b1326d7113dea98d54981e5360370289b0a42d"
+            "pubrules 0.55.0",
+            "v0.55.0",
+            "ed02536ce176cc3d31341d20445500d20e7fc332"
           ]
         ]
       },
-      "scope": "the published release v0.54.3 of pubrules",
+      "scope": "the published release v0.55.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "09b1326d7113dea98d54981e5360370289b0a42d"
+          "revision": "ed02536ce176cc3d31341d20445500d20e7fc332"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.54.3 was released on 2026-12-05 from commit 09b1326d7113dea98d54981e5360370289b0a42d with these changes.",
+      "content": "pubrules 0.55.0 was released on 2026-12-07 from commit ed02536ce176cc3d31341d20445500d20e7fc332 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,28 +57,28 @@
         ],
         "rows": [
           [
-            "internal",
-            "Move GitHub Actions to their latest releases"
+            "added",
+            "A content repository's ci block may name a nightly links command (with.links): the job job-doc-links.yml runs it on the nightly, out through the home node the repository has attached (its variable EGRESS_NODE), joining the tailnet with TS_EGRESS_OAUTH_SECRET, and keeps what it writes to FACTS as the doc-links artifact"
           ],
           [
-            "added",
-            "A service's or content repository's tests job takes ci.with.fetch-depth: how many commits its checkout fetches (1, the default; 0 for the whole history, for tests that read earlier commits with git)"
+            "changed",
+            "pubrules sync no longer declares the data reader's client id DATA_APP_CLIENT_ID under other_secrets in integrations.json, which the integrations scan's github.app-token covers since v0.18.0, and takes out the entry earlier releases wrote (one worded otherwise stays), so the nightly's sync clears it from every repository"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.54.3 of pubrules",
+      "scope": "the published release v0.55.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "09b1326d7113dea98d54981e5360370289b0a42d"
+          "revision": "ed02536ce176cc3d31341d20445500d20e7fc332"
         }
       ]
     }
   },
-  "created": "2026-12-05T00:00:00Z",
+  "created": "2026-12-07T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",

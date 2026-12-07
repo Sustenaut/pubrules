@@ -203,6 +203,13 @@ PYTHON_TEST = ("python-version", "apt-packages", "setup", "test", "sync-check",
 SONAR_INTERNAL = ("reports", "layout", "coverage-run")
 RUST_REQUIRED = ("required",)
 DATA_REPO = ("data-repo",)
+# The home node a repository has attached, its variable, which ci.yml gives the
+# job that goes out through it, and the secret that joins the tailnet there.
+EGRESS = ("egress-node",)
+EGRESS_NODE = "${{ vars.EGRESS_NODE }}"
+EGRESS_SECRETS = {"TS_EGRESS_OAUTH_SECRET": "${{ secrets.TS_EGRESS_OAUTH_SECRET }}"}
+# The internal inputs ci.yml gives the entry, which passes each on as it is.
+PASSED_ON = ("tools", "data-repo", "layout", "egress-node")
 JOBS: dict[str, dict[str, Job]] = {
     "node": {
         "test": Job("job-node-test.yml", NODE_TEST, internal=DATA_REPO, suite=True),
@@ -282,6 +289,10 @@ JOBS: dict[str, dict[str, Job]] = {
         "tests": Job("job-service-tests.yml", ("python-version", "apt-packages", "setup", "test", "coverage-report",
                                                "fetch-depth"),
                      when="test", internal=DATA_REPO, suite=True),
+        # The nightly's link check, out through the home node the repository
+        # has attached (its variable EGRESS_NODE), when its with names one.
+        "links": Job("job-doc-links.yml", ("python-version", "apt-packages", "setup", "links"),
+                     events=("nightly",), when="links", internal=EGRESS),
     },
 }
 # Kinds that never release: a service deploys, and content is versioned, if
@@ -453,6 +464,8 @@ def settings(config: dict[str, Any], root: Path) -> dict[str, Any] | None:
             stop(f"jobs.{name}.events must list some of {', '.join(EVENTS)}")
         if job.when and inputs.get(job.when, "") == "":
             continue
+        if set(job.events) == {"nightly"} and "nightly" not in events:
+            stop(f'with.{job.when} runs on the nightly: add "nightly" to events')
         if not planned(job, rules) or (name == "cross" and inputs.get("cross-targets") == "[]"):
             continue
         jobs[name] = tuple(e for e in EVENTS if e in on and (e in events or e == "queue")
@@ -746,6 +759,8 @@ def ci_inputs(ci: dict[str, Any]) -> dict[str, Any]:
         given["tools"] = json.dumps(ci["tools"])
     if ci["data-repo"] and any(table[name].suite for name in ci["jobs"]):
         given["data-repo"] = True
+    if any("egress-node" in table[name].internal for name in ci["jobs"]):
+        given["egress-node"] = EGRESS_NODE
     return given
 
 
@@ -773,7 +788,8 @@ def ci_workflow(ci: dict[str, Any]) -> str:
     if site_checked:
         given["before"] = "${{ toJSON(needs) }}"
     secrets = {**({"SONAR_TOKEN": "${{ secrets.SONAR_TOKEN }}"} if any(table[n].secrets for n in ci["jobs"]) else {}),
-               **(DATA_SECRETS if given.get("data-repo") else {})}
+               **(DATA_SECRETS if given.get("data-repo") else {}),
+               **(EGRESS_SECRETS if "egress-node" in given else {})}
     out.append(
         f"{chr(10) if site_checked else ''}"
         "  # pubrules' CI for this kind of repository: the jobs `plan` names for\n"
@@ -906,7 +922,7 @@ def entry(kind: str, declared: dict[str, dict[str, dict[str, dict[str, Any]]]]) 
     secrets: dict[str, str] = {}
     for job in table.values():
         own = declared[job.workflow]
-        for name in (*job.inputs, *(i for i in job.internal if i in ("tools", "data-repo", "layout"))):
+        for name in (*job.inputs, *(i for i in job.internal if i in PASSED_ON)):
             if name in inputs:
                 continue
             spec = own["inputs"][name]
@@ -962,7 +978,7 @@ def entry(kind: str, declared: dict[str, dict[str, dict[str, dict[str, Any]]]]) 
         for i in job.internal:
             if i == "required":
                 given[i] = f"${{{{ fromJSON(inputs.plan).required.{name} }}}}"
-            elif i in ("tools", "data-repo", "layout"):
+            elif i in PASSED_ON:
                 given[i] = f"${{{{ inputs.{i} }}}}"
             elif i == "coverage-run":
                 given[i] = f"${{{{ {on} == '{SCAN}' && needs.tested.outputs.run-id || '' }}}}"
@@ -1030,8 +1046,9 @@ INTEGRATIONS = "integrations.json"
 WITH_SECRETS = "with-secrets"
 OIDC = "github.actions-oidc"
 APP_TOKEN = "github.app-token"
-# The integrations scan's github.app-token knows an app's *_APP_ID and *_APP_KEY,
-# not its client id: the data reader's is declared as a secret of its own.
+# The data reader's client id, as earlier releases declared it under other_secrets. The
+# integrations scan's github.app-token has known an app's *_APP_CLIENT_ID since v0.18.0,
+# so sync takes this entry out again; one worded otherwise was not sync's, and stays.
 CLIENT_ID_SECRET = {"name": "DATA_APP_CLIENT_ID",
                     "reason": "The Sustenaut data reader GitHub App's client id, for actions/create-github-app-token's "
                               "client-id (github.app-token, declared)"}
@@ -1052,7 +1069,8 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
     token is GitHub's identity, under "github.actions-oidc", and every workflow whose suite reads the
     data repository with the data reader app's token, or passes on an app's secrets (ci.yml's
     RELEASE_APP_ID and RELEASE_APP_KEY, for pubrel's release workflow), under "github.app-token",
-    with the data reader's client id DATA_APP_CLIENT_ID under "other_secrets". None where the repository keeps no
+    which covers the data reader's client id DATA_APP_CLIENT_ID too, so the "other_secrets"
+    entry earlier releases added for it comes out (an empty list with it). None where the repository keeps no
     integrations.json, or one that isn't JSON, which the scan reports itself. A path
     already listed, by name or by a pattern, leaves the file as it is, byte for byte;
     nothing else is taken out, since something else may need it, but for the paths this
@@ -1100,12 +1118,13 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
     reader = [name for name, body in wanted if name.startswith(".github/workflows/")
               and (DATA_REPO_GIVEN.search(body) or APP_SECRET.search(body))
               and not any(name == p or fnmatch(name, p) for p in tokens)]
-    others = data.get("other_secrets", [])
-    client_id = (any(DATA_REPO_GIVEN.search(body) for name, body in wanted if name.startswith(".github/workflows/"))
-                 and isinstance(others, list)
-                 and not any(isinstance(e, dict) and e.get("name") == CLIENT_ID_SECRET["name"] for e in others))
-    if client_id:
-        data["other_secrets"] = [*others, dict(CLIENT_ID_SECRET)]
+    others = data.get("other_secrets")
+    if isinstance(others, list) and CLIENT_ID_SECRET in others:
+        kept = [e for e in others if e != CLIENT_ID_SECRET]
+        if kept:
+            data["other_secrets"] = kept
+        else:
+            del data["other_secrets"]
         moved = True
     emptied = []
     for use in uses:

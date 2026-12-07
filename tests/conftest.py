@@ -159,9 +159,22 @@ def env():
 
 
 @when(parsers.re(r'I run pubrules (?P<args>(?:"[^"]*" ?)+)'), target_fixture="result")
-def run_pubrules(repo, run, env, args):
+def run_pubrules(pubtest_ctx, repo, run, env, args):
+    """Recording, the arguments say the scenario's repositories as the test org's and what
+    pubrules prints reads back as the scenario's (pubtest.names), as pubtest's own
+    `I run "..."` does."""
+    from pubtest import cassettes, names  # noqa: PLC0415
+    from pubtest.core import Completed  # noqa: PLC0415
     variables = {k: v for k, v in env.items() if k != "resolved"}
-    return run(pubrules(), *args.strip().strip('"').split('" "'), cwd=repo, env=variables)
+    argv = args.strip().strip('"').split('" "')
+    recording = cassettes.recording_names(pubtest_ctx)
+    if recording:
+        argv = [names.to_real(word, recording) for word in argv]
+    done = run(pubrules(), *argv, cwd=repo, env=variables)
+    if not recording:
+        return done
+    back = [names.to_scenario(text, recording).encode() for text in (done.stdout, done.stderr)]
+    return Completed(done.argv, done.code, *back)
 
 
 @when(parsers.re(r'I run pubrules (?P<args>(?:"[^"]*" ?)+) again'), target_fixture="result")
@@ -170,7 +183,7 @@ def run_pubrules_again(pubtest_ctx, repo, run, env, args):
     read what this run alone asked."""
     from pubtest.steps.integrations import tape  # noqa: PLC0415
     pubtest_ctx.calls_before_again = len(tape(pubtest_ctx).made())
-    return run_pubrules(repo, run, env, args)
+    return run_pubrules(pubtest_ctx, repo, run, env, args)
 
 
 @then(parsers.parse('the second run wrote nothing to "{name}"'))

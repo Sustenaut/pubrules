@@ -35,6 +35,7 @@
     ".github/workflows/job-service-checks.yml",
     ".github/workflows/job-service-terraform.yml",
     ".github/workflows/job-service-tests.yml",
+    ".github/workflows/job-doc-links.yml",
     "plugins/",
     ".claude-plugin/",
     "actions/"

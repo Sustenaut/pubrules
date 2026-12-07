@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from github_worlds import world
+from github_worlds import released as released_on_github, world
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from pubrules import __version__, ci, cli, protect, refs
@@ -237,7 +237,7 @@ def latest_release(ctx, slug, tag):
     """A tag GitHub would refuse to make ("v1; rm -rf") is in no world: the scenario's
     cassette is written by hand for it."""
     if re.fullmatch(r"[\w.-]+", tag):
-        world(ctx, slug)["releases"] = [{"tag": tag}]
+        released_on_github(ctx, slug, [tag])
 
 
 @then(parsers.parse('"{command}" reported no tool moving'))

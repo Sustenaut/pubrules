@@ -20,6 +20,15 @@ def world(ctx, slug) -> dict:
     return worlds(ctx).setdefault(slug, {"settings": {"visibility": "public"}})
 
 
+def released(ctx, slug, tags) -> None:
+    """SLUG's releases, one for each tag. A release names a commit, so a repository that has
+    one holds a README at least: GitHub makes no release in an empty repository."""
+    built = world(ctx, slug)
+    built["releases"] = [{"tag": tag} for tag in tags]
+    if tags:
+        built.setdefault("files", {}).setdefault("README.md", f"# {slug.split('/')[-1]}\n")
+
+
 def recorded(ctx, slug, then) -> None:
     """Call `then(name)` once `slug` is declared, with the name the code under test calls it:
     the same replaying, the test org's recording. For a stand-in the code reaches by that name

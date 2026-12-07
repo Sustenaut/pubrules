@@ -1297,4 +1297,18 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     When I run pubrules "sync"
     Then the file "integrations.json" includes ""plugin": "github.app-token""
     And the file "integrations.json" includes "".github/workflows/ci.yml""
-    And the file "integrations.json" includes ""name": "DATA_APP_CLIENT_ID""
+    And the file "integrations.json" does not include "DATA_APP_CLIENT_ID"
+
+  Scenario: sync takes out the data reader's client id that earlier releases declared under other_secrets
+    Given a service repository whose ci block is '{"with": {"test": "make test"}, "jobs": {"sonar": false}}'
+    And pubrules.json's pubtest block is '{"cassettes": true}'
+    And a file "integrations.json" holding "{"uses": [], "other_secrets": [{"name": "DATA_APP_CLIENT_ID", "reason": "The Sustenaut data reader GitHub App's client id, for actions/create-github-app-token's client-id (github.app-token, declared)"}]}"
+    When I run pubrules "sync"
+    Then the file "integrations.json" does not include "other_secrets"
+
+  Scenario: sync leaves a client id entry it did not write
+    Given a service repository whose ci block is '{"with": {"test": "make test"}, "jobs": {"sonar": false}}'
+    And pubrules.json's pubtest block is '{"cassettes": true}'
+    And a file "integrations.json" holding "{"uses": [], "other_secrets": [{"name": "DATA_APP_CLIENT_ID", "reason": "ours"}]}"
+    When I run pubrules "sync"
+    Then the file "integrations.json" includes ""reason": "ours""

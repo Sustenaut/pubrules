@@ -26,9 +26,12 @@ on:
       coverage-report: { type: string, default: "coverage/", description: "The coverage the test command writes, if any (Cobertura XML or LCOV lcov.info), which the sonar job reads." }
       fetch-depth: { type: number, default: 1, description: "How many commits the checkout fetches: 1, the default, is the commit alone; 0 is the whole history, for tests that read earlier commits with git. From pubrules.json's ci.with.fetch-depth." }
       data-repo: { type: boolean, default: false, description: "Check out the private <owner>/<repo>-data beside the checkout, where pubtest finds its cassettes, with a read-only token of the data reader app (DATA_APP_CLIENT_ID, DATA_APP_KEY); pubrules sync gives it from pubrules.json's \"pubtest\": {\"cassettes\": true}." }
+      links: { type: string, default: "", description: "The nightly's link check, run with EGRESS_NODE (the attached node, or empty) and FACTS (where to write its facts, a JSON line each) in its environment: for pubdoc, ./pubdoc review --automatic --only links --advisory links --egress \"$EGRESS_NODE\" --json \"$FACTS\"." }
+      egress-node: { type: string, default: "", description: "The home node the repository has attached, its variable EGRESS_NODE, which ci.yml gives: empty when none is." }
     secrets:
       DATA_APP_CLIENT_ID: { required: false, description: "The data reader GitHub App's client id (Iv...): with DATA_APP_KEY, it reads the data repository when data-repo is true. Pass it by name." }
       DATA_APP_KEY: { required: false, description: "The data reader GitHub App's private key (PEM)." }
+      TS_EGRESS_OAUTH_SECRET: { required: false, description: "A Tailscale OAuth client's secret (auth keys write, tag:ci-egress) that joins this job to the tailnet as an ephemeral node, only where an egress node is attached." }
 
 jobs:
   # Whether an earlier run already passed on this commit's tree: then the
@@ -74,6 +77,22 @@ jobs:
     permissions:
       contents: read
 
+  links:
+    needs: [tested]
+    if: ${{ !failure() && !cancelled() && (fromJSON(inputs.plan).on[github.event_name].links == 'run' || fromJSON(inputs.plan).on[github.event_name].links == 'scan' || (fromJSON(inputs.plan).on[github.event_name].links == 'untested' && needs.tested.outputs.tested != 'true')) }}
+    uses: ./.github/workflows/job-doc-links.yml
+    with:
+      python-version: ${{ inputs.python-version }}
+      apt-packages: ${{ inputs.apt-packages }}
+      setup: ${{ inputs.setup }}
+      links: ${{ inputs.links }}
+      egress-node: ${{ inputs.egress-node }}
+      runs-on: ${{ fromJSON(inputs.plan).runs-on.links || 'ubuntu-latest' }}
+    secrets:
+      TS_EGRESS_OAUTH_SECRET: ${{ secrets.TS_EGRESS_OAUTH_SECRET }}
+    permissions:
+      contents: read
+
   # The one check a ruleset requires (ci / passed): it passes only when
   # every job succeeded, or was skipped because `plan` does not run it on
   # this event, or, where an earlier run already passed on the commit's
@@ -81,7 +100,7 @@ jobs:
   # waited for (`before`) succeeded or was skipped.
   passed:
     if: always()
-    needs: [tested, checks, tests]
+    needs: [tested, checks, tests, links]
     runs-on: ${{ fromJSON(inputs.plan).runs-on.passed || 'ubuntu-latest' }}
     permissions: {}
     steps:
