@@ -110,6 +110,13 @@
         "src/pubrules/ci.py"
       ],
       "mode": "required"
+    },
+    {
+      "plugin": "tailscale.tailnet",
+      "paths": [
+        ".github/workflows/job-doc-links.yml"
+      ],
+      "mode": "advisory"
     }
   ],
   "other_hosts": [
@@ -120,6 +127,16 @@
     {
       "host": "convergence.sustenaut.eu",
       "reason": "The convergence engine, which the service-needs workflow asks to fulfil a unit (Sustenaut/convergence-engine); a repository may name another in pubrules.json's service-needs block"
+    },
+    {
+      "host": "pkgs.tailscale.com",
+      "reason": "Tailscale's static build, which the nightly link check downloads by version and checks against its sha256 (tailscale.tailnet, declared); that plugin's hosts do not name its package host"
+    }
+  ],
+  "other_secrets": [
+    {
+      "name": "TS_EGRESS_OAUTH_SECRET",
+      "reason": "A Tailscale OAuth client's secret that joins the nightly link check to the tailnet as an ephemeral tag:ci-egress node (tailscale.tailnet, declared); that plugin's env signature knows TS_OAUTH_* and TS_GH_OAUTH_*, not TS_EGRESS_OAUTH_*"
     }
   ],
   "exclude": [

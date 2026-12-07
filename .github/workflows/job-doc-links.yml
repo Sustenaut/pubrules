@@ -1,0 +1,109 @@
+# A content repository's nightly link check: its `links` command (pubdoc's
+# review --only links, say), with its requests going out through the home
+# node the repository has attached, so a host that refuses a datacenter's
+# address is asked from the node's. Which node is the repository's own
+# variable EGRESS_NODE (release-state sets it); without one the command runs
+# with EGRESS_NODE empty, and says its links were not checked. Nothing here
+# fails on a dead link: the command writes what it found to FACTS, kept as
+# the run's `doc-links` artifact, a history observability keeps and alerts on.
+#
+# Joining the tailnet: tailscaled in userspace networking, run as the runner's
+# own user, with its outbound HTTP proxy on 127.0.0.1:1055 (net.exit's
+# default), joined with an ephemeral key made from the OAuth client secret
+# TS_EGRESS_OAUTH_SECRET for tag:ci-egress, whose only grant is the internet
+# through an exit node. The node leaves the tailnet when the job ends. A join
+# that fails leaves the command to say the exit was unavailable.
+#
+# One job of the CI `pubrules sync` writes from the ci block of pubrules.json
+# (src/pubrules/ci.py): it runs on the nightly only, and only when the ci
+# block's with names a `links` command.
+name: job-doc-links
+
+on:
+  workflow_call:
+    inputs:
+      runs-on: { type: string, default: ubuntu-latest, description: "The runner label the job runs on, from pubrules.json's ci.runs-on: a self-hosted runner scale set, or GitHub's ubuntu-latest." }
+      python-version: { type: string, default: '3.14' }
+      apt-packages: { type: string, default: '', description: "Extra Ubuntu packages to install first, from the Actions cache when an earlier run installed them (Sustenaut/pubactions/actions/apt-install)." }
+      setup: { type: string, default: '', description: 'Prepares the tests, for example make venv. Empty skips it.' }
+      links: { type: string, required: true, description: "The nightly's link check, run with EGRESS_NODE (the attached node, or empty) and FACTS (where to write its facts, a JSON line each) in its environment: for pubdoc, ./pubdoc review --automatic --only links --advisory links --egress \"$EGRESS_NODE\" --json \"$FACTS\"." }
+      egress-node: { type: string, default: '', description: "The home node the repository has attached, its variable EGRESS_NODE, which ci.yml gives: empty when none is." }
+    secrets:
+      TS_EGRESS_OAUTH_SECRET: { required: false, description: "A Tailscale OAuth client's secret (auth keys write, tag:ci-egress) that joins this job to the tailnet as an ephemeral node, only where an egress node is attached." }
+
+jobs:
+  links:
+    runs-on: ${{ inputs.runs-on }}
+    timeout-minutes: 30
+    env:
+      TAILSCALE_VERSION: 1.106.4
+      PROXY_LISTEN: 127.0.0.1:1055
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: '${{ inputs.python-version }}' }
+      - if: inputs.apt-packages != ''
+        name: Install the apt packages, kept in the Actions cache
+        uses: Sustenaut/pubactions/actions/apt-install@b7e6571d667eaf4a2750e97691d55429d768ac9c # v0.1.0
+        with: { packages: '${{ inputs.apt-packages }}' }
+      - if: inputs.setup != ''
+        name: Set up, tried three times (a release download can time out)
+        uses: Sustenaut/pubactions/actions/retry@b7e6571d667eaf4a2750e97691d55429d768ac9c # v0.1.0
+        with: { run: '${{ inputs.setup }}' }
+      # tailscale's static build, checked against its digest, in the runner's
+      # temp directory; `tailscale` on PATH is a wrapper that talks to this
+      # job's tailscaled, so the command's `tailscale status` asks it.
+      - if: inputs.egress-node != ''
+        id: join
+        name: Join the tailnet through the attached node
+        continue-on-error: true
+        run: |
+          if [ -z "$AUTH" ]; then
+            echo "::warning title=No egress::EGRESS_NODE names $NODE, but TS_EGRESS_OAUTH_SECRET did not reach this job, so its links go unchecked."
+            exit 1
+          fi
+          case "$(uname -m)" in
+            x86_64) arch=amd64 sha=b2ed0c7b6109669d690ceef57e9112a0fc24f45c5cafacdc2ae999a91d1050f1 ;;
+            aarch64) arch=arm64 sha=60f9338104b1fef6cb1a9bfc2343ada46af245f31ec725851df267b8fa4d987d ;;
+            *) echo "::warning title=No egress::no tailscale build for $(uname -m)"; exit 1 ;;
+          esac
+          dir="$RUNNER_TEMP/tailscale"
+          mkdir -p "$dir/bin"
+          curl -fsSL --proto "=https" --proto-redir "=https" --retry 3 -o "$dir/ts.tgz" "https://pkgs.tailscale.com/stable/tailscale_${TAILSCALE_VERSION}_${arch}.tgz"
+          echo "$sha  $dir/ts.tgz" | sha256sum -c -
+          tar -xzf "$dir/ts.tgz" -C "$dir" --strip-components=1
+          sock="$dir/tailscaled.sock"
+          "$dir/tailscaled" --tun=userspace-networking --state=mem: --socket="$sock" \
+            --statedir="$dir/state" --outbound-http-proxy-listen="$PROXY_LISTEN" > "$dir/tailscaled.log" 2>&1 &
+          printf '#!/bin/sh\nexec "%s" --socket="%s" "$@"\n' "$dir/tailscale" "$sock" > "$dir/bin/tailscale"
+          chmod +x "$dir/bin/tailscale"
+          echo "$dir/bin" >> "$GITHUB_PATH"
+          for _ in $(seq 20); do [ -S "$sock" ] && break; sleep 0.5; done
+          "$dir/bin/tailscale" up --auth-key="${AUTH}?ephemeral=true&preauthorized=true" \
+            --advertise-tags=tag:ci-egress --hostname="ci-links-${GITHUB_RUN_ID}" \
+            --exit-node="$NODE" --timeout=60s
+          echo "Joined as ci-links-${GITHUB_RUN_ID}, out through $NODE"
+        env:
+          NODE: '${{ inputs.egress-node }}'
+          AUTH: '${{ secrets.TS_EGRESS_OAUTH_SECRET }}'
+      - name: Check the links
+        run: ${{ inputs.links }}
+        env:
+          EGRESS_NODE: '${{ inputs.egress-node }}'
+          FACTS: '${{ runner.temp }}/doc-links.jsonl'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          name: doc-links
+          path: ${{ runner.temp }}/doc-links.jsonl
+          if-no-files-found: warn
+          retention-days: 90
+      - if: always() && steps.join.outcome != 'skipped'
+        name: Leave the tailnet
+        continue-on-error: true
+        run: |
+          dir="$RUNNER_TEMP/tailscale"
+          [ -x "$dir/bin/tailscale" ] && "$dir/bin/tailscale" logout || true
+          pkill -f "$dir/tailscaled" || true

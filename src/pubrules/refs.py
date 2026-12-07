@@ -77,7 +77,7 @@ PUBRULES_USE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*/pubrules/(?:actions/[\w.-]+
 SHIPPED = {
     "actions": ("cache",),
     "workflows": (
-        "job-node-audit.yml", "job-node-browser.yml", "job-node-test.yml", "job-osv.yml",
+        "job-doc-links.yml", "job-node-audit.yml", "job-node-browser.yml", "job-node-test.yml", "job-osv.yml",
         "job-python-audit.yml", "job-python-browser.yml", "job-python-functional.yml", "job-python-lint.yml",
         "job-review.yml", "job-rust-audit.yml", "job-rust-cross.yml", "job-rust-functional.yml",
         "job-rust-fuzz.yml", "job-rust-gates.yml", "job-rust-msrv.yml", "job-rust-test.yml",
