@@ -62,6 +62,9 @@ Feature: A content repository is one pubrules neither releases nor deploys
     And the entry's "links" job calls "job-doc-links.yml"
     And the entry gives its "links" job "egress-node" "${{ inputs.egress-node }}"
     And the entry passes its "links" job "TS_EGRESS_OAUTH_SECRET" by name
+    And ci grants the entry the permissions "actions: read, contents: read, id-token: write, pull-requests: read"
+    And the entry grants its "links" job the permissions "contents: read, id-token: write"
+    And the entry grants its "tests" job the permissions "contents: read"
 
   Scenario: Without a links command there is no link check, nor its node or secret
     Given a content repository whose ci block is '{"events": ["pr", "queue", "main", "nightly"], "with": {"test": "make check"}}'
@@ -69,6 +72,7 @@ Feature: A content repository is one pubrules neither releases nor deploys
     Then it succeeds
     And ci gives the entry no "egress-node"
     And ci gives the entry no "links"
+    And ci grants the entry the permissions "actions: read, contents: read, pull-requests: read"
 
   Scenario: A links command without the nightly is refused
     Given a content repository whose ci block is '{"with": {"links": "./pubdoc review --automatic --only links"}}'

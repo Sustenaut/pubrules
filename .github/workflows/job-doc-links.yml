@@ -5,7 +5,10 @@
 # variable EGRESS_NODE (release-state sets it); without one the command runs
 # with EGRESS_NODE empty, and says its links were not checked. Nothing here
 # fails on a dead link: the command writes what it found to FACTS, kept as
-# the run's `doc-links` artifact, a history observability keeps and alerts on.
+# the run's `doc-links` artifact, and written to storage's doc-link-checks buffer
+# (`integrations doc-link-checks`, with the job's own OIDC token), which the integrations
+# ingest pod loads into BigQuery's platform.doc_link_checks: a history observability
+# keeps and alerts on (link_dead, links_unchecked).
 #
 # Joining the tailnet: tailscaled in userspace networking, run as the runner's
 # own user, with its outbound HTTP proxy on 127.0.0.1:1055 (net.exit's
@@ -37,6 +40,10 @@ jobs:
     timeout-minutes: 30
     env:
       TAILSCALE_VERSION: 1.106.4
+      # integrations' wheel, whose `integrations doc-link-checks` writes the facts to storage.
+      PUBINT_VERSION: 0.24.0
+      # The storage buffer the facts go to, which the ingest pod loads into platform.doc_link_checks.
+      FACTS_TENANT: doc-link-checks
       PROXY_LISTEN: 127.0.0.1:1055
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -100,6 +107,20 @@ jobs:
           path: ${{ runner.temp }}/doc-links.jsonl
           if-no-files-found: warn
           retention-days: 90
+      # The facts, one Avro file a run, into the buffer the ingest pod loads: written with the
+      # job's own OIDC token (the tenant takes the repository's ci.yml on main alone). A
+      # night that writes nothing is a warning; the artifact keeps them either way.
+      - if: ${{ !cancelled() && hashFiles(format('{0}/doc-links.jsonl', runner.temp)) != '' }}
+        name: Write the facts to storage
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          python -m venv "$RUNNER_TEMP/pubint"
+          "$RUNNER_TEMP/pubint/bin/pip" install --quiet "pubint==$PUBINT_VERSION"
+          "$RUNNER_TEMP/pubint/bin/integrations" doc-link-checks "$RUNNER_TEMP/doc-links.jsonl" \
+            --repository "$GITHUB_REPOSITORY" --tenant "$FACTS_TENANT" \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
       - if: always() && steps.join.outcome != 'skipped'
         name: Leave the tailnet
         continue-on-error: true

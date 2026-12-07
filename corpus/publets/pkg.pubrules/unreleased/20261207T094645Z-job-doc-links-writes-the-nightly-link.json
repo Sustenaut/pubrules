@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "job-doc-links writes the nightly link check's facts to storage's doc-link-checks buffer (integrations doc-link-checks, pubint 0.24.0) with the job's own OIDC token, for platform.doc_link_checks; ci.yml and the entry grant id-token: write to that job alone"
+}

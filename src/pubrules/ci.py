@@ -194,6 +194,9 @@ class Job:
     # "pubtest": {"cassettes": true} it checks out the data repository, where
     # pubtest's cassettes are (input data-repo, and the data reader app's secrets).
     suite: bool = False
+    # It writes to storage with the job's own GitHub OIDC token (id-token: write), which
+    # ci.yml and the entry grant this job alone.
+    oidc: bool = False
 
 
 NODE_TEST = ("node-version", "python-version", "apt-packages", "setup", "test", "sync-check",
@@ -292,7 +295,7 @@ JOBS: dict[str, dict[str, Job]] = {
         # The nightly's link check, out through the home node the repository
         # has attached (its variable EGRESS_NODE), when its with names one.
         "links": Job("job-doc-links.yml", ("python-version", "apt-packages", "setup", "links"),
-                     events=("nightly",), when="links", internal=EGRESS),
+                     events=("nightly",), when="links", internal=EGRESS, oidc=True),
     },
 }
 # Kinds that never release: a service deploys, and content is versioned, if
@@ -810,7 +813,11 @@ def ci_workflow(ci: dict[str, Any]) -> str:
         + (f"    secrets: {{ {', '.join(f'{k}: {v!r}' for k, v in secrets.items())} }}\n" if secrets else "")
         # actions: to read an earlier run (tested) and its coverage (the
         # scan); pull-requests: for the scan to read a pull request's label.
-        + "    permissions:\n      actions: read\n      contents: read\n      pull-requests: read\n")
+        + "    permissions:\n      actions: read\n      contents: read\n"
+        # id-token: for a job that writes to storage with its own OIDC token (the nightly
+        # link check's facts); the entry grants it to that job alone.
+        + ("      id-token: write\n" if any(table[n].oidc for n in ci["jobs"]) else "")
+        + "      pull-requests: read\n")
     release = ci["release"]
     if release and any(event in events for event in RELEASE_EVENTS):
         nightly = "nightly" in events
@@ -993,6 +1000,8 @@ def entry(kind: str, declared: dict[str, dict[str, dict[str, dict[str, Any]]]]) 
             # The scan reads the coverage of another run (actions), and the
             # label of the pull request it scans (pull-requests).
             out.append("    permissions:\n      actions: read\n      contents: read\n      pull-requests: read\n")
+        elif job.oidc:
+            out.append("    permissions:\n      contents: read\n      id-token: write\n")
         else:
             out.append("    permissions:\n      contents: read\n")
     names = ["tested", *table]
