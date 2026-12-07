@@ -44,7 +44,7 @@ jobs:
       # storage, taken from its GitHub release and checked against this sha256 before it is
       # installed: this job holds a storage OIDC token.
       PUBINT_VERSION: 0.23.8
-      PUBINT_SHA256: ''
+      PUBINT_SHA256: ddfc50bbfa099609cf35b26f8f8263cfee49ace1b9ee30850694122f69dd2800
       # The storage buffer the facts go to, which the ingest pod loads into platform.doc_link_checks.
       FACTS_TENANT: doc-link-checks
       PROXY_LISTEN: 127.0.0.1:1055
@@ -123,7 +123,8 @@ jobs:
             "https://github.com/Sustenaut/integrations/releases/download/v$PUBINT_VERSION/pubint-$PUBINT_VERSION-py3-none-any.whl"
           echo "$PUBINT_SHA256  $wheel" | sha256sum -c -
           python -m venv "$RUNNER_TEMP/pubint"
-          "$RUNNER_TEMP/pubint/bin/pip" install --quiet --only-binary ':all:' "$wheel"
+          # storage-sink brings fastavro, which the facts' Avro file is written with.
+          "$RUNNER_TEMP/pubint/bin/pip" install --quiet --only-binary ':all:' "pubint[storage-sink] @ file://$wheel"
           "$RUNNER_TEMP/pubint/bin/integrations" doc-link-checks "$RUNNER_TEMP/doc-links.jsonl" \
             --repository "$GITHUB_REPOSITORY" --tenant "$FACTS_TENANT" \
             --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
