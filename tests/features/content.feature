@@ -49,6 +49,35 @@ Feature: A content repository is one pubrules neither releases nor deploys
     And the entry's "checks" job calls "job-service-checks.yml"
     And ci has no release
 
+  Scenario: A links command runs on the nightly only, out through the node the repository attached
+    Given a content repository whose ci block is '{"events": ["pr", "queue", "main", "nightly"], "with": {"test": "make check", "links": "./pubdoc review --automatic --only links"}}'
+    When I run pubrules "sync"
+    Then it succeeds
+    And on "pull_request" ci runs the jobs "checks, tests, passed"
+    And on "schedule" ci runs the "links" job
+    And on "workflow_dispatch" ci runs the "links" job
+    And ci gives the entry "links" "./pubdoc review --automatic --only links"
+    And ci gives the entry "egress-node" "${{ vars.EGRESS_NODE }}"
+    And ci passes the entry "TS_EGRESS_OAUTH_SECRET" as "${{ secrets.TS_EGRESS_OAUTH_SECRET }}"
+    And the entry's "links" job calls "job-doc-links.yml"
+    And the entry gives its "links" job "egress-node" "${{ inputs.egress-node }}"
+    And the entry passes its "links" job "TS_EGRESS_OAUTH_SECRET" by name
+
+  Scenario: Without a links command there is no link check, nor its node or secret
+    Given a content repository whose ci block is '{"events": ["pr", "queue", "main", "nightly"], "with": {"test": "make check"}}'
+    When I run pubrules "sync"
+    Then it succeeds
+    And ci gives the entry no "egress-node"
+    And ci gives the entry no "links"
+
+  Scenario: A links command without the nightly is refused
+    Given a content repository whose ci block is '{"with": {"links": "./pubdoc review --automatic --only links"}}'
+    When I run pubrules "sync"
+    Then it fails
+    And stderr mentions "with.links runs on the nightly: add"
+    And stderr mentions "nightly"
+
+
   Scenario: A content repository has no scan to turn on
     Given a content repository whose ci block is '{"jobs": {"sonar": {"events": ["pr"]}}}'
     When I run pubrules "sync"

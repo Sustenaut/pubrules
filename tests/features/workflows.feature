@@ -35,6 +35,7 @@ Feature: The reusable workflows parse as GitHub reads them
       | job-rust-toolchains.yml   |
       | job-service-checks.yml    |
       | job-service-terraform.yml |
+      | job-doc-links.yml         |
       | job-service-tests.yml     |
 
   Scenario Outline: An entry workflow ends in the one check a ruleset requires
