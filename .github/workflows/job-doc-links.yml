@@ -121,10 +121,23 @@ jobs:
           wheel="$RUNNER_TEMP/pubint-$PUBINT_VERSION-py3-none-any.whl"
           curl -fsSL --proto "=https" --proto-redir "=https" --retry 3 -o "$wheel" \
             "https://github.com/Sustenaut/integrations/releases/download/v$PUBINT_VERSION/pubint-$PUBINT_VERSION-py3-none-any.whl"
-          echo "$PUBINT_SHA256  $wheel" | sha256sum -c -
+          # Everything it installs, by sha256, binary wheels only: pubint's wheel, and
+          # fastavro (its storage-sink extra, which writes the Avro file; it needs nothing
+          # else), the version integrations' own lock tests, for CPython 3.12 to 3.14 on
+          # x86-64 and arm64 Linux.
+          cat > "$RUNNER_TEMP/pubint-requirements.txt" <<EOF
+          pubint[storage-sink] @ file://$wheel --hash=sha256:$PUBINT_SHA256
+          fastavro==1.12.1 \
+              --hash=sha256:44cbff7518901c91a82aab476fcab13d102e4999499df219d481b9e15f61af34 \
+              --hash=sha256:089e155c0c76e0d418d7e79144ce000524dd345eab3bc1e9c5ae69d500f71b14 \
+              --hash=sha256:0714b285160fcd515eb0455540f40dd6dac93bdeacdb03f24e8eac3d8aa51f8d \
+              --hash=sha256:780476c23175d2ae457c52f45b9ffa9d504593499a36cd3c1929662bf5b7b14b \
+              --hash=sha256:3616e2f0e1c9265e92954fa099db79c6e7817356d3ff34f4bcc92699ae99697c \
+              --hash=sha256:ed924233272719b5d5a6a0b4d80ef3345fc7e84fc7a382b6232192a9112d38a6
+          EOF
           python -m venv "$RUNNER_TEMP/pubint"
-          # storage-sink brings fastavro, which the facts' Avro file is written with.
-          "$RUNNER_TEMP/pubint/bin/pip" install --quiet --only-binary ':all:' "pubint[storage-sink] @ file://$wheel"
+          "$RUNNER_TEMP/pubint/bin/pip" install --quiet --require-hashes --only-binary ':all:' \
+            -r "$RUNNER_TEMP/pubint-requirements.txt"
           "$RUNNER_TEMP/pubint/bin/integrations" doc-link-checks "$RUNNER_TEMP/doc-links.jsonl" \
             --repository "$GITHUB_REPOSITORY" --tenant "$FACTS_TENANT" \
             --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
