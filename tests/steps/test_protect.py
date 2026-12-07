@@ -13,11 +13,19 @@ from __future__ import annotations
 import json
 import subprocess
 
-from github_worlds import recorded, world, written
+import pytest
+from github_worlds import recorded, usually, world, written
 from pubtest.steps.integrations import asked, tape, wrote_nothing
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from pubrules import protect
+
+
+@pytest.fixture(autouse=True)
+def scanning_on(ctx):
+    """A repository protect meets already has secret scanning and push protection on, unless a
+    Given says otherwise; a new one in the test org has them off."""
+    usually(ctx, security_and_analysis={"secret_scanning": "enabled", "secret_scanning_push_protection": "enabled"})
 
 scenarios("protect.feature")
 

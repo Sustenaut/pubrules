@@ -45,10 +45,22 @@ def written(ctx, slug) -> None:
     ctx.github_written = {*getattr(ctx, "github_written", set()), slug}
 
 
+def usually(ctx, **settings) -> None:
+    """Settings each public repository of the scenario has unless a Given says otherwise: what
+    a feature takes for granted that a new repository in the test org lacks."""
+    ctx.github_usual = {**getattr(ctx, "github_usual", {}), **settings}
+
+
 def declare_worlds(ctx, request) -> None:
-    """Declare each repository the Givens built, once, before the first When."""
+    """Declare each repository the Givens built, once, before the first When, each public one
+    with the scenario's usual settings (`usually`) where its Givens set none."""
     unmade = getattr(ctx, "github_written", set())
+    usual = getattr(ctx, "github_usual", {})
     for slug, built in worlds(ctx).items():
+        settings = built.setdefault("settings", {})
+        if settings.get("visibility", "public") == "public":
+            for key, value in usual.items():
+                settings.setdefault(key, value)
         if slug not in unmade:
             declare(ctx, slug, built, request)
     ctx.github_worlds = {}
