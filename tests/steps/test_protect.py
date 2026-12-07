@@ -164,20 +164,27 @@ def no_ruleset(ctx, slug):
     world(ctx, slug)["rulesets"] = []
 
 
+def _with_tag_ruleset(ctx, slug, ruleset):
+    """The ruleset and pubrules' tag ruleset, whose GitHub Actions bypass needs Actions on."""
+    built = world(ctx, slug)
+    built["rulesets"] = [ruleset, protect.tag_ruleset()]
+    built.setdefault("settings", {})["actions"] = True
+
+
 @given(parsers.parse('GitHub has the ruleset "{name}" in "{slug}" requiring "{checks}"'))
 def has_ruleset(ctx, name, slug, checks):
-    world(ctx, slug)["rulesets"] = [{**protect.ruleset(_checks(checks)), "name": name}, protect.tag_ruleset()]
+    _with_tag_ruleset(ctx, slug, {**protect.ruleset(_checks(checks)), "name": name})
 
 
 @given(parsers.parse('GitHub has pubrules\' ruleset in "{slug}" requiring "{checks}"'))
 def has_pubrules_ruleset(ctx, slug, checks):
-    world(ctx, slug)["rulesets"] = [protect.ruleset(_checks(checks)), protect.tag_ruleset()]
+    _with_tag_ruleset(ctx, slug, protect.ruleset(_checks(checks)))
 
 
 @given(parsers.parse('GitHub has pubrules\' ruleset in "{slug}" requiring "{checks}", '
                      'without the merge queue'))
 def has_unqueued_ruleset(ctx, slug, checks):
-    world(ctx, slug)["rulesets"] = [protect.ruleset(_checks(checks), False), protect.tag_ruleset()]
+    _with_tag_ruleset(ctx, slug, protect.ruleset(_checks(checks), False))
 
 
 @given(parsers.parse('GitHub has only main\'s ruleset in "{slug}" requiring "{checks}"'))
