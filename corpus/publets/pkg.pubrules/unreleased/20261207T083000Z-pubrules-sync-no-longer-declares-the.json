@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "pubrules sync no longer declares the data reader's client id DATA_APP_CLIENT_ID under other_secrets in integrations.json, which the integrations scan's github.app-token covers since v0.18.0, and takes out the entry earlier releases wrote (one worded otherwise stays), so the nightly's sync clears it from every repository"
-}
