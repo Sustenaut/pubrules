@@ -34,8 +34,11 @@ DEPENDENCIES = {"actions", "astral-sh", "bitwarden", "docker", "google", "google
 
 # pub is a pubrules tool, like pubrel, so `pubrules new` names where it comes from.
 # pubrules' own CI, which it does not ship to anyone, runs the integrations scan.
+# The nightly link check writes its facts with integrations' release wheel, which it
+# downloads from that repository's releases by version and sha256.
 TOOLS = {("src/pubrules/new.py", "Sustenaut/publet"),
-         (".github/workflows/integrations.yml", "Sustenaut/integrations")}
+         (".github/workflows/integrations.yml", "Sustenaut/integrations"),
+         (".github/workflows/job-doc-links.yml", "Sustenaut/integrations")}
 ALLOWED = TOOLS
 
 

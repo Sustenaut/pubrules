@@ -1358,3 +1358,15 @@ def tests_checkout_depth():
     assert inputs["fetch-depth"]["default"] == 1 and inputs["fetch-depth"]["type"] == "number"
     checkout = next(s for s in job["jobs"]["tests"]["steps"] if str(s.get("uses", "")).startswith("actions/checkout"))
     assert checkout["with"]["fetch-depth"] == "${{ inputs.fetch-depth }}"
+
+
+@then(parsers.parse('ci grants the entry the permissions "{permissions}"'))
+def ci_grants(repo, permissions):
+    granted = calling(repo)["permissions"]
+    assert granted == dict(p.split(": ") for p in permissions.split(", ")), granted
+
+
+@then(parsers.parse('the entry grants its "{job}" job the permissions "{permissions}"'))
+def entry_grants(repo, parsed_entry, job, permissions):
+    granted = the_entry(repo, parsed_entry)["jobs"][job]["permissions"]
+    assert granted == dict(p.split(": ") for p in permissions.split(", ")), granted
