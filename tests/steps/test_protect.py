@@ -173,10 +173,9 @@ def no_ruleset(ctx, slug):
 
 
 def _with_tag_ruleset(ctx, slug, ruleset):
-    """The ruleset and pubrules' tag ruleset, whose GitHub Actions bypass needs Actions on."""
-    built = world(ctx, slug)
-    built["rulesets"] = [ruleset, protect.tag_ruleset()]
-    built.setdefault("settings", {})["actions"] = True
+    """The ruleset and pubrules' tag ruleset. Its GitHub Actions bypass needs Actions on for
+    every repository of the test org (an org setting), not a repository's own switch."""
+    world(ctx, slug)["rulesets"] = [ruleset, protect.tag_ruleset()]
 
 
 @given(parsers.parse('GitHub has the ruleset "{name}" in "{slug}" requiring "{checks}"'))
