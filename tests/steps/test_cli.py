@@ -127,8 +127,14 @@ def built_wheel(tmp_path):
     # from an earlier build, which can hide a file the globs no longer match.
     import subprocess
     copy = tmp_path / "source"
-    shutil.copytree(SOURCE, copy, ignore=shutil.ignore_patterns(
-        ".git", ".venv", "build", "dist", "*.egg-info", "__pycache__"))
+    # Nor what a run writes while this copies, in parallel with the other tests: the
+    # coverage files (coverage/, .coverage*), which come and go under it, and the caches.
+    anywhere = shutil.ignore_patterns(".git", ".venv", "build", "dist", "*.egg-info", "__pycache__",
+                                      ".coverage*", ".pytest_cache", ".ruff_cache")
+
+    def volatile(where, names):
+        return anywhere(where, names) | ({"coverage"} & set(names) if Path(where) == SOURCE else set())
+    shutil.copytree(SOURCE, copy, ignore=volatile)
     subprocess.run([sys.executable, "-m", "pip", "wheel", "--quiet", "--no-deps",
                     str(copy), "-w", str(tmp_path)], check=True)
     return next(tmp_path.glob("pubrules-*.whl"))
