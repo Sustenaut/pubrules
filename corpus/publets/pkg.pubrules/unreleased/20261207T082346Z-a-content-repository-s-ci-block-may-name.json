@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "A content repository's ci block may name a nightly links command (with.links): the job job-doc-links.yml runs it on the nightly, out through the home node the repository has attached (its variable EGRESS_NODE), joining the tailnet with TS_EGRESS_OAUTH_SECRET, and keeps what it writes to FACTS as the doc-links artifact"
+}
