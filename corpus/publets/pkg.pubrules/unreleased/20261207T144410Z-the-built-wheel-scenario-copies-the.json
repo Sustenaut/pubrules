@@ -1,0 +1,4 @@
+{
+  "category": "internal",
+  "change": "The built-wheel scenario copies the source without coverage/, where the other test workers add and remove data files while it copies; a file gone mid-copy failed the release PR's functional job"
+}
