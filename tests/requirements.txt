@@ -9,7 +9,7 @@ PyYAML==6.0.3
 # GitHub through integrations.clients.gh (pubrules depends on it).
 # with what recording needs: the recorder app's token (github-app) and the test
 # org's secrets, sealed (testing).
-pubint[github-app,testing]==0.26.1
+pubint[github-app,testing]==0.26.2
 coverage==7.16.2
 # The steps and plugin the suite runs with, as every suite gets them.
-pubtestrules==0.8.5
+pubtestrules==0.8.6
