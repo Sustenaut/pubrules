@@ -98,9 +98,17 @@ def no_queue(built):
 APP = 5925482
 
 
-@when(parsers.parse("I build the tag ruleset for the release app {app:d}"), target_fixture="built")
+@when(parsers.parse("I build the tag ruleset for the release app {app}"), target_fixture="built")
 def build_tags(app):
-    return protect.tag_ruleset(app)
+    try:
+        return protect.tag_ruleset(json.loads(app.replace("None", "null")))
+    except ValueError as refused:
+        return refused
+
+
+@then(parsers.parse('it is refused because no "release_app" is named'))
+def tags_refused(built):
+    assert isinstance(built, ValueError) and 'no "release_app" is named' in str(built), built
 
 
 @then(parsers.parse('it targets the tags "{pattern}"'))

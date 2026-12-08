@@ -25,6 +25,17 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
     And it blocks creating, moving and deleting them
     And only app 5925482 may bypass it
 
+  Scenario Outline: The tag ruleset is never built without a release app
+    When I build the tag ruleset for the release app <app>
+    Then it is refused because no "release_app" is named
+
+    Examples:
+      | app   |
+      | None  |
+      | 0     |
+      | true  |
+      | "1"   |
+
   Scenario: A repository's protect block names the release app its tags let through
     Given the working directory is a clone of "o/site" whose pubrules.json requires "ci / passed"
     And its pubrules.json's protect block is {"checks": ["ci / passed"], "release_app": 5925482}

@@ -84,16 +84,19 @@ def base(name: str = "ruleset.json") -> dict:
     return json.loads(resources.files("pubrules").joinpath(name).read_text(encoding="utf-8"))
 
 
-def tag_ruleset(release_app: int) -> dict:
-    """The ruleset a repository's release tags carry, which only its release app bypasses."""
-    out = base("tag-ruleset.json")
-    out["bypass_actors"] = [{"actor_id": release_app, "actor_type": "Integration", "bypass_mode": "always"}]
-    return out
-
-
 NO_RELEASE_APP = ('tags are kept but no "release_app" is named: GitHub takes no other bypass for '
                   'the tag ruleset, so name the app whose token pushes release tags, or set '
                   '"tags": false')
+
+
+def tag_ruleset(release_app: int) -> dict:
+    """The ruleset a repository's release tags carry, which only its release app bypasses.
+    Without an app's id it refuses, since GitHub would take a ruleset nobody may pass."""
+    if isinstance(release_app, bool) or not isinstance(release_app, int) or release_app < 1:
+        raise ValueError(NO_RELEASE_APP)
+    out = base("tag-ruleset.json")
+    out["bypass_actors"] = [{"actor_id": release_app, "actor_type": "Integration", "bypass_mode": "always"}]
+    return out
 
 
 def ruleset(checks: list[str], queue: bool = True) -> dict:
