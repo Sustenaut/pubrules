@@ -93,9 +93,14 @@ def no_queue(built):
     assert "merge_queue" not in {r["type"] for r in built["rules"]}
 
 
-@when("I build the tag ruleset", target_fixture="built")
-def build_tags():
-    return protect.tag_ruleset()
+# The release app a recorded scenario names: the test org's recorder app, installed in
+# SustenautTest, since GitHub takes as a ruleset's bypass actor only an app installed there.
+APP = 5925482
+
+
+@when(parsers.parse("I build the tag ruleset for the release app {app:d}"), target_fixture="built")
+def build_tags(app):
+    return protect.tag_ruleset(app)
 
 
 @then(parsers.parse('it targets the tags "{pattern}"'))
@@ -109,10 +114,10 @@ def blocks_tags(built):
     assert {r["type"] for r in built["rules"]} == {"creation", "update", "deletion"}
 
 
-@then("only GitHub Actions may bypass it")
-def actions_bypass(built):
+@then(parsers.parse("only app {app:d} may bypass it"))
+def app_bypass(built, app):
     assert built["bypass_actors"] == [
-        {"actor_id": 15368, "actor_type": "Integration", "bypass_mode": "always"}]
+        {"actor_id": app, "actor_type": "Integration", "bypass_mode": "always"}]
 
 
 def _block(checks, setting):
@@ -123,6 +128,8 @@ def _block(checks, setting):
         block["queue"] = False
     if setting == "with auto-merge":
         block |= {"tags": False, "auto_merge": True}
+    if block.get("tags", True):
+        block["release_app"] = APP
     return {"kind": "service", "protect": block}
 
 
@@ -173,9 +180,8 @@ def no_ruleset(ctx, slug):
 
 
 def _with_tag_ruleset(ctx, slug, ruleset):
-    """The ruleset and pubrules' tag ruleset. Its GitHub Actions bypass needs Actions on for
-    every repository of the test org (an org setting), not a repository's own switch."""
-    world(ctx, slug)["rulesets"] = [ruleset, protect.tag_ruleset()]
+    """The ruleset and pubrules' tag ruleset, which the recorder app bypasses."""
+    world(ctx, slug)["rulesets"] = [ruleset, protect.tag_ruleset(APP)]
 
 
 @given(parsers.parse('GitHub has the ruleset "{name}" in "{slug}" requiring "{checks}"'))
@@ -262,7 +268,7 @@ def sent_ruleset(ctx, slug, checks, old, queue):
 @then(parsers.parse('GitHub was sent the tag ruleset for "{slug}"'))
 def sent_tags(ctx, slug):
     (call,) = _sent(ctx, f"POST repos/{slug}/rulesets", "tag")
-    assert call["body"][1] == protect.tag_ruleset()
+    assert call["body"][1] == protect.tag_ruleset(APP)
 
 
 @then(parsers.parse("GitHub was sent a tag ruleset only app {app:d} may bypass"))
@@ -347,7 +353,7 @@ def scanning_settings(ctx, slug, scanning, push):
 
 @given(parsers.parse('"{slug}"\'s pubrules.json on GitHub says secret_scanning is false, requiring "{check}"'))
 def opt_out(ctx, slug, check):
-    _file(ctx, slug, json.dumps({"kind": "utility", "protect": {"checks": [check], "secret_scanning": False}}))
+    _file(ctx, slug, json.dumps({"kind": "utility", "protect": {"checks": [check], "secret_scanning": False, "release_app": APP}}))
 
 
 def _turned_on(ctx, slug):

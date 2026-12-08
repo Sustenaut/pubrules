@@ -22,7 +22,7 @@ def repos_file(repo, ctx, one, two):
 
 @given(parsers.parse('"{slug}" has a protect block requiring "{check}"'))
 def has_block(ctx, slug, check):
-    text = json.dumps({"kind": "utility", "protect": {"checks": [check]}})
+    text = json.dumps({"kind": "utility", "protect": {"checks": [check], "release_app": 5925482}})
     world(ctx, slug).setdefault("files", {})["pubrules.json"] = text
 
 

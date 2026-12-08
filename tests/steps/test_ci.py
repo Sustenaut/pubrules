@@ -846,6 +846,12 @@ def entry_tags(entry, tags):
     assert entry["release_app"] is None, entry
 
 
+@then(parsers.parse("its entry has tags {tags} and release app {app:d}"))
+def entry_app(entry, tags, app):
+    assert entry["tags"] is (tags == "true"), entry
+    assert entry["release_app"] == app, entry
+
+
 # pubtest's cassettes in the data repository.
 
 

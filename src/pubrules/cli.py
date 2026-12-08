@@ -1092,6 +1092,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--require", action="append", metavar="CHECK",
                    help="a check the named repositories require, instead of their own "
                         "pubrules.json; repeat it")
+    p.add_argument("--release-app", type=int, metavar="ID",
+                   help="with --require, the GitHub App whose token pushes release tags, which "
+                        "alone may bypass the tag ruleset")
     p.add_argument("--no-tags", dest="tags", action="store_false",
                    help="leave out the release tag ruleset, for repositories that release no tags")
     p.add_argument("--no-queue", dest="queue", action="store_false",
@@ -1168,8 +1171,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.repos_file and args.require:
             sys.exit("pubrules protect: --repos takes the place of --require")
         repos_file = confined(args.repos_file, "the --repos file") if args.repos_file else None
+        if args.release_app is not None and not args.require:
+            sys.exit("pubrules protect: --release-app goes with --require; a repository's own "
+                     "pubrules.json names its release_app")
         return protect(args.repos, args.check, args.require, tags=args.tags,
-                       queue=args.queue, repos_file=repos_file)
+                       queue=args.queue, repos_file=repos_file, release_app=args.release_app)
     if args.command == "audit" and args.step:
         if not args.package:
             sys.exit(f"pubrules: audit {args.step} needs --package NAME")

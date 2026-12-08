@@ -19,15 +19,15 @@ repositories carry it comes from a repos file, or from the repositories named on
 command line, and the checks each requires from its own pubrules.json, or `--require CHECK`.
 
 `tag-ruleset.json`, also in the wheel, keeps the release tags (`v*`) to
-CI: nobody may create, move or delete one, and only GitHub Actions, where
-`pubrel tag` runs once a release pull request merges, may bypass it. In
-an organization's repository GitHub refuses the GitHub Actions app as a
-bypass actor, so an organization's repository names its release app with
-`"release_app": ID` in its protect block, and its tags let that app through instead,
-whose token `pubrel tag` uses there. A hand-pushed tag cannot release code that CI did
-not pass. A repository that releases no tags goes without it: `"tags": false` in its
-block, or `--no-tags`; a content repository's protect block defaults to
-`"tags": false`, and refuses `"tags": true` and `release_app`.
+CI: nobody may create, move or delete one but the repository's release app,
+whose token `pubrel tag` uses once a release pull request merges. GitHub
+refuses the GitHub Actions app as a bypass actor, so a repository whose tags
+are kept names its release app with `"release_app": ID` in its protect block
+(or `--release-app ID` with `--require`), and protect refuses a block that keeps
+tags without one. A hand-pushed tag cannot release code that CI did not pass. A
+repository that releases no tags goes without it: `"tags": false` in its block, or
+`--no-tags`; a content repository's protect block defaults to `"tags": false`, and
+refuses `"tags": true` and `release_app`.
 
 A repository says how it is protected in its own pubrules.json:
 `"protect": {"checks": [...], "tags": false, "queue": false, "auto_merge": true,
@@ -84,14 +84,16 @@ def base(name: str = "ruleset.json") -> dict:
     return json.loads(resources.files("pubrules").joinpath(name).read_text(encoding="utf-8"))
 
 
-def tag_ruleset(release_app: int | None = None) -> dict:
-    """The ruleset a repository's release tags carry: GitHub Actions bypasses it,
-    or the release app its protect block names."""
+def tag_ruleset(release_app: int) -> dict:
+    """The ruleset a repository's release tags carry, which only its release app bypasses."""
     out = base("tag-ruleset.json")
-    if release_app is not None:
-        out["bypass_actors"] = [{"actor_id": release_app, "actor_type": "Integration",
-                                 "bypass_mode": "always"}]
+    out["bypass_actors"] = [{"actor_id": release_app, "actor_type": "Integration", "bypass_mode": "always"}]
     return out
+
+
+NO_RELEASE_APP = ('tags are kept but no "release_app" is named: GitHub takes no other bypass for '
+                  'the tag ruleset, so name the app whose token pushes release tags, or set '
+                  '"tags": false')
 
 
 def ruleset(checks: list[str], queue: bool = True) -> dict:
@@ -229,7 +231,9 @@ def protect(caller: Caller, repo: str, checks: list[str], check: bool,
 
     lines, bad = attempt(branch, repo, check)
     lines = notes + lines
-    if tags:
+    if tags and release_app is None:
+        lines, bad = [*lines, f"{repo}: {NO_RELEASE_APP}"], True
+    elif tags:
         tag_lines, tag_bad = attempt(lambda: bring(caller, repo, tag_ruleset(release_app),
                                                    current(caller, repo, "tag"),
                                                    "its release tags", check), repo, check)
@@ -471,6 +475,8 @@ def entry(repo: str, config: Any, where: str) -> dict:
         bad.append('"tags" is not for a content repository, which has no release tags')
     if content and "release_app" in block:
         bad.append('"release_app" is not for a content repository, which releases nothing')
+    if not content and isinstance(block, dict) and block.get("tags", True) is True and "release_app" not in block:
+        bad.append(NO_RELEASE_APP)
     if bad:
         raise ValueError(f"{where}'s protect block: {'; '.join(bad)}")
     return {"repo": repo, "checks": block["checks"], "tags": block.get("tags", not content),
@@ -535,7 +541,7 @@ def github_caller(app: str = "pubrules") -> Caller:
 
 def run(repos: list[str], check: bool, requires: list[str] | None = None,
         caller: Caller | None = None, tags: bool = True, queue: bool = True,
-        repos_file: Path | None = None) -> int:
+        repos_file: Path | None = None, release_app: int | None = None) -> int:
     """Protect `repos`, each as its own pubrules.json on GitHub says. Given `requires`,
     they require those checks instead. Given `repos_file`, it says which to protect when
     none is named. With neither and no `repos`, this repository, from ./pubrules.json. With `tags` false, no repository gets the tag ruleset;
@@ -549,7 +555,10 @@ def run(repos: list[str], check: bool, requires: list[str] | None = None,
         bad = [r for r in repos if not REPO.fullmatch(r)]
         if bad:
             sys.exit(f"pubrules protect: {', '.join(bad)} is not OWNER/NAME")
-        entries = [{"repo": r, "checks": requires} for r in repos]
+        if tags and release_app is None:
+            sys.exit("pubrules protect: --require keeps release tags, so name the release app "
+                     "with --release-app ID, or leave the tag ruleset out with --no-tags")
+        entries = [{"repo": r, "checks": requires, "release_app": release_app} for r in repos]
     else:
         bad = [r for r in repos if not REPO.fullmatch(r)]
         if bad:
