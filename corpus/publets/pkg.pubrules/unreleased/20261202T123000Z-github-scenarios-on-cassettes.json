@@ -1,0 +1,4 @@
+{
+  "category": "internal",
+  "change": "The protect, repos, ci pins and nightly pins scenarios declare what GitHub holds (tests/github_worlds.py, integrations' `declare`) and are recorded and replayed under pubtest's harness (pubrules.json pubtest.cassettes, cassettes in Sustenaut/pubrules-data); their stand-in gh is gone. What protect sent is read from the cassette (pubtest's `asked` and `wrote_nothing`), a GitHub refusal is pubtest's fault on the recorded call, and their repositories' owner is \"o\""
+}

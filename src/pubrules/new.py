@@ -223,7 +223,7 @@ def run(root: Path, name: str, tag: str, description: str, *, owner: str | None 
         from .cli import lock as lock_requirements  # noqa: PLC0415
         lock_requirements(root)
 
-    block = json.dumps({"checks": CHECKS})
+    block = json.dumps({"checks": CHECKS, "release_app": "@"}).replace('"@"', "<your release app's id>")
     print(f"""
 {name} is ready: every file the standard asks for, a release key, and a
 crate that passes every check. Next:
@@ -233,8 +233,8 @@ crate that passes every check. Next:
   git add -A && git commit -m "{name}: a new pub* package" && git push
 
 Then add a protect block to pubrules.json, which says how {owner}/{name} is
-protected (in an organization, add its release app's id too, as
-"release_app"):
+protected, with the id of the GitHub App that pushes its release tags (only that
+app may):
 
   "protect": {block}
 

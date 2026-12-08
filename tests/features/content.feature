@@ -116,7 +116,7 @@ Feature: A content repository is one pubrules neither releases nor deploys
       | {"checks": ["ci / passed"], "tags": true}           | "tags" is not for a content repository                     |
       | {"checks": ["ci / passed"], "release_app": 12345}   | "release_app" is not for a content repository              |
 
-  Scenario: Another kind's protect block still defaults to release tags
-    Given a service repository whose protect block is {"checks": ["ci / passed"]}
+  Scenario: Another kind's protect block still defaults to release tags, let through by its release app
+    Given a service repository whose protect block is {"checks": ["ci / passed"], "release_app": 5925482}
     When I read its protect entry
-    Then its entry has tags true and no release app
+    Then its entry has tags true and release app 5925482

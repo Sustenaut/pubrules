@@ -428,10 +428,10 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     And the file ".github/workflows/ci.yml" does not include "Written by `pubrules sync`"
 
   Scenario: The tools a Rust repository lists reach its functional job
-    Given a Rust repository whose ci block is '{"tools": [{"crate": "some-cli", "git": "https://github.com/example-org/some-cli", "tag": "v1.2.3"}]}'
+    Given a Rust repository whose ci block is '{"tools": [{"crate": "some-cli", "git": "https://github.com/o/some-cli", "tag": "v1.2.3"}]}'
     When I run pubrules "sync"
     Then it succeeds
-    And ci gives the entry "tools" "[{"crate": "some-cli", "git": "https://github.com/example-org/some-cli", "tag": "v1.2.3"}]"
+    And ci gives the entry "tools" "[{"crate": "some-cli", "git": "https://github.com/o/some-cli", "tag": "v1.2.3"}]"
     And the entry gives its "functional" job "tools" "${{ inputs.tools }}"
     And the entry gives its "gates" job no "tools"
 
@@ -597,8 +597,8 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
       | job-review.yml  |
 
   Scenario: pins moves a tool to the latest release of its git repository
-    Given a Rust repository whose ci block is '{"tools": [{"crate": "some-cli", "git": "https://github.com/example-org/some-cli.git", "tag": "v1.2.3"}]}'
-    And the latest release of "example-org/some-cli" is "v1.3.0"
+    Given a Rust repository whose ci block is '{"tools": [{"crate": "some-cli", "git": "https://github.com/o/some-cli.git", "tag": "v1.2.3"}]}'
+    And the latest release of "o/some-cli" is "v1.3.0"
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
     And it prints "pubrules.json: ci.tools some-cli v1.2.3 -> v1.3.0"
@@ -607,8 +607,8 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     And the file ".github/workflows/ci.yml" does not include "v1.2.3"
 
   Scenario: pins leaves a tool already at its latest release
-    Given a Rust repository whose ci block is '{"tools": [{"crate": "some-cli", "git": "https://github.com/example-org/some-cli", "tag": "v1.3.0"}]}'
-    And the latest release of "example-org/some-cli" is "v1.3.0"
+    Given a Rust repository whose ci block is '{"tools": [{"crate": "some-cli", "git": "https://github.com/o/some-cli", "tag": "v1.3.0"}]}'
+    And the latest release of "o/some-cli" is "v1.3.0"
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
     And the file "pubrules.json" includes "v1.3.0"
@@ -616,7 +616,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
 
   Scenario Outline: pins leaves a tool whose latest release it cannot trust, and warns
     Given a Rust repository whose ci block is '{"tools": [{"crate": "some-cli", "git": "<git>", "tag": "v1.2.3"}]}'
-    And the latest release of "example-org/some-cli" is "<latest>"
+    And the latest release of "o/some-cli" is "<latest>"
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
     And stderr mentions "so some-cli stays at v1.2.3"
@@ -624,9 +624,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
 
     Examples:
       | git                                         | latest      |
-      | https://github.com/example-org/missing      | v1.3.0      |
-      | https://github.com/example-org/some-cli     | v1; rm -rf  |
-      | https://git.example.eu/example-org/some-cli | v1.3.0      |
+      | https://github.com/o/missing      | v1.3.0      |
+      | https://github.com/o/some-cli     | v1; rm -rf  |
+      | https://git.example.eu/o/some-cli | v1.3.0      |
 
   Scenario Outline: A tool pubrules cannot install stops sync with a message
     Given a Rust repository whose ci block is '<ci>'
@@ -1017,7 +1017,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
 
   Scenario Outline: sync --check takes the checks the generated CI reports in the merge queue
     Given a <language> repository whose ci block is '<ci>'
-    And pubrules.json's protect block is {"checks": [<checks>]}
+    And pubrules.json's protect block is {"checks": [<checks>], "release_app": 5925482}
     When I run pubrules "sync"
     And I run pubrules "sync"
     And I run pubrules "sync" "--check"
@@ -1033,7 +1033,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
 
   Scenario Outline: sync --check refuses SonarCloud Code Analysis where the merge queue skips the scan
     Given a <language> repository whose ci block is '{}'
-    And pubrules.json's protect block is {"checks": ["ci / passed", "SonarCloud Code Analysis"]}
+    And pubrules.json's protect block is {"checks": ["ci / passed", "SonarCloud Code Analysis"], "release_app": 5925482}
     When I run pubrules "sync"
     And I run pubrules "sync"
     And I run pubrules "sync" "--check"
@@ -1049,7 +1049,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
 
   Scenario: sync --check refuses SonarCloud Code Analysis for a crate too, whose queue never scans
     Given a Rust repository whose ci block is '{}'
-    And pubrules.json's protect block is {"checks": ["ci / passed", "SonarCloud Code Analysis"]}
+    And pubrules.json's protect block is {"checks": ["ci / passed", "SonarCloud Code Analysis"], "release_app": 5925482}
     When I run pubrules "sync"
     And I run pubrules "sync"
     And I run pubrules "sync" "--check"
@@ -1070,7 +1070,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
 
   Scenario: sync --check takes SonarCloud Code Analysis with no merge queue, where the pull request's run scans
     Given a Python repository whose ci block is '{}'
-    And pubrules.json's protect block is {"checks": ["ci / passed", "SonarCloud Code Analysis"], "queue": false}
+    And pubrules.json's protect block is {"checks": ["ci / passed", "SonarCloud Code Analysis"], "queue": false, "release_app": 5925482}
     When I run pubrules "sync"
     And I run pubrules "sync"
     And I run pubrules "sync" "--check"
@@ -1078,7 +1078,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
 
   Scenario: sync --check refuses a check no workflow reports
     Given a Python repository whose ci block is '{}'
-    And pubrules.json's protect block is {"checks": ["ci / passed", "build"]}
+    And pubrules.json's protect block is {"checks": ["ci / passed", "build"], "release_app": 5925482}
     When I run pubrules "sync"
     Then it fails
     And stderr mentions "protect.checks: build: no workflow that runs on merge_group reports it, so the merge queue would wait for it forever"
@@ -1087,7 +1087,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
 
   Scenario: sync --check takes a hand-written workflow's check when it runs in the merge queue
     Given a Python repository whose ci block is '{}'
-    And pubrules.json's protect block is {"checks": ["ci / passed", "hosting / passed"]}
+    And pubrules.json's protect block is {"checks": ["ci / passed", "hosting / passed"], "release_app": 5925482}
     And the workflow "hosting.yml" has the job "hosting / passed" on "pull_request, merge_group"
     When I run pubrules "sync"
     And I run pubrules "sync"
@@ -1096,7 +1096,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
 
   Scenario: sync --check refuses a hand-written workflow's check when it does not run in the merge queue
     Given a Python repository whose ci block is '{}'
-    And pubrules.json's protect block is {"checks": ["ci / passed", "hosting / passed"]}
+    And pubrules.json's protect block is {"checks": ["ci / passed", "hosting / passed"], "release_app": 5925482}
     And the workflow "hosting.yml" has the job "hosting / passed" on "pull_request"
     When I run pubrules "sync"
     And I run pubrules "sync"
@@ -1106,7 +1106,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
 
   Scenario: sync --check takes a check under the prefix of a job that calls a reusable workflow
     Given a Python repository whose ci block is '{}'
-    And pubrules.json's protect block is {"checks": ["ci / passed", "integrations / scan"]}
+    And pubrules.json's protect block is {"checks": ["ci / passed", "integrations / scan"], "release_app": 5925482}
     And the workflow "integrations.yml" calls "example-org/integrations/.github/workflows/scan.yml@v1" as "integrations" on "pull_request, merge_group"
     When I run pubrules "sync"
     And I run pubrules "sync"

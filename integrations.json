@@ -9,6 +9,13 @@
       "mode": "required"
     },
     {
+      "plugin": "bitwarden.secrets",
+      "paths": [
+        "with-secrets.json"
+      ],
+      "mode": "required"
+    },
+    {
       "plugin": "cloudflare.pages",
       "paths": [
         "src/pubrules/hosting.py"

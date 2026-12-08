@@ -7,7 +7,9 @@ pytest-xdist==3.8.0
 hypothesis==6.170.5
 PyYAML==6.0.3
 # GitHub through integrations.clients.gh (pubrules depends on it).
-pubint==0.23.7
+# with what recording needs: the recorder app's token (github-app) and the test
+# org's secrets, sealed (testing).
+pubint[github-app,testing]==0.26.2
 coverage==7.16.2
 # The steps and plugin the suite runs with, as every suite gets them.
-pubtestrules==0.8.4
+pubtestrules==0.8.7

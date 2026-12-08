@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "protect: GitHub refuses the GitHub Actions app as a tag ruleset's bypass actor, in every organization and plan, so the tag ruleset no longer names it. A protect block that keeps tags must name its release_app (sync --check and protect refuse one that doesn't), and --require takes --release-app ID or --no-tags. pubrules.api.tag_ruleset takes the release app's id, no longer optional."
+}

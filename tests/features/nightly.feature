@@ -87,61 +87,61 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     And ".github/workflows/deploy.yml" uses "Sustenaut"'s pubrules action "cache" at "main"
 
   Scenario: pins moves another repository's workflow to its latest release, by its tag's commit
-    Given "example-org/somefleet" releases "v0.2.0"
-    And a file ".github/workflows/nightly.yml" holding "    uses: example-org/somefleet/.github/workflows/nightly.yml@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.1.0"
+    Given "o/somefleet" releases "v0.2.0"
+    And a file ".github/workflows/nightly.yml" holding "    uses: o/somefleet/.github/workflows/nightly.yml@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.1.0"
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
-    And it prints "nightly.yml: example-org/somefleet 0.1.0 -> 0.2.0"
-    And ".github/workflows/nightly.yml" pins "example-org/somefleet" to the commit of "v0.2.0"
+    And it prints "nightly.yml: o/somefleet 0.1.0 -> 0.2.0"
+    And ".github/workflows/nightly.yml" pins "o/somefleet" to the commit of "v0.2.0"
 
   Scenario: pins moves another repository's current pin by tag to the tag's commit
-    Given "example-org/somefleet" releases "v0.2.0"
-    And a file ".github/workflows/board.yml" holding "    uses: example-org/somefleet/.github/workflows/board.yml@v0.2.0"
+    Given "o/somefleet" releases "v0.2.0"
+    And a file ".github/workflows/board.yml" holding "    uses: o/somefleet/.github/workflows/board.yml@v0.2.0"
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
-    And it prints "board.yml: example-org/somefleet 0.2.0 pinned to"
-    And ".github/workflows/board.yml" pins "example-org/somefleet" to the commit of "v0.2.0"
+    And it prints "board.yml: o/somefleet 0.2.0 pinned to"
+    And ".github/workflows/board.yml" pins "o/somefleet" to the commit of "v0.2.0"
 
   Scenario: pins leaves another repository's workflow whose latest release it cannot read, and warns
-    Given "example-org/somefleet" releases "main"
-    And a file ".github/workflows/nightly.yml" holding "    uses: example-org/somefleet/.github/workflows/nightly.yml@v0.1.0"
+    Given "o/somefleet" releases "main"
+    And a file ".github/workflows/nightly.yml" holding "    uses: o/somefleet/.github/workflows/nightly.yml@v0.1.0"
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
-    And stderr mentions "no latest release of example-org/somefleet to read"
+    And stderr mentions "no latest release of o/somefleet to read"
     And the file ".github/workflows/nightly.yml" includes "nightly.yml@v0.1.0"
 
   Scenario: pins moves another repository's workflow pinned to a branch to its latest release, once it has one
-    Given "example-org/somescan" releases "v0.17.0"
-    And a file ".github/workflows/integrations.yml" holding "    uses: example-org/somescan/.github/workflows/scan.yml@535f06d2ca3dc14b386245c03c0af0a30cf82128 # main"
+    Given "o/somescan" releases "v0.17.0"
+    And a file ".github/workflows/integrations.yml" holding "    uses: o/somescan/.github/workflows/scan.yml@535f06d2ca3dc14b386245c03c0af0a30cf82128 # main"
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
-    And it prints "integrations.yml: example-org/somescan main -> 0.17.0"
-    And ".github/workflows/integrations.yml" pins "example-org/somescan" to the commit of "v0.17.0"
+    And it prints "integrations.yml: o/somescan main -> 0.17.0"
+    And ".github/workflows/integrations.yml" pins "o/somescan" to the commit of "v0.17.0"
 
   Scenario: pins leaves a branch pin of a repository that has no release yet, without a warning
-    Given "example-org/somescan" releases "main"
-    And a file ".github/workflows/integrations.yml" holding "    uses: example-org/somescan/.github/workflows/scan.yml@535f06d2ca3dc14b386245c03c0af0a30cf82128 # main"
+    Given "o/somescan" releases "main"
+    And a file ".github/workflows/integrations.yml" holding "    uses: o/somescan/.github/workflows/scan.yml@535f06d2ca3dc14b386245c03c0af0a30cf82128 # main"
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
-    And stderr does not mention "example-org/somescan"
+    And stderr does not mention "o/somescan"
     And the file ".github/workflows/integrations.yml" includes "scan.yml@535f06d2ca3dc14b386245c03c0af0a30cf82128 # main"
 
   Scenario: pins brings integrations.json to the shape of the integrations release it moves the scan to
-    Given "example-org/integrations" releases "v0.20.0", whose migrate command writes version 2
-    And a file ".github/workflows/integrations.yml" holding "    uses: example-org/integrations/.github/workflows/scan.yml@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.19.0"
+    Given "o/integrations" releases "v0.20.0", whose migrate command writes version 2
+    And a file ".github/workflows/integrations.yml" holding "    uses: o/integrations/.github/workflows/scan.yml@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.19.0"
     And a file "integrations.json" holding "{"uses": []}"
     And the day is "2026-12-31"
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
-    And it prints "integrations.yml: example-org/integrations 0.19.0 -> 0.20.0"
+    And it prints "integrations.yml: o/integrations 0.19.0 -> 0.20.0"
     And it prints "integrations.json: migrated by integrations 0.20.0, with exceptions until 2026-12-31 for programs run outside Caller.run"
     And the JSON in "integrations.json" has "version" equal to "2"
     And the JSON in "integrations.json" has "outside_caller.0.until" equal to "2026-12-31"
     And the migrate command was given no token
 
   Scenario: pins brings integrations.json along when the scan leaves a branch's commit for a release
-    Given "example-org/integrations" releases "v0.20.0", whose migrate command writes version 2
-    And a file ".github/workflows/integrations.yml" holding "    uses: example-org/integrations/.github/workflows/scan.yml@535f06d2ca3dc14b386245c03c0af0a30cf82128 # main"
+    Given "o/integrations" releases "v0.20.0", whose migrate command writes version 2
+    And a file ".github/workflows/integrations.yml" holding "    uses: o/integrations/.github/workflows/scan.yml@535f06d2ca3dc14b386245c03c0af0a30cf82128 # main"
     And a file "integrations.json" holding "{"uses": []}"
     And the day is "2026-12-01"
     When I run pubrules "pins" "--no-lock"
@@ -149,8 +149,8 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     And the JSON in "integrations.json" has "version" equal to "2"
 
   Scenario: pins excepts nothing once the last day for exceptions is past
-    Given "example-org/integrations" releases "v0.20.0", whose migrate command writes version 2
-    And a file ".github/workflows/integrations.yml" holding "    uses: example-org/integrations/.github/workflows/scan.yml@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.19.0"
+    Given "o/integrations" releases "v0.20.0", whose migrate command writes version 2
+    And a file ".github/workflows/integrations.yml" holding "    uses: o/integrations/.github/workflows/scan.yml@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.19.0"
     And a file "integrations.json" holding "{"uses": []}"
     And the day is "2027-01-01"
     When I run pubrules "pins" "--no-lock"
@@ -163,18 +163,18 @@ Feature: The nightly keeps every pub* repository current, through a pull request
       """
 
   Scenario: pins leaves integrations.json to a release with no migrate command, and notes it
-    Given "example-org/integrations" releases "v0.19.1", with no migrate command
-    And a file ".github/workflows/integrations.yml" holding "    uses: example-org/integrations/.github/workflows/scan.yml@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.19.0"
+    Given "o/integrations" releases "v0.19.1", with no migrate command
+    And a file ".github/workflows/integrations.yml" holding "    uses: o/integrations/.github/workflows/scan.yml@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.19.0"
     And a file "integrations.json" holding "{"uses": []}"
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
-    And it prints "integrations.yml: example-org/integrations 0.19.0 -> 0.19.1"
+    And it prints "integrations.yml: o/integrations 0.19.0 -> 0.19.1"
     And stderr mentions "pubrules: note: integrations.json stays as it is: integrations 0.19.1 has no migrate command"
     And the file "integrations.json" holds "{"uses": []}"
 
   Scenario: pins leaves integrations.json as it was when migrate fails, and warns
-    Given "example-org/integrations" releases "v0.20.0", whose migrate command fails after writing
-    And a file ".github/workflows/integrations.yml" holding "    uses: example-org/integrations/.github/workflows/scan.yml@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.19.0"
+    Given "o/integrations" releases "v0.20.0", whose migrate command fails after writing
+    And a file ".github/workflows/integrations.yml" holding "    uses: o/integrations/.github/workflows/scan.yml@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.19.0"
     And a file "integrations.json" holding "{"uses": []}"
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
@@ -182,8 +182,8 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     And the file "integrations.json" holds "{"uses": []}"
 
   Scenario: pins leaves an integrations.json that is at the release's shape
-    Given "example-org/integrations" releases "v0.20.0", whose migrate command changes nothing
-    And a file ".github/workflows/integrations.yml" holding "    uses: example-org/integrations/.github/workflows/scan.yml@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.19.0"
+    Given "o/integrations" releases "v0.20.0", whose migrate command changes nothing
+    And a file ".github/workflows/integrations.yml" holding "    uses: o/integrations/.github/workflows/scan.yml@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.19.0"
     And a file "integrations.json" holding "{"version": 2, "uses": []}"
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
@@ -191,15 +191,15 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     And the file "integrations.json" holds "{"version": 2, "uses": []}"
 
   Scenario: A repository with no integrations.json has nothing to migrate
-    Given "example-org/integrations" releases "v0.20.0", whose migrate command writes version 2
-    And a file ".github/workflows/integrations.yml" holding "    uses: example-org/integrations/.github/workflows/scan.yml@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.19.0"
+    Given "o/integrations" releases "v0.20.0", whose migrate command writes version 2
+    And a file ".github/workflows/integrations.yml" holding "    uses: o/integrations/.github/workflows/scan.yml@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.19.0"
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
     And the file "integrations.json" does not exist
     And stderr does not mention "integrations.json"
 
   Scenario: A scan whose pin does not move migrates nothing
-    Given "example-org/integrations" releases "v0.20.0", whose migrate command writes version 2
+    Given "o/integrations" releases "v0.20.0", whose migrate command writes version 2
     And ".github/workflows/integrations.yml" calls its scan at that release
     And a file "integrations.json" holding "{"uses": []}"
     When I run pubrules "pins" "--no-lock"
@@ -207,62 +207,62 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     And the file "integrations.json" holds "{"uses": []}"
 
   Scenario Outline: A release that cannot be read migrates nothing: <why>
-    Given "example-org/integrations" releases "v0.20.0", whose migrate command writes version 2
+    Given "o/integrations" releases "v0.20.0", whose migrate command writes version 2
     And a file "integrations.json" holding "{"uses": []}"
-    When integrations.json follows "example-org/integrations" to "<version>" at "<commit>"
+    When integrations.json follows "o/integrations" to "<version>" at "<commit>"
     Then the file "integrations.json" holds "{"uses": []}"
     And what it said mentions "<says>"
 
     Examples:
       | why             | version | commit                                   | says                                    |
-      | no such tag     | 0.21.0  | 1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 | example-org/integrations v0.21.0 could not be read |
+      | no such tag     | 0.21.0  | 1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 | o/integrations v0.21.0 could not be read |
       | another commit  | 0.20.0  | 1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 | not the commit pinned, 1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 |
 
   Scenario: sync --check says a branch pin is one the nightly moves once its repository releases, as a warning
     Given a file "pubrules.json" holding "{"kind": "utility"}"
-    And a file ".github/workflows/integrations.yml" holding "    uses: example-org/somescan/.github/workflows/scan.yml@535f06d2ca3dc14b386245c03c0af0a30cf82128 # main"
+    And a file ".github/workflows/integrations.yml" holding "    uses: o/somescan/.github/workflows/scan.yml@535f06d2ca3dc14b386245c03c0af0a30cf82128 # main"
     When I run pubrules "sync" "--check"
-    Then stderr mentions "warning: .github/workflows/integrations.yml: example-org/somescan/.github/workflows/scan.yml is pinned to a commit of main; once example-org/somescan releases, the nightly moves it to its latest release"
+    Then stderr mentions "warning: .github/workflows/integrations.yml: o/somescan/.github/workflows/scan.yml is pinned to a commit of main; once o/somescan releases, the nightly moves it to its latest release"
 
   Scenario: pins moves another repository's action to its latest release, by its tag's commit
-    Given "example-org/somehost" releases "v0.2.0"
-    And a file ".github/workflows/deploy.yml" holding "      - uses: example-org/somehost/actions/docker-build@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.1.0"
+    Given "o/somehost" releases "v0.2.0"
+    And a file ".github/workflows/deploy.yml" holding "      - uses: o/somehost/actions/docker-build@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.1.0"
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
-    And it prints "deploy.yml: example-org/somehost 0.1.0 -> 0.2.0"
-    And the file ".github/workflows/deploy.yml" includes "example-org/somehost/actions/docker-build@"
-    And ".github/workflows/deploy.yml" pins "example-org/somehost" to the commit of "v0.2.0"
+    And it prints "deploy.yml: o/somehost 0.1.0 -> 0.2.0"
+    And the file ".github/workflows/deploy.yml" includes "o/somehost/actions/docker-build@"
+    And ".github/workflows/deploy.yml" pins "o/somehost" to the commit of "v0.2.0"
 
   Scenario: pins moves a pubactions action to pubactions' latest release, as any other repository's
-    Given "Sustenaut/pubactions" releases "v0.2.0"
-    And a file ".github/workflows/ci.yml" holding "      - uses: Sustenaut/pubactions/actions/retry@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.1.0"
+    Given "o/pubactions" releases "v0.2.0"
+    And a file ".github/workflows/ci.yml" holding "      - uses: o/pubactions/actions/retry@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.1.0"
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
-    And it prints "ci.yml: Sustenaut/pubactions 0.1.0 -> 0.2.0"
-    And the file ".github/workflows/ci.yml" includes "Sustenaut/pubactions/actions/retry@"
-    And ".github/workflows/ci.yml" pins "Sustenaut/pubactions" to the commit of "v0.2.0"
+    And it prints "ci.yml: o/pubactions 0.1.0 -> 0.2.0"
+    And the file ".github/workflows/ci.yml" includes "o/pubactions/actions/retry@"
+    And ".github/workflows/ci.yml" pins "o/pubactions" to the commit of "v0.2.0"
 
   Scenario: actions moves a third-party action to its latest release, by its tag's commit
-    Given "example-org/setup-thing" releases "v2.1.0"
-    And the workflow "ci.yml" uses "example-org/setup-thing" and "example-org/setup-thing/restore" at "1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v1.4.0"
+    Given "o/setup-thing" releases "v2.1.0"
+    And the workflow "ci.yml" uses "o/setup-thing" and "o/setup-thing/restore" at "1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v1.4.0"
     When I run pubrules "actions"
     Then it succeeds
-    And it prints ".github/workflows/ci.yml: example-org/setup-thing 1.4.0 -> 2.1.0" once
-    And ".github/workflows/ci.yml" uses "example-org/setup-thing" at the commit of "v2.1.0"
-    And ".github/workflows/ci.yml" uses "example-org/setup-thing/restore" at the commit of "v2.1.0"
+    And it prints ".github/workflows/ci.yml: o/setup-thing 1.4.0 -> 2.1.0" once
+    And ".github/workflows/ci.yml" uses "o/setup-thing" at the commit of "v2.1.0"
+    And ".github/workflows/ci.yml" uses "o/setup-thing/restore" at the commit of "v2.1.0"
 
   Scenario: actions moves the pins in the repository's own composite actions
-    Given "example-org/setup-thing" releases "v2.1.0"
-    And a file "actions/build/action.yml" holding "    - uses: 'example-org/setup-thing@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v1.4.0'"
-    And a file "node_modules/dep/action.yml" holding "    - uses: example-org/setup-thing@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v1.4.0"
+    Given "o/setup-thing" releases "v2.1.0"
+    And a file "actions/build/action.yml" holding "    - uses: 'o/setup-thing@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v1.4.0'"
+    And a file "node_modules/dep/action.yml" holding "    - uses: o/setup-thing@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v1.4.0"
     When I run pubrules "actions"
     Then it succeeds
-    And it prints "actions/build/action.yml: example-org/setup-thing 1.4.0 -> 2.1.0"
-    And "actions/build/action.yml" uses "example-org/setup-thing" at the commit of "v2.1.0"
+    And it prints "actions/build/action.yml: o/setup-thing 1.4.0 -> 2.1.0"
+    And "actions/build/action.yml" uses "o/setup-thing" at the commit of "v2.1.0"
     And the file "node_modules/dep/action.yml" includes "# v1.4.0"
 
   Scenario Outline: actions leaves an action it does not move
-    Given "example-org/setup-thing" releases "<latest>"
+    Given "o/setup-thing" releases "<latest>"
     And a file ".github/workflows/ci.yml" holding "      - uses: <pin>"
     When I run pubrules "actions"
     Then it succeeds
@@ -270,41 +270,41 @@ Feature: The nightly keeps every pub* repository current, through a pull request
 
     Examples:
       | latest | pin                                                                            |
-      | v1.4.0 | example-org/setup-thing@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v1.4.0      |
-      | v1.3.0 | example-org/setup-thing@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v1.4.0      |
-      | main   | example-org/setup-thing@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v1.4.0      |
-      | v2.1.0 | example-org/setup-thing@v1.4.0                                                 |
-      | v2.1.0 | example-org/setup-thing@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # main        |
-      | v2.1.0 | example-org/setup-thing@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v1.4.0-rc.1 |
+      | v1.4.0 | o/setup-thing@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v1.4.0      |
+      | v1.3.0 | o/setup-thing@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v1.4.0      |
+      | main   | o/setup-thing@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v1.4.0      |
+      | v2.1.0 | o/setup-thing@v1.4.0                                                 |
+      | v2.1.0 | o/setup-thing@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # main        |
+      | v2.1.0 | o/setup-thing@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v1.4.0-rc.1 |
       | v2.1.0 | example-org/pubrules@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v1.4.0           |
 
   Scenario: actions leaves the workflows pubrules sync writes
-    Given "example-org/setup-thing" releases "v2.1.0"
-    And the generated workflow "ci.yml" uses "example-org/setup-thing@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v1.4.0"
+    Given "o/setup-thing" releases "v2.1.0"
+    And the generated workflow "ci.yml" uses "o/setup-thing@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v1.4.0"
     When I run pubrules "actions"
     Then it succeeds
     And the file ".github/workflows/ci.yml" includes "# v1.4.0"
 
   Scenario: pins moves another repository's Terraform module from its tag to its latest release's commit
-    Given "example-org/somehost" releases "v0.2.0"
-    And a file "infra/dns.tf" holding "  source = "github.com/example-org/somehost//terraform/hosting?ref=v0.1.0""
+    Given "o/somehost" releases "v0.2.0"
+    And a file "infra/dns.tf" holding "  source = "github.com/o/somehost//terraform/hosting?ref=v0.1.0""
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
-    And it prints "infra/dns.tf: example-org/somehost 0.1.0 -> 0.2.0"
-    And "infra/dns.tf" sources "example-org/somehost//terraform/hosting" at the commit of "v0.2.0"
+    And it prints "infra/dns.tf: o/somehost 0.1.0 -> 0.2.0"
+    And "infra/dns.tf" sources "o/somehost//terraform/hosting" at the commit of "v0.2.0"
 
   Scenario: pins moves a Terraform module pinned by commit, by the version in its comment
-    Given "example-org/somehost" releases "v0.2.0"
-    And a file "infra/dns.tf" holding "  source = "github.com/example-org/somehost//terraform/hosting?ref=1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0" # v0.1.0"
+    Given "o/somehost" releases "v0.2.0"
+    And a file "infra/dns.tf" holding "  source = "github.com/o/somehost//terraform/hosting?ref=1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0" # v0.1.0"
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
-    And "infra/dns.tf" sources "example-org/somehost//terraform/hosting" at the commit of "v0.2.0"
+    And "infra/dns.tf" sources "o/somehost//terraform/hosting" at the commit of "v0.2.0"
 
   Scenario: pins leaves pubrules' own Terraform modules and those outside .tf files
-    Given "example-org/somehost" releases "v0.2.0"
+    Given "o/somehost" releases "v0.2.0"
     And a file "infra/dns.tf" holding "  source = "github.com/Sustenaut/pubrules//terraform/hosting?ref=v0.24.4""
-    And a file "infra/notes.md" holding "  source = "github.com/example-org/somehost//terraform/hosting?ref=v0.1.0""
-    And a file "infra/.terraform/modules/x/main.tf" holding "  source = "github.com/example-org/somehost//terraform/hosting?ref=v0.1.0""
+    And a file "infra/notes.md" holding "  source = "github.com/o/somehost//terraform/hosting?ref=v0.1.0""
+    And a file "infra/.terraform/modules/x/main.tf" holding "  source = "github.com/o/somehost//terraform/hosting?ref=v0.1.0""
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
     And the file "infra/dns.tf" includes "pubrules//terraform/hosting?ref=v0.24.4"
@@ -312,61 +312,61 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     And the file "infra/.terraform/modules/x/main.tf" includes "?ref=v0.1.0"
 
   Scenario: pins leaves a deploy.providers package's workflow to the package's own bump
-    Given "example-org/somedeploy" releases "v0.2.0"
-    And pubrules.json lists "https://github.com/example-org/somedeploy/releases/download/v0.1.0/somedeploy-0.1.0-py3-none-any.whl" in deploy.providers
-    And a file ".github/workflows/deploy.yml" holding "    uses: example-org/somedeploy/.github/workflows/deploy.yml@v0.1.0"
+    Given "o/somedeploy" releases "v0.2.0"
+    And pubrules.json lists "https://github.com/o/somedeploy/releases/download/v0.1.0/somedeploy-0.1.0-py3-none-any.whl" in deploy.providers
+    And a file ".github/workflows/deploy.yml" holding "    uses: o/somedeploy/.github/workflows/deploy.yml@v0.1.0"
     When I run pubrules "pins" "--no-lock"
     Then the file ".github/workflows/deploy.yml" includes "deploy.yml@v0.1.0"
 
   Scenario: pins moves another repository's release wheel in a requirements file and pyproject.toml
-    Given "example-org/somelib" releases "v0.3.0"
-    And a file "requirements.in" holding "somelib[extra] @ https://github.com/example-org/somelib/releases/download/v0.2.1/somelib-0.2.1-py3-none-any.whl"
-    And a file "pyproject.toml" holding "dependencies = ["somelib @ https://github.com/example-org/somelib/releases/download/v0.2.1/somelib-0.2.1-py3-none-any.whl"]"
+    Given "o/somelib" releases "v0.3.0"
+    And a file "requirements.in" holding "somelib[extra] @ https://github.com/o/somelib/releases/download/v0.2.1/somelib-0.2.1-py3-none-any.whl"
+    And a file "pyproject.toml" holding "dependencies = ["somelib @ https://github.com/o/somelib/releases/download/v0.2.1/somelib-0.2.1-py3-none-any.whl"]"
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
-    And it prints "requirements.in: example-org/somelib 0.2.1 -> 0.3.0"
-    And the file "requirements.in" includes "somelib[extra] @ https://github.com/example-org/somelib/releases/download/v0.3.0/somelib-0.3.0-py3-none-any.whl"
+    And it prints "requirements.in: o/somelib 0.2.1 -> 0.3.0"
+    And the file "requirements.in" includes "somelib[extra] @ https://github.com/o/somelib/releases/download/v0.3.0/somelib-0.3.0-py3-none-any.whl"
     And the file "pyproject.toml" includes "/releases/download/v0.3.0/somelib-0.3.0-py3-none-any.whl"
 
   Scenario: A content repository is governed like any other: pins moves its pubrules and its release wheels
     Given a repository initialised as "content"
-    And "example-org/somelib" releases "v0.3.0"
+    And "o/somelib" releases "v0.3.0"
     And a file "tests/requirements.lock" holding "pubrules @ https://github.com/Sustenaut/pubrules/releases/download/v0.0.1/pubrules-0.0.1-py3-none-any.whl"
-    And a file "tests/requirements.txt" holding "somelib @ https://github.com/example-org/somelib/releases/download/v0.2.1/somelib-0.2.1-py3-none-any.whl"
+    And a file "tests/requirements.txt" holding "somelib @ https://github.com/o/somelib/releases/download/v0.2.1/somelib-0.2.1-py3-none-any.whl"
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
     And it prints "pubrules 0.0.1 ->"
-    And it prints "tests/requirements.txt: example-org/somelib 0.2.1 -> 0.3.0"
+    And it prints "tests/requirements.txt: o/somelib 0.2.1 -> 0.3.0"
     And the file "tests/requirements.txt" includes "/releases/download/v0.3.0/somelib-0.3.0-py3-none-any.whl"
     And the file "with-secrets" does not exist
     And the file "pubsec" does not exist
 
   Scenario: pins never moves a release wheel back, and leaves files that are not requirements
-    Given "example-org/somelib" releases "v0.2.0"
-    And a file "tests/requirements.txt" holding "somelib @ https://github.com/example-org/somelib/releases/download/v0.2.1/somelib-0.2.1-py3-none-any.whl"
-    And a file "README.md" holding "somelib @ https://github.com/example-org/somelib/releases/download/v0.1.0/somelib-0.1.0-py3-none-any.whl"
+    Given "o/somelib" releases "v0.2.0"
+    And a file "tests/requirements.txt" holding "somelib @ https://github.com/o/somelib/releases/download/v0.2.1/somelib-0.2.1-py3-none-any.whl"
+    And a file "README.md" holding "somelib @ https://github.com/o/somelib/releases/download/v0.1.0/somelib-0.1.0-py3-none-any.whl"
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
     And the file "tests/requirements.txt" includes "v0.2.1/somelib-0.2.1"
     And the file "README.md" includes "v0.1.0/somelib-0.1.0"
 
   Scenario: pins writes ci.yml again once the deploy-static its deploy workflow pins has moved
-    Given "example-org/somehost" releases "v0.4.0"
+    Given "o/somehost" releases "v0.4.0"
     And pubrules.json is a Node repository's, and its lock pins this pubrules
     And a file ".github/workflows/deploy.yml" holding:
       """
       jobs:
         deploy:
           steps:
-            - uses: example-org/somehost/actions/deploy-static@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.1.0
+            - uses: o/somehost/actions/deploy-static@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.1.0
               with: { dir: public }
       """
     When I run pubrules "sync"
     And I run pubrules "pins" "--no-lock"
     Then it succeeds
-    And it prints "deploy.yml: example-org/somehost 0.1.0 -> 0.4.0"
-    And ".github/workflows/deploy.yml" pins "example-org/somehost" to the commit of "v0.4.0"
-    And ".github/workflows/ci.yml" pins "example-org/somehost" to the commit of "v0.4.0"
+    And it prints "deploy.yml: o/somehost 0.1.0 -> 0.4.0"
+    And ".github/workflows/deploy.yml" pins "o/somehost" to the commit of "v0.4.0"
+    And ".github/workflows/ci.yml" pins "o/somehost" to the commit of "v0.4.0"
 
   Scenario: pins run by an older pubrules than the repository's leaves pubrules' files alone
     Given a file "tests/requirements.lock" holding "pubrules @ https://github.com/Sustenaut/pubrules/releases/download/v99.0.0/pubrules-99.0.0-py3-none-any.whl"
@@ -460,10 +460,10 @@ Feature: The nightly keeps every pub* repository current, through a pull request
 
   Scenario: The nightly commits the GitHub Actions it moves on their own, before the crates
     Given a git repository with a package-lock.json and a Python lock
-    And a committed workflow pins "example-org/setup-thing" at v1.4.0, whose latest release is v2.1.0
+    And a committed workflow pins "o/setup-thing" at v1.4.0, whose latest release is v2.1.0
     When the nightly runs with npm moving "marked" to 18.2.0 and the lock moving "pytest" to 9.1.0
     Then it made the commits "actions npm python"
-    And the body lists ".github/workflows/ci.yml: example-org/setup-thing 1.4.0 -> 2.1.0" and "marked 18.1.0 -> 18.2.0"
+    And the body lists ".github/workflows/ci.yml: o/setup-thing 1.4.0 -> 2.1.0" and "marked 18.1.0 -> 18.2.0"
 
   Scenario: A repository that turns updates off gets no dependency commits
     Given a git repository with a package-lock.json and a Python lock

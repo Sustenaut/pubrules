@@ -1,115 +1,33 @@
-"""Steps for `pubrules protect`: the ruleset itself, and the command against a fake `gh` that keeps each
-repository's rulesets in a JSON file and records what it was sent."""
+"""Steps for `pubrules protect`: the ruleset itself, and the command against GitHub as each
+scenario declares it, recorded in the test org and replayed from the scenario's cassette.
+
+A scenario's Givens build each repository's world (integrations.testing.github's schema: its
+pubrules.json, settings and rulesets), declared before the first When (`declare_worlds`, which
+conftest's step hook calls; github_worlds.py). What protect asked GitHub is read from the cassette (pubtest's
+`asked` and `wrote_nothing`). Where GitHub must answer otherwise than it does for the test org
+(a 403, a 422 with its reasons), the answer is a fault on that call. What the test org can't
+hold (an Enterprise Cloud or Team plan, a personal account) is a cassette written by hand."""
 
 from __future__ import annotations
 
-import base64
 import json
-import os
 import subprocess
-import sys
-from pathlib import Path
 
 import pytest
+from github_worlds import recorded, usually, world, written
+from pubtest.steps.integrations import asked, tape, wrote_nothing
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from pubrules import protect
 
+
+@pytest.fixture(autouse=True)
+def scanning_on(ctx):
+    """A repository protect meets already has secret scanning and push protection on, unless a
+    Given says otherwise; a new one in the test org has them off."""
+    usually(ctx, security_and_analysis={"secret_scanning": "enabled", "secret_scanning_push_protection": "enabled"})
+
 scenarios("protect.feature")
-
-ROOT = Path(__file__).resolve().parents[2]
-
-FAKE_GH = f"""#!{sys.executable}
-import json, os, re, sys
-path = os.environ["FAKE_GH"]
-state = json.load(open(path))
-args = sys.argv[1:]
-method, url = args[args.index("-X") + 1], args[-1] if "--input" not in args else args[args.index("--input") - 1]
-f = re.match(r"repos/([^/]+/[^/]+)/contents/pubrules.json$", url)
-if f:
-    if f.group(1) not in state.get("files", {{}}):
-        print(json.dumps({{"message": "Not Found"}}))
-        sys.stderr.write("gh: Not Found (HTTP 404)\\n")
-        sys.exit(1)
-    print(json.dumps({{"content": state["files"][f.group(1)]}}))
-    sys.exit(0)
-v = re.match(r"repos/([^/]+/[^/]+)/vulnerability-alerts$", url)
-if v:
-    off = v.group(1) in state.get("alerts_off", [])
-    if method == "PUT":
-        state["alerts_off"] = [x for x in state.get("alerts_off", []) if x != v.group(1)]
-        state["sent"].append({{"method": method, "url": url, "body": None}})
-        json.dump(state, open(path, "w"))
-        sys.exit(0)
-    if off:
-        sys.stderr.write("gh: Not Found (HTTP 404)\\n")
-        sys.exit(1)
-    sys.exit(0)
-r = re.match(r"repos/([^/]+/[^/]+)$", url)
-if r and method == "PATCH":
-    body = json.load(sys.stdin)
-    state.setdefault("repos", {{}}).setdefault(
-        r.group(1), {{"visibility": "public", "owner": {{"type": "Organization"}}}}).update(body)
-    state["sent"].append({{"method": method, "url": url, "body": body}})
-    json.dump(state, open(path, "w"))
-    print("{{}}")
-    sys.exit(0)
-if r:
-    print(json.dumps(state.get("repos", {{}}).get(
-        r.group(1), {{"visibility": "public", "owner": {{"type": "Organization"}}}})))
-    sys.exit(0)
-o = re.match(r"orgs/([^/]+)$", url)
-if o:
-    if o.group(1) not in state.get("orgs", {{}}):
-        print(json.dumps({{"message": "Not Found"}}))
-        sys.stderr.write("gh: Not Found (HTTP 404)\\n")
-        sys.exit(1)
-    print(json.dumps(state["orgs"][o.group(1)]))
-    sys.exit(0)
-m = re.match(r"repos/([^/]+/[^/]+)/rulesets(?:/(\\d+))?", url)
-repo, rid = m.group(1), m.group(2)
-rulesets = state["rulesets"].setdefault(repo, [])
-if method != "GET":
-    if repo in state["refuse"]:
-        sys.stderr.write("gh: Resource not accessible by integration (HTTP 403)\\n")
-        sys.exit(1)
-    body = json.load(sys.stdin)
-    reasons = state["reject"].get(repo) or state["reject"].get(repo + " " + body["target"])
-    if repo in state.get("no_queue", []) and any(r["type"] == "merge_queue" for r in body["rules"]):
-        reasons = ["Invalid rule 'merge_queue': "]
-    if reasons:
-        print(json.dumps({{"message": "Validation Failed", "errors": reasons}}))
-        sys.stderr.write("gh: Validation Failed (HTTP 422)\\n")
-        sys.exit(1)
-    state["sent"].append({{"method": method, "url": url, "body": body}})
-    json.dump(state, open(path, "w"))
-    print("{{}}")
-elif rid:
-    print(json.dumps(next(r for r in rulesets if str(r["id"]) == rid)))
-else:
-    print(json.dumps([{{k: r[k] for k in ("id", "name", "target")}} for r in rulesets]))
-"""
-
-
-@pytest.fixture
-def github(tmp_path, env):
-    """The fake GitHub's state file, with `gh` on PATH for the command."""
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    gh = bin_dir / "gh"
-    gh.write_text(FAKE_GH)
-    gh.chmod(0o755)
-    state = tmp_path / "github.json"
-    state.write_text(json.dumps({"rulesets": {}, "refuse": [], "reject": {}, "sent": []}))
-    env["FAKE_GH"] = str(state)
-    env["PATH"] = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
-    return state
-
-
-def _edit(github, change):
-    state = json.loads(github.read_text())
-    change(state)
-    github.write_text(json.dumps(state))
 
 
 def _checks(text):
@@ -175,9 +93,22 @@ def no_queue(built):
     assert "merge_queue" not in {r["type"] for r in built["rules"]}
 
 
-@when("I build the tag ruleset", target_fixture="built")
-def build_tags():
-    return protect.tag_ruleset()
+# The release app a recorded scenario names: the test org's recorder app, installed in
+# SustenautTest, since GitHub takes as a ruleset's bypass actor only an app installed there.
+APP = 5925482
+
+
+@when(parsers.parse("I build the tag ruleset for the release app {app}"), target_fixture="built")
+def build_tags(app):
+    try:
+        return protect.tag_ruleset(json.loads(app.replace("None", "null")))
+    except ValueError as refused:
+        return refused
+
+
+@then(parsers.parse('it is refused because no "release_app" is named'))
+def tags_refused(built):
+    assert isinstance(built, ValueError) and 'no "release_app" is named' in str(built), built
 
 
 @then(parsers.parse('it targets the tags "{pattern}"'))
@@ -191,10 +122,10 @@ def blocks_tags(built):
     assert {r["type"] for r in built["rules"]} == {"creation", "update", "deletion"}
 
 
-@then("only GitHub Actions may bypass it")
-def actions_bypass(built):
+@then(parsers.parse("only app {app:d} may bypass it"))
+def app_bypass(built, app):
     assert built["bypass_actors"] == [
-        {"actor_id": 15368, "actor_type": "Integration", "bypass_mode": "always"}]
+        {"actor_id": app, "actor_type": "Integration", "bypass_mode": "always"}]
 
 
 def _block(checks, setting):
@@ -205,23 +136,30 @@ def _block(checks, setting):
         block["queue"] = False
     if setting == "with auto-merge":
         block |= {"tags": False, "auto_merge": True}
+    if block.get("tags", True):
+        block["release_app"] = APP
     return {"kind": "service", "protect": block}
+
+
+def _file(ctx, slug, text):
+    world(ctx, slug).setdefault("files", {})["pubrules.json"] = text
 
 
 @given(parsers.re(r'"(?P<slug>[^"]+)"\'s pubrules.json on GitHub requires "(?P<checks>[^"]+)"'
                   r'(?:, (?P<setting>without tags|without the merge queue|with auto-merge))?$'))
-def remote_config(github, slug, checks, setting):
-    content = base64.b64encode(json.dumps(_block(checks, setting)).encode()).decode()
-    _edit(github, lambda s: s.setdefault("files", {}).__setitem__(slug, content))
+def remote_config(ctx, slug, checks, setting):
+    _file(ctx, slug, json.dumps(_block(checks, setting)))
 
 
 @given(parsers.re(r'the working directory is a clone of "(?P<slug>[^"]+)" whose pubrules.json '
                   r'requires "(?P<checks>[^"]+)"(?:, (?P<setting>without tags))?$'))
-def local_config(repo, slug, checks, setting):
+def local_config(ctx, repo, slug, checks, setting):
+    """Its origin is the https URL of the repository as the code under test calls it (the test
+    org's while recording, which takes no SSH remote), set once SLUG is declared."""
     (repo / "pubrules.json").write_text(json.dumps(_block(checks, setting)))
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
-    subprocess.run(["git", "-C", str(repo), "remote", "add", "origin",
-                    f"git@github.com:{slug}.git"], check=True)
+    recorded(ctx, slug, lambda name: subprocess.run(
+        ["git", "-C", str(repo), "remote", "add", "origin", f"https://github.com/{name}.git"], check=True))
 
 
 @given("its pubrules.json has no protect block")
@@ -240,128 +178,117 @@ def raw_local(repo, text):
 
 
 @given(parsers.re(r'"(?P<slug>[^"]+)"\'s pubrules.json on GitHub is "(?P<text>.*)"$'))
-def raw_remote(github, slug, text):
-    content = base64.b64encode(text.encode()).decode()
-    _edit(github, lambda s: s.setdefault("files", {}).__setitem__(slug, content))
+def raw_remote(ctx, slug, text):
+    _file(ctx, slug, text)
 
 
 @given(parsers.parse('GitHub has no ruleset in "{slug}"'))
-def no_ruleset(github, slug):
-    _edit(github, lambda s: s["rulesets"].__setitem__(slug, []))
+def no_ruleset(ctx, slug):
+    world(ctx, slug)["rulesets"] = []
 
 
-def _tags():
-    rs = protect.tag_ruleset()
-    rs.update(id=8)
-    return rs
+def _with_tag_ruleset(ctx, slug, ruleset):
+    """The ruleset and pubrules' tag ruleset, which the recorder app bypasses."""
+    world(ctx, slug)["rulesets"] = [ruleset, protect.tag_ruleset(APP)]
 
 
 @given(parsers.parse('GitHub has the ruleset "{name}" in "{slug}" requiring "{checks}"'))
-def has_ruleset(github, name, slug, checks):
-    rs = protect.ruleset(_checks(checks))
-    rs.update(id=7, name=name)
-    _edit(github, lambda s: s["rulesets"].__setitem__(slug, [rs, _tags()]))
-
-
-def _pubrules_ruleset(slug, checks, queue=True):
-    rs = protect.ruleset(_checks(checks), queue)
-    rs.update(id=7, source=slug, current_user_can_bypass="never")
-    # Settings GitHub adds with its own default are no difference.
-    _rule(rs, "pull_request")["parameters"]["require_extra_approval_for_unattributed_changes"] = True
-    return rs
+def has_ruleset(ctx, name, slug, checks):
+    _with_tag_ruleset(ctx, slug, {**protect.ruleset(_checks(checks)), "name": name})
 
 
 @given(parsers.parse('GitHub has pubrules\' ruleset in "{slug}" requiring "{checks}"'))
-def has_pubrules_ruleset(github, slug, checks):
-    _edit(github, lambda s: s["rulesets"].__setitem__(slug, [_pubrules_ruleset(slug, checks), _tags()]))
+def has_pubrules_ruleset(ctx, slug, checks):
+    _with_tag_ruleset(ctx, slug, protect.ruleset(_checks(checks)))
 
 
 @given(parsers.parse('GitHub has pubrules\' ruleset in "{slug}" requiring "{checks}", '
                      'without the merge queue'))
-def has_unqueued_ruleset(github, slug, checks):
-    _edit(github, lambda s: s["rulesets"].__setitem__(
-        slug, [_pubrules_ruleset(slug, checks, queue=False), _tags()]))
+def has_unqueued_ruleset(ctx, slug, checks):
+    _with_tag_ruleset(ctx, slug, protect.ruleset(_checks(checks), False))
 
 
 @given(parsers.parse('GitHub has only main\'s ruleset in "{slug}" requiring "{checks}"'))
-def has_main_only(github, slug, checks):
-    _edit(github, lambda s: s["rulesets"].__setitem__(slug, [_pubrules_ruleset(slug, checks)]))
+def has_main_only(ctx, slug, checks):
+    world(ctx, slug)["rulesets"] = [protect.ruleset(_checks(checks))]
+
+
+def _validation_failed(reason):
+    return json.dumps({"message": "Validation Failed", "errors": [reason]})
 
 
 @given(parsers.parse('GitHub rejects the ruleset for "{slug}" because "{reason}"'))
-def rejects(github, slug, reason):
-    _edit(github, lambda s: s["reject"].__setitem__(slug, [reason]))
+def rejects(ctx, slug, reason):
+    tape(ctx).fault("github", "status 422", nth="first", where=f"POST repos/{slug}/rulesets",
+                    body=_validation_failed(reason))
 
 
 @given(parsers.parse('GitHub rejects the tag ruleset for "{slug}" because "{reason}"'))
-def rejects_tags(github, slug, reason):
-    _edit(github, lambda s: s["reject"].__setitem__(f"{slug} tag", [reason]))
+def rejects_tags(ctx, slug, reason):
+    # main's ruleset is sent first, the tags' second.
+    tape(ctx).fault("github", "status 422", nth="2", where=f"POST repos/{slug}/rulesets",
+                    body=_validation_failed(reason))
 
 
 @given(parsers.parse('"{slug}" is a {visibility} repository of an organization on the "{plan}" plan'))
-def org_repo(github, slug, visibility, plan):
-    def change(s):
-        s.setdefault("repos", {})[slug] = {"visibility": visibility, "owner": {"type": "Organization"}}
-        s.setdefault("orgs", {})[slug.split("/")[0]] = {"plan": {"name": plan}}
-    _edit(github, change)
+def org_repo(ctx, slug, visibility, plan):
+    world(ctx, slug)["settings"]["visibility"] = visibility
+    if visibility == "private" or plan != "free":
+        written(ctx, slug)
 
 
 @given(parsers.re(r'"(?P<slug>[^"]+)" (?P<on>allows|does not allow) auto-merge$'))
-def auto_merge_setting(github, slug, on):
-    _edit(github, lambda s: s.setdefault("repos", {}).setdefault(
-        slug, {"visibility": "public", "owner": {"type": "Organization"}}).__setitem__(
-        "allow_auto_merge", on == "allows"))
+def auto_merge_setting(ctx, slug, on):
+    world(ctx, slug)["settings"]["allow_auto_merge"] = on == "allows"
 
 
-@then(parsers.parse('GitHub was asked to allow auto-merge in "{slug}"'))
-def sent_auto_merge(github, slug):
-    (call,) = [c for c in _sent(github) if "target" not in c["body"]]
-    assert (call["method"], call["url"], call["body"]) == (
-        "PATCH", f"repos/{slug}", {"allow_auto_merge": True})
+@given(parsers.parse('the token can\'t read "{slug}"\'s security settings'))
+def unreadable_settings(ctx, slug):
+    """A token without Administration read: the recorder app has it, so the cassette is written."""
+    written(ctx, slug)
 
 
 @given(parsers.parse('"{slug}" is a public repository of a personal account'))
-def user_repo(github, slug):
-    _edit(github, lambda s: s.setdefault("repos", {}).__setitem__(
-        slug, {"visibility": "public", "owner": {"type": "User"}}))
+def user_repo(ctx, slug):
+    written(ctx, slug)
 
 
 @given(parsers.parse('GitHub refuses the merge queue in "{slug}"'))
-def refuses_queue(github, slug):
-    _edit(github, lambda s: s.setdefault("no_queue", []).append(slug))
+def refuses_queue(ctx, slug):
+    tape(ctx).fault("github", "status 422", nth="first", where=f"POST repos/{slug}/rulesets",
+                    body=_validation_failed("Invalid rule 'merge_queue': "))
 
 
 @given(parsers.parse('GitHub refuses to change rulesets in "{slug}"'))
-def refuses(github, slug):
-    _edit(github, lambda s: s["refuse"].append(slug))
+def refuses(ctx, slug):
+    body = json.dumps({"message": "Resource not accessible by integration"})
+    for method in ("POST", "PUT"):
+        tape(ctx).fault("github", "status 403", where=f"{method} repos/{slug}/rulesets*", body=body)
 
 
-def _sent(github):
-    return json.loads(github.read_text())["sent"]
+def _sent(ctx, request, target):
+    return [c for c in asked(ctx, "github", request) if (c["body"] or (None, {}))[1].get("target") == target]
 
 
 @then(parsers.re(r'GitHub was sent the ruleset for "(?P<slug>[^"]+)" requiring "(?P<checks>[^"]+)"'
                  r'(?:, replacing "(?P<old>[^"]+)")?(?P<queue>, without the merge queue)?$'))
-def sent_ruleset(github, slug, checks, old, queue):
-    (call,) = [c for c in _sent(github) if c["body"].get("target") == "branch"]
-    assert call["body"] == protect.ruleset(_checks(checks), not queue)
-    if old:
-        assert (call["method"], call["url"]) == ("PUT", f"repos/{slug}/rulesets/7")
-    else:
-        assert (call["method"], call["url"]) == ("POST", f"repos/{slug}/rulesets")
+def sent_ruleset(ctx, slug, checks, old, queue):
+    request = f"PUT repos/{slug}/rulesets/*" if old else f"POST repos/{slug}/rulesets"
+    sent = _sent(ctx, request, "branch")
+    assert sent, f"GitHub was sent no {request} for main"
+    assert sent[-1]["body"][1] == protect.ruleset(_checks(checks), not queue)
 
 
 @then(parsers.parse('GitHub was sent the tag ruleset for "{slug}"'))
-def sent_tags(github, slug):
-    (call,) = [c for c in _sent(github) if c["body"].get("target") == "tag"]
-    assert (call["method"], call["url"], call["body"]) == (
-        "POST", f"repos/{slug}/rulesets", protect.tag_ruleset())
+def sent_tags(ctx, slug):
+    (call,) = _sent(ctx, f"POST repos/{slug}/rulesets", "tag")
+    assert call["body"][1] == protect.tag_ruleset(APP)
 
 
 @then(parsers.parse("GitHub was sent a tag ruleset only app {app:d} may bypass"))
-def sent_app_tags(github, app):
-    (call,) = [c for c in _sent(github) if c["body"].get("target") == "tag"]
-    assert call["body"]["bypass_actors"] == [
+def sent_app_tags(ctx, app):
+    (call,) = _sent(ctx, "POST repos/*/rulesets", "tag")
+    assert call["body"][1]["bypass_actors"] == [
         {"actor_id": app, "actor_type": "Integration", "bypass_mode": "always"}]
 
 
@@ -372,14 +299,19 @@ def no_app_note(result):
 
 
 @then("GitHub was sent no tag ruleset")
-def sent_no_tags(github):
-    assert [c for c in _sent(github) if c["body"].get("target") == "tag"] == []
+def sent_no_tags(ctx):
+    assert _sent(ctx, "POST repos/*/rulesets", "tag") == []
 
 
 @then("GitHub was sent nothing")
-def sent_nothing(github):
-    assert _sent(github) == []
+def sent_nothing(ctx):
+    wrote_nothing(ctx, "github")
 
+
+@then(parsers.parse('GitHub was asked to allow auto-merge in "{slug}"'))
+def sent_auto_merge(ctx, slug):
+    (call,) = asked(ctx, "github", f"PATCH repos/{slug}")
+    assert call["body"][1] == {"allow_auto_merge": True}
 
 
 @then("it prints nothing about a repository admin")
@@ -428,48 +360,41 @@ def bypass_reported(found):
 
 
 @given(parsers.parse('"{slug}" has secret scanning "{scanning}" and push protection "{push}"'))
-def scanning_settings(github, slug, scanning, push):
-    _edit(github, lambda s: s.setdefault("repos", {}).setdefault(
-        slug, {"visibility": "public", "owner": {"type": "Organization"}}).__setitem__(
-            "security_and_analysis", {"secret_scanning": {"status": scanning},
-                                      "secret_scanning_push_protection": {"status": push}}))
+def scanning_settings(ctx, slug, scanning, push):
+    world(ctx, slug)["settings"]["security_and_analysis"] = {
+        "secret_scanning": scanning, "secret_scanning_push_protection": push}
 
 
 @given(parsers.parse('"{slug}"\'s pubrules.json on GitHub says secret_scanning is false, requiring "{check}"'))
-def opt_out(github, slug, check):
-    text = json.dumps({"kind": "utility", "protect": {"checks": [check], "secret_scanning": False}})
-    _edit(github, lambda s: s.setdefault("files", {}).__setitem__(
-        slug, base64.b64encode(text.encode()).decode()))
+def opt_out(ctx, slug, check):
+    _file(ctx, slug, json.dumps({"kind": "utility", "protect": {"checks": [check], "secret_scanning": False, "release_app": APP}}))
 
 
-def _turned_on(github, slug):
-    sent = json.loads(github.read_text())["sent"]
-    return [sorted(c["body"]["security_and_analysis"]) for c in sent
-            if c["method"] == "PATCH" and c["url"] == f"repos/{slug}" and "security_and_analysis" in c["body"]]
+def _turned_on(ctx, slug):
+    return [sorted(c["body"][1]["security_and_analysis"]) for c in asked(ctx, "github", f"PATCH repos/{slug}")
+            if "security_and_analysis" in c["body"][1]]
 
 
 @then(parsers.re(r'GitHub was asked to turn on "(?P<names>[^"]+)" in "(?P<slug>[^"]+)"'))
-def turned_on(github, names, slug):
-    assert _turned_on(github, slug) == [names.split(", ")]
+def turned_on(ctx, names, slug):
+    assert _turned_on(ctx, slug) == [names.split(", ")]
 
 
 @then(parsers.parse('GitHub was asked to turn on nothing in "{slug}"'))
-def turned_on_nothing(github, slug):
-    assert _turned_on(github, slug) == []
+def turned_on_nothing(ctx, slug):
+    assert _turned_on(ctx, slug) == []
 
 
 @given(parsers.parse('"{slug}" has its dependency graph off'))
-def graph_off(github, slug):
-    _edit(github, lambda s: s.setdefault("alerts_off", []).append(slug))
+def graph_off(ctx, slug):
+    world(ctx, slug)["settings"]["vulnerability_alerts"] = False
 
 
 @then(parsers.parse('GitHub was asked to turn on the dependency graph in "{slug}"'))
-def graph_turned_on(github, slug):
-    sent = json.loads(github.read_text())["sent"]
-    assert any(c["method"] == "PUT" and c["url"] == f"repos/{slug}/vulnerability-alerts" for c in sent), sent
+def graph_turned_on(ctx, slug):
+    assert asked(ctx, "github", f"PUT repos/{slug}/vulnerability-alerts")
 
 
 @then(parsers.parse('GitHub was not asked to turn on the dependency graph in "{slug}"'))
-def graph_not_turned_on(github, slug):
-    sent = json.loads(github.read_text())["sent"]
-    assert not any(c["url"] == f"repos/{slug}/vulnerability-alerts" for c in sent), sent
+def graph_not_turned_on(ctx, slug):
+    assert not asked(ctx, "github", f"PUT repos/{slug}/vulnerability-alerts")
