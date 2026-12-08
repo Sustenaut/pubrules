@@ -92,6 +92,7 @@ jobs:
       TS_EGRESS_OAUTH_SECRET: ${{ secrets.TS_EGRESS_OAUTH_SECRET }}
     permissions:
       contents: read
+      id-token: write
 
   # The one check a ruleset requires (ci / passed): it passes only when
   # every job succeeded, or was skipped because `plan` does not run it on

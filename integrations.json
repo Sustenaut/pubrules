@@ -42,6 +42,7 @@
     {
       "plugin": "github.actions-oidc",
       "paths": [
+        ".github/workflows/content-ci.yml",
         ".github/workflows/service-needs.yml",
         ".github/workflows/wheel.yml",
         "src/pubrules/ci.py",

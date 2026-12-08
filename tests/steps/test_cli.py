@@ -125,10 +125,12 @@ def built_wheel(tmp_path):
     # released wheel lacks the file.
     # Built from a clean copy: setuptools reuses an egg-info's file list
     # from an earlier build, which can hide a file the globs no longer match.
+    # coverage/ is left out: the other workers write and remove their data
+    # files there while the copy runs.
     import subprocess
     copy = tmp_path / "source"
     shutil.copytree(SOURCE, copy, ignore=shutil.ignore_patterns(
-        ".git", ".venv", "build", "dist", "*.egg-info", "__pycache__"))
+        ".git", ".venv", "build", "dist", "*.egg-info", "__pycache__", "coverage"))
     subprocess.run([sys.executable, "-m", "pip", "wheel", "--quiet", "--no-deps",
                     str(copy), "-w", str(tmp_path)], check=True)
     return next(tmp_path.glob("pubrules-*.whl"))

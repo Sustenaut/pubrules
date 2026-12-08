@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.55.0 is released as v0.55.0 from commit ed02536ce176cc3d31341d20445500d20e7fc332.",
+      "content": "pubrules 0.55.1 is released as v0.55.1 from commit 42f08eaad9c73c8c4f1a3841d57ebf8d5f90daae.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.55.0",
+            "0.55.1",
             "pubrules --version",
-            "pubrules 0.55.0",
-            "v0.55.0",
-            "ed02536ce176cc3d31341d20445500d20e7fc332"
+            "pubrules 0.55.1",
+            "v0.55.1",
+            "42f08eaad9c73c8c4f1a3841d57ebf8d5f90daae"
           ]
         ]
       },
-      "scope": "the published release v0.55.0 of pubrules",
+      "scope": "the published release v0.55.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "ed02536ce176cc3d31341d20445500d20e7fc332"
+          "revision": "42f08eaad9c73c8c4f1a3841d57ebf8d5f90daae"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.55.0 was released on 2026-12-07 from commit ed02536ce176cc3d31341d20445500d20e7fc332 with these changes.",
+      "content": "pubrules 0.55.1 was released on 2026-12-07 from commit 42f08eaad9c73c8c4f1a3841d57ebf8d5f90daae with these changes.",
       "data": {
         "columns": [
           {
@@ -58,22 +58,18 @@
         "rows": [
           [
             "added",
-            "A content repository's ci block may name a nightly links command (with.links): the job job-doc-links.yml runs it on the nightly, out through the home node the repository has attached (its variable EGRESS_NODE), joining the tailnet with TS_EGRESS_OAUTH_SECRET, and keeps what it writes to FACTS as the doc-links artifact"
-          ],
-          [
-            "changed",
-            "pubrules sync no longer declares the data reader's client id DATA_APP_CLIENT_ID under other_secrets in integrations.json, which the integrations scan's github.app-token covers since v0.18.0, and takes out the entry earlier releases wrote (one worded otherwise stays), so the nightly's sync clears it from every repository"
+            "job-doc-links writes the nightly link check's facts to storage's doc-link-checks buffer (integrations doc-link-checks, pubint 0.23.8 from its release wheel, checked by sha256) with the job's own OIDC token, for platform.doc_link_checks; ci.yml and the entry grant id-token: write to that job alone"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.55.0 of pubrules",
+      "scope": "the published release v0.55.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "ed02536ce176cc3d31341d20445500d20e7fc332"
+          "revision": "42f08eaad9c73c8c4f1a3841d57ebf8d5f90daae"
         }
       ]
     }
