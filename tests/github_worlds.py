@@ -54,7 +54,9 @@ def usually(ctx, **settings) -> None:
 def declare_worlds(ctx, request) -> None:
     """Declare each repository the Givens built, once, before the first When, each public one
     with the scenario's usual settings (`usually`) where its Givens set none."""
-    unmade = getattr(ctx, "github_written", set())
+    unmade = set(getattr(ctx, "github_written", set()))
+    if getattr(getattr(ctx, "tape", None), "written", False):
+        unmade |= set(worlds(ctx))  # a cassette written by hand answers for every one of them
     usual = getattr(ctx, "github_usual", {})
     for slug, built in worlds(ctx).items():
         settings = built.setdefault("settings", {})

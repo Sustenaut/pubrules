@@ -404,7 +404,8 @@ def releases_no_migrate(ctx, tmp_path, env, released, slug, tag):
 
 @given(parsers.parse('"{slug}" releases "{tag}", whose migrate command {does}'))
 def releases_migrate(ctx, tmp_path, env, released, slug, tag, does):
-    env["GH_TOKEN"] = "a-token"
+    if not os.environ.get("GH_TOKEN"):  # recording, the recorder's: a made-up one would read nothing
+        env["GH_TOKEN"] = "a-token"  # a token pubrules has, which migrate must not be given
     release_of(ctx, tmp_path, env, released, slug, tag, MIGRATES.format(seen=str(tmp_path / "seen.json"), does=does))
 
 
