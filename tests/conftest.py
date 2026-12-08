@@ -365,20 +365,43 @@ def renders(pubtest_ctx, config):
 
 def pytest_bdd_before_step(request, feature, scenario, step, step_func):
     """A scenario's GitHub worlds (github_worlds.py) are declared before its first When.
-    Recording, the JSON files the suite's own steps wrote (repos.json, pubrules.json) then
-    say the scenario's repositories as the test org's, as pubtest's file steps do
-    (pubtest.names); replaying, and for a file already mapped, nothing changes."""
+    Recording, every file its Givens wrote into the scratch repository (pubrules.json, a
+    workflow, a requirements file, a Terraform module) then says the scenario's
+    repositories as the test org's, as pubtest's file steps do (pubtest.names): the Givens
+    ran before the names were known. Replaying, and for a file already mapped, nothing
+    changes."""
     if step.type != "when":
         return
     from github_worlds import declare_worlds  # noqa: PLC0415
     from pubtest import names  # noqa: PLC0415
     ctx = request.getfixturevalue("pubtest_ctx")
     declare_worlds(ctx, request)
+    _map_files(ctx, names.to_real_file)
+
+
+def pytest_bdd_after_step(request, feature, scenario, step, step_func, step_func_args):
+    """Recording, what a When left in the scratch repository reads back in the scenario's
+    names, so the suite's own Thens compare it with what the scenario says."""
+    if step.type != "when":
+        return
+    from pubtest import names  # noqa: PLC0415
+    _map_files(request.getfixturevalue("pubtest_ctx"), names.to_scenario)
+
+
+def _map_files(ctx, mapping) -> None:
+    """Each text file in the scratch repository, but git's own, through `mapping` with
+    the recording's names; nothing without them."""
+    from pubtest import names  # noqa: PLC0415
     found = names.recorded()
     if not found or ctx.directory is None:
         return
-    for path in Path(ctx.directory).glob("*.json"):
-        text = path.read_text(encoding="utf-8")
-        mapped = names.to_real_file(text, found)
+    for path in sorted(Path(ctx.directory).rglob("*")):
+        if ".git" in path.relative_to(ctx.directory).parts or not path.is_file() or path.is_symlink():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        mapped = mapping(text, found)
         if mapped != text:
             path.write_text(mapped, encoding="utf-8")
