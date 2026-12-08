@@ -242,6 +242,12 @@ def auto_merge_setting(ctx, slug, on):
     world(ctx, slug)["settings"]["allow_auto_merge"] = on == "allows"
 
 
+@given(parsers.parse('the token can\'t read "{slug}"\'s security settings'))
+def unreadable_settings(ctx, slug):
+    """A token without Administration read: the recorder app has it, so the cassette is written."""
+    written(ctx, slug)
+
+
 @given(parsers.parse('"{slug}" is a public repository of a personal account'))
 def user_repo(ctx, slug):
     written(ctx, slug)

@@ -462,6 +462,7 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
   Scenario: A token that can't read them changes nothing, and fails nothing
     Given "o/site"'s pubrules.json on GitHub requires "ci / passed"
     And GitHub has pubrules' ruleset in "o/site" requiring "ci / passed"
+    And the token can't read "o/site"'s security settings
     When I run pubrules "protect" "--check" "--no-tags" "o/site"
     Then it succeeds
     And it prints "secret scanning not readable"
