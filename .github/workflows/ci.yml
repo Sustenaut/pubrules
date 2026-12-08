@@ -52,7 +52,7 @@ jobs:
           }
         }
       sync-check: false
-      # The suite replays GitHub from Sustenaut/pubrules-data, which pubtest
+      # The suite replays GitHub from pubrules's own -data repository, which pubtest
       # record-branch writes (pubrules.json's "pubtest": {"cassettes": true}).
       data-repo: true
       test: make check
