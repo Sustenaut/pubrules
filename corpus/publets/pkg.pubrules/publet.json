@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.55.1 is released as v0.55.1 from commit 42f08eaad9c73c8c4f1a3841d57ebf8d5f90daae.",
+      "content": "pubrules 0.56.0 is released as v0.56.0 from commit d4f6f015bc80c412639d2886bf05592bc129df76.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.55.1",
+            "0.56.0",
             "pubrules --version",
-            "pubrules 0.55.1",
-            "v0.55.1",
-            "42f08eaad9c73c8c4f1a3841d57ebf8d5f90daae"
+            "pubrules 0.56.0",
+            "v0.56.0",
+            "d4f6f015bc80c412639d2886bf05592bc129df76"
           ]
         ]
       },
-      "scope": "the published release v0.55.1 of pubrules",
+      "scope": "the published release v0.56.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "42f08eaad9c73c8c4f1a3841d57ebf8d5f90daae"
+          "revision": "d4f6f015bc80c412639d2886bf05592bc129df76"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.55.1 was released on 2026-12-07 from commit 42f08eaad9c73c8c4f1a3841d57ebf8d5f90daae with these changes.",
+      "content": "pubrules 0.56.0 was released on 2026-12-08 from commit d4f6f015bc80c412639d2886bf05592bc129df76 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,24 +57,32 @@
         ],
         "rows": [
           [
-            "added",
-            "job-doc-links writes the nightly link check's facts to storage's doc-link-checks buffer (integrations doc-link-checks, pubint 0.23.8 from its release wheel, checked by sha256) with the job's own OIDC token, for platform.doc_link_checks; ci.yml and the entry grant id-token: write to that job alone"
+            "internal",
+            "The protect, repos, ci pins and nightly pins scenarios declare what GitHub holds (tests/github_worlds.py, integrations' `declare`) and are recorded and replayed under pubtest's harness (pubrules.json pubtest.cassettes, cassettes in Sustenaut/pubrules-data); their stand-in gh is gone. What protect sent is read from the cassette (pubtest's `asked` and `wrote_nothing`), a GitHub refusal is pubtest's fault on the recorded call, and their repositories' owner is \"o\""
+          ],
+          [
+            "internal",
+            "The built-wheel scenario copies the source without coverage/, where the other test workers add and remove data files while it copies; a file gone mid-copy failed the release PR's functional job"
+          ],
+          [
+            "changed",
+            "protect: GitHub refuses the GitHub Actions app as a tag ruleset's bypass actor, in every organization and plan, so the tag ruleset no longer names it. A protect block that keeps tags must name its release_app (sync --check and protect refuse one that doesn't), and --require takes --release-app ID or --no-tags. pubrules.api.tag_ruleset takes the release app's id, no longer optional."
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.55.1 of pubrules",
+      "scope": "the published release v0.56.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "42f08eaad9c73c8c4f1a3841d57ebf8d5f90daae"
+          "revision": "d4f6f015bc80c412639d2886bf05592bc129df76"
         }
       ]
     }
   },
-  "created": "2026-12-07T00:00:00Z",
+  "created": "2026-12-08T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
