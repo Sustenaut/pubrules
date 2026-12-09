@@ -2,7 +2,7 @@ Feature: A service runs its secret-needing commands through ./with-secrets
   A service is a private repository that deploys rather than releases.
   `pubrules init --kind=service` gives it a managed `with-secrets`, which reads
   a Bitwarden Secrets Manager project with bws and runs one command with the
-  secrets in its environment, set up by the repository's with-secrets.json.
+  secrets in its environment, set up by pubrules.json's bitwarden block.
   That script is one line that runs `./pubsec run`, and ./pubsec, which
   pubrules writes beside it, runs the pubsec release pubrules pins, its wheel
   checked against its sha256: what `pubsec run` does is pubsec's suite's.
@@ -11,9 +11,11 @@ Feature: A service runs its secret-needing commands through ./with-secrets
     Given an empty repository
     When I run pubrules "init" "--kind=service" "--project=infra"
     Then it succeeds
-    And the repository has "with-secrets", "with-secrets.json", ".github/workflows/ci.yml", "tests/requirements-pubrules.txt"
+    And the repository has "with-secrets", ".github/workflows/ci.yml", "tests/requirements-pubrules.txt"
     And the file "with-secrets" can be run
-    And the file "with-secrets.json" includes ""project": "infra""
+    And the file "with-secrets.json" does not exist
+    And the file "pubrules.json" includes ""bitwarden": {"
+    And the file "pubrules.json" includes ""project": "infra""
     And the file ".github/workflows/ci.yml" includes "service-ci.yml@v"
   Scenario: A service names the project its secrets are in
     Given an empty repository
@@ -40,23 +42,36 @@ Feature: A service runs its secret-needing commands through ./with-secrets
       | old            |
       | python         |
       | python-utility |
-  Scenario: sync moves a Bitwarden use declared on with-secrets to with-secrets.json
+  Scenario Outline: sync moves a Bitwarden use declared on with-secrets or with-secrets.json to pubrules.json
     Given a repository initialised as service for the project "infra"
-    And a file "integrations.json" holding "{"uses": [{"plugin": "bitwarden.secrets", "paths": ["with-secrets", "push-secrets.sh"], "mode": "required"}]}"
+    And a file "integrations.json" holding "{"uses": [{"plugin": "bitwarden.secrets", "paths": ["<old>", "push-secrets.sh"], "mode": "required"}]}"
     When I run pubrules "sync" "--check"
     Then it fails
-    And stderr mentions "or with-secrets.json for Bitwarden"
+    And stderr mentions "or pubrules.json's bitwarden block for Bitwarden"
     When I run pubrules "sync"
     Then the file "integrations.json" includes ""push-secrets.sh""
-    And the file "integrations.json" includes ""with-secrets.json""
-    And the file "integrations.json" does not include ""with-secrets","
+    And the file "integrations.json" includes ""pubrules.json""
+    And the file "integrations.json" does not include ""<old>""
     When I run pubrules "sync" "--check"
     Then it succeeds
-  Scenario: A repository that does not run pubrules' with-secrets keeps its declaration
+
+    Examples:
+      | old               |
+      | with-secrets      |
+      | with-secrets.json |
+
+  Scenario: sync declares the bitwarden block as a Bitwarden use where none is declared
+    Given a repository initialised as service for the project "infra"
+    And a file "integrations.json" holding "{"uses": []}"
+    When I run pubrules "sync"
+    Then the file "integrations.json" includes ""plugin": "bitwarden.secrets""
+    And the file "integrations.json" includes ""pubrules.json""
+
+  Scenario: A repository with no bitwarden block keeps its declaration
     Given a repository initialised as "utility"
     And a file "integrations.json" holding "{"uses": [{"plugin": "bitwarden.secrets", "paths": ["with-secrets"], "mode": "required"}]}"
     When I run pubrules "sync"
-    Then the file "integrations.json" does not include "with-secrets.json"
+    Then the file "integrations.json" does not include "pubrules.json"
 
   Scenario: deploy.providers' wheels join the tests' requirements, where sync --check reads their need types
     Given a repository initialised as "utility"
@@ -97,9 +112,9 @@ Feature: A service runs its secret-needing commands through ./with-secrets
     And stderr mentions "is not the wheel deploy.providers pins"
     And uvx was not run
 
-  Scenario: Any repository with a with-secrets.json gets ./pubsec
+  Scenario: Any repository whose bitwarden block names a project gets ./pubsec and ./with-secrets
     Given a repository initialised as "utility"
-    And a file "with-secrets.json" holding "{"project": "infra"}"
+    And a file "pubrules.json" holding "{"kind": "utility", "ci": {}, "bitwarden": {"version": 1, "project": "infra"}}"
     When I run pubrules "sync" "--check"
     Then it fails
     And stderr mentions "pubsec differs"

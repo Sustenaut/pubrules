@@ -77,7 +77,7 @@ Files are **managed**, owned by pubrules and rewritten by `sync`, or
 **seeded**, written once by `init` and the repository's own after that.
 
 - **Managed:** `tests/requirements-pubrules.txt` (the shared pins and the pubrules wheel), `pubrules` (below), and `AGENTS.md`, the working rules agents and people follow in every repository, starting with when a pull request is draft (below). For a Rust package, also `pubrules.mk`, `rust-toolchain.toml`, and the crate standard with its agent (below). For a Python package (a utility whose CI is Python's), `pubrules-python.mk`: the make targets every Python package shares (`venv`, `functional`, `lint`, `fmt`, `lock`, `sync-check`, `wheel`, `clean`, `help`), with the suite on every core (`PYTEST_ARGS ?= -n auto`) and its coverage in `coverage/coverage.xml`. Set `PYTEST_ARGS`, `FUNCTIONAL_ENV` (variables the suite needs, such as `PYTHONPATH=$(CURDIR)/src`) or `EDITABLE` (what `venv` installs editable; empty for nothing) in the Makefile, before the include. `sync --check` fails until the Makefile includes it and `pyproject.toml`'s `[tool.coverage.run]` sets `patch = ["subprocess"]` and `parallel = true`, so the coverage of xdist's workers and of the programs the suite starts is combined. For a service, `with-secrets`. For a Python package or a service whose ci block gives a `lint` command, `pubrules-ruff.toml`, the Python standard (below). A content repository has the common files only.
-- **Seeded:** `tests/requirements.txt` (includes the managed one), `tests/pytest.ini`, `.github/workflows/ci.yml`, for a Rust package a `Makefile` that includes `pubrules.mk` (for a Python package, one that includes `pubrules-python.mk` and adds `check`), and for a service `with-secrets.json`.
+- **Seeded:** `tests/requirements.txt` (includes the managed one), `tests/pytest.ini`, `.github/workflows/ci.yml`, for a Rust package a `Makefile` that includes `pubrules.mk` (for a Python package, one that includes `pubrules-python.mk` and adds `check`), and for a service a `bitwarden` block in `pubrules.json`.
 - **Healed:** `.gitignore` is the repository's own, but it must ignore `.env`, where local tools read secrets (`./with-secrets` its Bitwarden token). `init` and `sync` append `.env` when it's missing, with a comment above it, and leave the rest of the file as it is; `sync --check` fails until it's there. A pattern that already covers it, such as `/.env` or `.env*`, counts, and a later `!.env` takes it back.
 
 Extensions go in the seeded files, so nothing managed is ever edited by
@@ -107,21 +107,60 @@ the rest when a repository moves to a new pubrules.
 ## Services: `./with-secrets` and `service-ci.yml`
 
 A service runs every command that needs a secret through `./with-secrets`,
-which reads its Bitwarden project, as `with-secrets.json` says, and runs the
-command with the secrets in its environment only:
+which reads the Bitwarden project `pubrules.json`'s `bitwarden` block names,
+and runs the command with the secrets in its environment only:
 
 ```sh
 ./with-secrets terraform plan
 ./with-secrets scripts/setup-backup.sh
 ```
 
-That script, managed in every repository with a `with-secrets.json`, is one
-line: `./pubsec run --cwd "$PWD" -- COMMAND`. Holding a secret's value is
+That script, managed in every repository whose `bitwarden` block names a
+`project`, is one line: `./pubsec run --cwd "$PWD" -- COMMAND`. Holding a secret's value is
 [pubsec](https://github.com/Sustenaut/pubsec)'s, not pubrules', so `pubrules
 sync` writes `./pubsec` beside it, which runs the repository's pubsec
 (`deploy.providers`' entry, or where a repository has no deploy block the one
-`./pubsec` already fetches, which the nightly moves to pubsec's latest release), its wheel checked against its sha256 on every run. pubsec's README, "Services:
-./with-secrets", explains `with-secrets.json` and `pubsec run`.
+`./pubsec` already fetches, which the nightly moves to pubsec's latest release), its wheel checked against its sha256 on every run. pubsec's README, "The
+`bitwarden` block" and "Services: ./with-secrets", explains the block and
+`pubsec run`.
+
+### The `bitwarden` block
+
+Everything a repository says about Bitwarden is in one block of
+`pubrules.json`, and never a value: Bitwarden names and project ids only.
+pubsec owns the block and its version (pubsec's README, "The `bitwarden`
+block"); `pubrules sync --check` refuses one it can't use, or a value in it
+that looks like a secret.
+
+```json
+"bitwarden": {
+  "version": 1,
+  "project": "Sustenaut",
+  "signing_keys": [{"path": "corpus/.publet/signing.key", "project": "Pub", "name": "pub-signing-key-example"}],
+  "github_app": {"id": {"from": "some-app-id", "to": "SOME_APP_ID"}, "...": "..."},
+  "to_github": [{"from": "some-token", "to": "SOME_TOKEN", "kind": "secret"}]
+}
+```
+
+| In the block | `pubrules sync` writes |
+|---|---|
+| `project` | `./with-secrets` and `./pubsec`: a command reads secrets with the read-only machine token |
+| `signing_keys`, `github_app`, `to_github` or `org_secrets` alone | `./pubsec`: its commands ask for their own write token |
+
+A `pubtest` block that records cassettes (`"cassettes": true`) needs
+`project`, since `pubtest record-branch` runs the suite through
+`./with-secrets` for the recorder app's credentials. `pubrules init
+--kind=service --project=NAME` seeds the block.
+
+Earlier releases kept these in `with-secrets.json` and in top-level
+`signing_keys`, `github_app`, `secrets` and `org_secrets` blocks. `pubrules
+sync` moves them into the block (`secrets` becomes `to_github`, and each
+`signing_keys` entry `{path, project, name}`), deletes `with-secrets.json`,
+and moves a Bitwarden use in `integrations.json` from `with-secrets` or
+`with-secrets.json` to `pubrules.json`, where the integrations scan finds
+the block. `sync --check` fails while any of them is left. The move and the
+new `./pubsec` pin land in the same change, since pubsec reads only the
+block.
 
 `service-ci.yml` is a service's CI: `pubrules sync --check` and shellcheck,
 `terraform fmt`, `init -backend=false` and `validate` when `terraform-dir`
@@ -131,7 +170,7 @@ repositories on GitHub Free have no rulesets, so there it is a summary.
 
 ### Sending secrets to a repository
 
-`pubrules.json`'s `github_app` and `secrets` blocks name the values a
+The `bitwarden` block's `github_app` and `to_github` name the values a
 repository needs from Bitwarden and where each goes on GitHub, and `pubrules
 sync --check` refuses one it can't use. An app has its `id`,
 `installation_id` and `key`, and may have its `client_id`, a variable, which
@@ -765,13 +804,12 @@ on in the release app.
 ## Backing up signing keys
 
 A repository names every signing key it uses, and where it is backed up, in
-`pubrules.json`:
+its `bitwarden` block:
 
 ```json
 "signing_keys": [
   {"path": "corpus/.publet/signing.key",
-   "bitwarden": {"project": {"id": "PROJECT-UUID", "name": "Pub"},
-                 "name": "pub-signing-key-example"}}
+   "project": {"id": "PROJECT-UUID", "name": "Pub"}, "name": "pub-signing-key-example"}
 ]
 ```
 

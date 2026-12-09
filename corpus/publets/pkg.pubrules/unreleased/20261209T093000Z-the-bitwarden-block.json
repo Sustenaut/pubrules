@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "pubrules.json's bitwarden block (pubsec's, version 1) holds everything a repository says about Bitwarden. sync moves with-secrets.json and the top-level signing_keys, github_app, secrets (as to_github) and org_secrets into it, deletes with-secrets.json and moves the Bitwarden use in integrations.json to pubrules.json; sync --check fails while any is left, refuses a block it can't use or a value that looks like a secret, and requires a project where cassettes are recorded. A project gets ./with-secrets and ./pubsec; signing keys, apps or values for GitHub alone get ./pubsec. init --kind=service seeds the block"
+}

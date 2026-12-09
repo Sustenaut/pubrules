@@ -1,6 +1,6 @@
 """What `pubrules sync` and `pubrules bump` do for a deploy, now that the walk is
 pubdeploy's: the managed with-secrets in every repository with a
-with-secrets.json, the launchers' provider wheels, pubsec's and pubdeploy's
+a bitwarden block naming a project, the launchers' provider wheels, pubsec's and pubdeploy's
 floors in deploy.providers, ./pubdeploy, and the sustenaut.sync and
 sustenaut.bump hooks. In a scratch repository, with the hooks faked: pubrules
 runs in this process (`I call pubrules with`), so the hooks it loads are these.

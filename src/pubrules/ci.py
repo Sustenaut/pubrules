@@ -1053,6 +1053,17 @@ def entries(root: Path) -> list[tuple[str, str]]:
 
 INTEGRATIONS = "integrations.json"
 WITH_SECRETS = "with-secrets"
+CONFIG_FILE = "pubrules.json"
+BITWARDEN_USE = "bitwarden.secrets"
+
+
+def has_bitwarden_block(root: Path) -> bool:
+    """Whether pubrules.json in `root` has a bitwarden block (bitwarden_block.py)."""
+    try:
+        config = json.loads((root / CONFIG_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(config, dict) and isinstance(config.get("bitwarden"), dict)
 OIDC = "github.actions-oidc"
 APP_TOKEN = "github.app-token"
 # The data reader's client id, as earlier releases declared it under other_secrets. The
@@ -1087,9 +1098,10 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
     per-event workflows ci.yml replaced), which come out of every use, so one sync
     leaves the file as the scan wants it; a use left with no path by that goes too.
 
-    The one path moved: the with-secrets pubrules writes runs `./pubsec run` and
-    no longer calls bws, so the scan calls a Bitwarden use declared on it stale. Where
-    pubrules writes it, such a use names with-secrets.json, which the scan reads, instead."""
+    The Bitwarden use moved: pubsec reads pubrules.json's bitwarden block, and the
+    scan finds the use there (integrations' json_keys detection). Where the block is, a
+    Bitwarden use declared on with-secrets or with-secrets.json names pubrules.json
+    instead, and bitwarden.secrets declares it where no Bitwarden use does."""
     path = root / INTEGRATIONS
     if not path.is_file():
         return None
@@ -1108,13 +1120,17 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
                if name.startswith(".github/workflows/") and "secrets.SONAR_TOKEN" in body
                and not any(name == p or fnmatch(name, p) for p in listed)]
     moved = False
-    if any(name == WITH_SECRETS for name, _ in wanted):
+    bitwarden = []
+    if has_bitwarden_block(root):
+        old = {WITH_SECRETS, f"{WITH_SECRETS}.json"}
         for use in uses:
             paths = use.get("paths")
-            if (str(use.get("plugin", "")).startswith("bitwarden.") and isinstance(paths, list)
-                    and WITH_SECRETS in paths):
-                use["paths"] = sorted({*(p for p in paths if p != WITH_SECRETS), f"{WITH_SECRETS}.json"})
+            if str(use.get("plugin", "")).startswith("bitwarden.") and isinstance(paths, list) and old & set(paths):
+                use["paths"] = sorted({*(p for p in paths if p not in old), CONFIG_FILE})
                 moved = True
+        if not any(str(u.get("plugin", "")).startswith("bitwarden.") and CONFIG_FILE in (u.get("paths") or [])
+                   for u in uses):
+            bitwarden = [CONFIG_FILE]
     # The service-needs caller's OIDC token (id-token: write), under GitHub's OIDC use.
     oidc = [p for u in uses if u.get("plugin") == OIDC for p in u.get("paths") or [] if isinstance(p, str)]
     identity = [name for name, body in wanted if name in (SERVICE_NEEDS, WHEEL) and "id-token: write" in body
@@ -1143,9 +1159,10 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
             moved = True
             if not use["paths"]:
                 emptied.append(use)
-    if not missing and not moved and not identity and not reader and not gh:
+    if not missing and not moved and not identity and not reader and not gh and not bitwarden:
         return INTEGRATIONS, text
-    for plugin, paths in (("sonarcloud.scan", missing), (OIDC, identity), (APP_TOKEN, reader), (REPO_OPS, gh)):
+    for plugin, paths in (("sonarcloud.scan", missing), (OIDC, identity), (APP_TOKEN, reader), (REPO_OPS, gh),
+                          (BITWARDEN_USE, bitwarden)):
         if not paths:
             continue
         use = next((u for u in uses if u.get("plugin") == plugin), None)

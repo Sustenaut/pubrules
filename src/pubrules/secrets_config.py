@@ -1,8 +1,9 @@
-"""What pubrules reads about secrets, never a value: pubrules.json's `github_app`
-and `secrets` blocks, which name the values a repository needs and where they
-go on GitHub, and its `signing_keys` block, which names each signing key and
-where it is backed up. `pubrules sync --check` validates them, and pubdeploy's
-walk implies its github.* needs from them, with its own copy of plan.
+"""What pubrules reads about secrets, never a value: the `github_app` and
+`to_github` of pubrules.json's bitwarden block (bitwarden_block.py), which
+name the values a repository needs and where they go on GitHub, and its
+`signing_keys`, which names each signing key and where it is backed up.
+`pubrules sync --check` validates them, and pubdeploy's walk implies its
+github.* needs from them, with its own copy of plan.
 
 The commands that send, write or back up those values are pubsec's (`./pubsec
 app-secrets`, `github-app create`, `signing-key backup`), which keep their
@@ -17,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 BLOCK = "github_app"
-OTHERS = "secrets"
+OTHERS = "to_github"
 KINDS = {"secret", "variable"}
 # Each app value: how it goes to GitHub, and what its value looks like. The
 # three are required; client_id, which actions/create-github-app-token takes
@@ -62,7 +63,7 @@ def problems(block: Any) -> list[str]:
 
 
 def other_problems(entries: Any) -> list[str]:
-    """What is wrong with a secrets list: one phrase each, none when sound."""
+    """What is wrong with a to_github list: one phrase each, none when sound."""
     if not isinstance(entries, list):
         return ["it must be a list of from, to and kind"]
     out = []
@@ -83,7 +84,7 @@ def other_problems(entries: Any) -> list[str]:
 
 
 def plan(config: dict) -> list[dict]:
-    """Everything the config names: from, to, kind, and what its value must look like."""
+    """Everything a bitwarden block names: from, to, kind, and what its value must look like."""
     block = config.get(BLOCK, [])
     apps = block if isinstance(block, list) else [block]
     out = [{"from": app[slot]["from"], "to": app[slot]["to"], "kind": kind, "check": slot}
@@ -92,7 +93,7 @@ def plan(config: dict) -> list[dict]:
 
 
 def config_problems(config: dict) -> list[str]:
-    """What is wrong with both blocks, including one name used twice."""
+    """What is wrong with a bitwarden block's github_app and to_github, including one name used twice."""
     out = []
     if BLOCK in config:
         out += [f"{BLOCK}: {p}" for p in problems(config[BLOCK])]
@@ -129,7 +130,7 @@ UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 
 
 def signing_key_problems(block: object) -> list[str]:
-    """What is wrong with a pubrules.json `signing_keys` block: one phrase each."""
+    """What is wrong with a bitwarden block's `signing_keys`: one phrase each."""
     if block is None:
         return []
     if not isinstance(block, list):
@@ -141,7 +142,7 @@ def signing_key_problems(block: object) -> list[str]:
         if not isinstance(entry, dict):
             out.append(f"{where} must be an object")
             continue
-        out += [f"{where}: {key} is not a setting" for key in sorted(entry.keys() - {"path", "bitwarden"})]
+        out += [f"{where}: {key} is not a setting" for key in sorted(entry.keys() - {"path", "project", "name"})]
         path = entry.get("path")
         if not (isinstance(path, str) and path.strip()):
             out.append(f"{where} needs a path")
@@ -149,24 +150,19 @@ def signing_key_problems(block: object) -> list[str]:
             out.append(f"{where}: path is from the repository's root, or starts with ~/: {path}")
         elif not path.startswith("~/") and ".." in Path(path).parts:
             out.append(f"{where}: path leaves the repository: {path}")
-        bitwarden = entry.get("bitwarden")
-        if not isinstance(bitwarden, dict):
-            out.append(f"{where} needs bitwarden, with a project and a name")
-            continue
-        out += [f"{where}: bitwarden.{key} is not a setting" for key in sorted(bitwarden.keys() - {"project", "name"})]
-        project, name = bitwarden.get("project"), bitwarden.get("name")
+        project, name = entry.get("project"), entry.get("name")
         if isinstance(project, dict):
-            out += [f"{where}: bitwarden.project.{key} is not a setting"
+            out += [f"{where}: project.{key} is not a setting"
                     for key in sorted(project.keys() - {"id", "name"})]
             if not (isinstance(project.get("id"), str) and UUID.fullmatch(project["id"])):
-                out.append(f"{where}: bitwarden.project.id must be the project's id, a UUID")
+                out.append(f"{where}: project.id must be the project's id, a UUID")
             if "name" in project and not (isinstance(project["name"], str) and project["name"].strip()):
-                out.append(f"{where}: bitwarden.project.name, if given, is the project's name")
+                out.append(f"{where}: project.name, if given, is the project's name")
             project = project.get("id")
         elif not (isinstance(project, str) and project.strip()):
-            out.append(f"{where} needs bitwarden.project: {{\"id\": …, \"name\": …}}, or the project's id or name")
+            out.append(f"{where} needs project: {{\"id\": …, \"name\": …}}, or the project's id or name")
         if not (isinstance(name, str) and NAME.fullmatch(name)):
-            out.append(f"{where}: bitwarden.name must be a letter, then letters, digits, _ and -")
+            out.append(f"{where}: name must be a letter, then letters, digits, _ and -")
         elif (project, name) in names:
             out.append(f"{where}: {name} is declared twice")
         names.add((project, name))
