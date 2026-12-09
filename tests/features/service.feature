@@ -61,6 +61,16 @@ Feature: A service runs its secret-needing commands through ./with-secrets
       | with-secrets      |
       | with-secrets.json |
 
+  Scenario: sync moves another use declared on a with-secrets.json that is gone to pubrules.json
+    Given a repository initialised as service for the project "infra"
+    And a file "integrations.json" holding "{"uses": [{"plugin": "bitwarden.secrets", "paths": ["pubrules.json"], "mode": "required"}, {"plugin": "terraform.hetzner", "paths": ["with-secrets.json", "infra/main.tf"], "mode": "required"}]}"
+    When I run pubrules "sync"
+    Then the file "integrations.json" includes ""infra/main.tf""
+    And the file "integrations.json" includes ""pubrules.json""
+    And the file "integrations.json" does not include "with-secrets.json"
+    When I run pubrules "sync" "--check"
+    Then it succeeds
+
   Scenario: sync declares the bitwarden block as a Bitwarden use where none is declared
     Given a repository initialised as service for the project "infra"
     And a file "integrations.json" holding "{"uses": []}"

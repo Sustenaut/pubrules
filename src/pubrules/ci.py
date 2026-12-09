@@ -1101,7 +1101,9 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
     The Bitwarden use moved: pubsec reads pubrules.json's bitwarden block, and the
     scan finds the use there (integrations' json_keys detection). Where the block is, a
     Bitwarden use declared on with-secrets or with-secrets.json names pubrules.json
-    instead, and bitwarden.secrets declares it where no Bitwarden use does."""
+    instead, and bitwarden.secrets declares it where no Bitwarden use does. Any other
+    use declared on a with-secrets.json that is gone names pubrules.json, where the
+    block now holds what that file named."""
     path = root / INTEGRATIONS
     if not path.is_file():
         return None
@@ -1127,6 +1129,11 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
             paths = use.get("paths")
             if str(use.get("plugin", "")).startswith("bitwarden.") and isinstance(paths, list) and old & set(paths):
                 use["paths"] = sorted({*(p for p in paths if p not in old), CONFIG_FILE})
+                moved = True
+            elif (isinstance(paths, list) and f"{WITH_SECRETS}.json" in paths
+                  and not (root / f"{WITH_SECRETS}.json").exists()):
+                # What with-secrets.json named (a Terraform provider's token, say) is in the block now.
+                use["paths"] = sorted({*(p for p in paths if p != f"{WITH_SECRETS}.json"), CONFIG_FILE})
                 moved = True
         if not any(str(u.get("plugin", "")).startswith("bitwarden.") and CONFIG_FILE in (u.get("paths") or [])
                    for u in uses):
