@@ -1,0 +1,1 @@
+{"category": "fixed", "change": "pubrules sync moves every integrations.json use declared on a with-secrets.json that is gone, such as a Terraform provider's token, to pubrules.json, where the bitwarden block now holds what that file named; before, only Bitwarden uses moved, and the scan then called the others stale and their tokens undeclared"}
