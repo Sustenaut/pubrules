@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.57.0 is released as v0.57.0 from commit 5af0296061037a3aed3714ab2a6127a98a466fc3.",
+      "content": "pubrules 0.57.1 is released as v0.57.1 from commit 40e18cfe35e22ef4a577d8ca11a7cd3d54c33d69.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.57.0",
+            "0.57.1",
             "pubrules --version",
-            "pubrules 0.57.0",
-            "v0.57.0",
-            "5af0296061037a3aed3714ab2a6127a98a466fc3"
+            "pubrules 0.57.1",
+            "v0.57.1",
+            "40e18cfe35e22ef4a577d8ca11a7cd3d54c33d69"
           ]
         ]
       },
-      "scope": "the published release v0.57.0 of pubrules",
+      "scope": "the published release v0.57.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "5af0296061037a3aed3714ab2a6127a98a466fc3"
+          "revision": "40e18cfe35e22ef4a577d8ca11a7cd3d54c33d69"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.57.0 was released on 2026-12-09 from commit 5af0296061037a3aed3714ab2a6127a98a466fc3 with these changes.",
+      "content": "pubrules 0.57.1 was released on 2026-12-09 from commit 40e18cfe35e22ef4a577d8ca11a7cd3d54c33d69 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,19 +57,19 @@
         ],
         "rows": [
           [
-            "changed",
-            "pubrules.json's bitwarden block (pubsec's, version 1) holds everything a repository says about Bitwarden. sync moves with-secrets.json and the top-level signing_keys, github_app, secrets (as to_github) and org_secrets into it, deletes with-secrets.json and moves the Bitwarden use in integrations.json to pubrules.json; sync --check fails while any is left, refuses a block it can't use or a value that looks like a secret, and requires a project where cassettes are recorded. A project gets ./with-secrets and ./pubsec; signing keys, apps or values for GitHub alone get ./pubsec. init --kind=service seeds the block"
+            "fixed",
+            "pubrules sync moves every integrations.json use declared on a with-secrets.json that is gone, such as a Terraform provider's token, to pubrules.json, where the bitwarden block now holds what that file named; before, only Bitwarden uses moved, and the scan then called the others stale and their tokens undeclared"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.57.0 of pubrules",
+      "scope": "the published release v0.57.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "5af0296061037a3aed3714ab2a6127a98a466fc3"
+          "revision": "40e18cfe35e22ef4a577d8ca11a7cd3d54c33d69"
         }
       ]
     }
