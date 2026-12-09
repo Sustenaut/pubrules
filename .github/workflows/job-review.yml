@@ -43,6 +43,7 @@ jobs:
           DEFAULT: >-
               pkg:githubactions/Sustenaut/pubrules/.github/workflows/service-needs.yml,
               pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-doc-links.yml,
+              pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-make-public.yml,
               pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-node-audit.yml,
               pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-node-browser.yml,
               pkg:githubactions/Sustenaut/pubrules/.github/workflows/job-node-test.yml,

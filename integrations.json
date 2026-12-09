@@ -46,6 +46,7 @@
         ".github/workflows/service-needs.yml",
         ".github/workflows/wheel.yml",
         "src/pubrules/ci.py",
+        "src/pubrules/publishing.py",
         "src/pubrules/service_needs.py",
         "src/pubrules/wheel.py"
       ],
