@@ -1159,7 +1159,7 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
             moved = True
             if not use["paths"]:
                 emptied.append(use)
-    if not missing and not moved and not identity and not reader and not gh and not bitwarden:
+    if not missing and not moved and not identity and not reader and not bitwarden and not gh:
         return INTEGRATIONS, text
     for plugin, paths in (("sonarcloud.scan", missing), (OIDC, identity), (APP_TOKEN, reader), (REPO_OPS, gh),
                           (BITWARDEN_USE, bitwarden)):
