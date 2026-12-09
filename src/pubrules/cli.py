@@ -417,9 +417,9 @@ def init(root: Path, kind: str, binary: str | None, project: str | None = None) 
     # for a package.json without a pyproject.toml, Python's otherwise.
     config["ci"] = {}
     if kind == "service":
-        # pubsec's bitwarden block (bitwarden_block.py): the project ./with-secrets reads, and
-        # Terraform's declared variables from it; remove terraform where there is none.
-        config["bitwarden"] = {"version": 1, "project": project, "terraform": {"dir": ".", "secrets": "declared"}}
+        # pubsec's bitwarden block (bitwarden_block.py): the project ./with-secrets reads.
+        # Terraform, if the service has any, is added to the block by hand.
+        config["bitwarden"] = {"version": 1, "project": project}
     layers = ("common", kind, "python") if is_python(config, root) else None
     init_files(root, config, layers)
     print("next: add your requirements to tests/requirements.txt, then `pubrules lock`")

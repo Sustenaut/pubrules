@@ -15,6 +15,7 @@ Feature: A service runs its secret-needing commands through ./with-secrets
     And the file "with-secrets" can be run
     And the file "with-secrets.json" does not exist
     And the file "pubrules.json" includes ""bitwarden": {"
+    And the file "pubrules.json" does not include "terraform"
     And the file "pubrules.json" includes ""project": "infra""
     And the file ".github/workflows/ci.yml" includes "service-ci.yml@v"
   Scenario: A service names the project its secrets are in

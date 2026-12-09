@@ -1137,7 +1137,7 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
                 and not any(name == p or fnmatch(name, p) for p in oidc)]
     # The wheel workflow's gh, under the GitHub use the scan finds it by.
     ops = [p for u in uses if u.get("plugin") == REPO_OPS for p in u.get("paths") or [] if isinstance(p, str)]
-    gh = [name for name, _ in wanted if name == WHEEL and not any(name == p or fnmatch(name, p) for p in ops)]
+    repo_ops = [name for name, _ in wanted if name == WHEEL and not any(name == p or fnmatch(name, p) for p in ops)]
     # The suite's jobs that mint the data reader app's token to read the data repository.
     tokens = [p for u in uses if u.get("plugin") == APP_TOKEN for p in u.get("paths") or [] if isinstance(p, str)]
     reader = [name for name, body in wanted if name.startswith(".github/workflows/")
@@ -1159,9 +1159,9 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
             moved = True
             if not use["paths"]:
                 emptied.append(use)
-    if not missing and not moved and not identity and not reader and not bitwarden and not gh:
+    if not missing and not moved and not identity and not reader and not bitwarden and not repo_ops:
         return INTEGRATIONS, text
-    for plugin, paths in (("sonarcloud.scan", missing), (OIDC, identity), (APP_TOKEN, reader), (REPO_OPS, gh),
+    for plugin, paths in (("sonarcloud.scan", missing), (OIDC, identity), (APP_TOKEN, reader), (REPO_OPS, repo_ops),
                           (BITWARDEN_USE, bitwarden)):
         if not paths:
             continue
