@@ -69,24 +69,27 @@ def declares(repo, run, variable):
     (repo / "variables.tf").write_text(f'variable "{variable}" {{\n  sensitive = true\n}}\n')
 
 
+def _bitwarden(repo, **settings):
+    """Set settings in pubrules.json's bitwarden block."""
+    config = json.loads((repo / "pubrules.json").read_text())
+    config["bitwarden"].update(settings)
+    (repo / "pubrules.json").write_text(json.dumps(config, indent=2))
+
+
 @given(parsers.parse('a service whose Terraform takes its secrets as a map of "{name}"'))
 def as_map(repo, run, name):
     service_repo(repo, run, "infra")
     (repo / "infra").mkdir()
     (repo / "infra" / "secrets.tf").write_text(
         f'locals {{\n  secrets = {{\n    "{name}" = "a key",\n  }}\n}}\n')
-    settings = json.loads((repo / "with-secrets.json").read_text())
-    settings["terraform"] = {"dir": "infra", "secrets": "map", "names_from": "infra/secrets.tf"}
-    (repo / "with-secrets.json").write_text(json.dumps(settings))
+    _bitwarden(repo, terraform={"dir": "infra", "secrets": "map", "names_from": "infra/secrets.tf"})
 
 
 @given(parsers.parse('the aliases file "{path}" maps "{alias}" to "{secret}"'))
 def aliases_file(repo, path, alias, secret):
     (repo / path).parent.mkdir(parents=True, exist_ok=True)
     (repo / path).write_text(json.dumps({"comment": "test", "aliases": {alias: secret}}))
-    settings = json.loads((repo / "with-secrets.json").read_text())
-    settings["aliases"] = [path]
-    (repo / "with-secrets.json").write_text(json.dumps(settings))
+    _bitwarden(repo, aliases=[path])
 
 
 def _holds(fake, project, pairs):

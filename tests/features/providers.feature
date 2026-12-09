@@ -1,14 +1,14 @@
 Feature: What sync and bump do for a deploy, now that the walk is pubdeploy's
-  The managed with-secrets in every repository with a with-secrets.json, the
+  The managed with-secrets in every repository whose bitwarden block names a project, the
   launchers' provider wheels, pubsec and pubdeploy in deploy.providers,
   ./pubdeploy, and the sustenaut.sync and sustenaut.bump hooks, in a scratch
   repository with the hooks faked. pubrules runs in this process, so the
   hooks it loads are the fakes; a provider's "release" in deploy.providers is
   its pin at the release the scenario's release state lists.
 
-  Scenario: A utility with a with secrets json gets the managed with secrets
+  Scenario: A utility whose bitwarden block names a project gets the managed with secrets
     Given a "utility" repository
-    And a file "with-secrets.json" holding "{"project": "example"}"
+    And a file "pubrules.json" holding "{"kind": "utility", "ci": {}, "bitwarden": {"version": 1, "project": "example"}}"
     And a file "with-secrets" holding:
       """
       #!/usr/bin/env bash

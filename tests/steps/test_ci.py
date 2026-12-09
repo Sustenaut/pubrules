@@ -256,7 +256,10 @@ def repository(repo, language, text):
             '[package]\nname = "demo"\nversion = "0.1.0"\nedition = "2021"\n')
         (repo / "src").mkdir()
         (repo / "src" / "lib.rs").write_text("")
-    (repo / "pubrules.json").write_text(json.dumps({"kind": KINDS[language], "ci": json.loads(text)}))
+    config = {"kind": KINDS[language], "ci": json.loads(text)}
+    if config["kind"] == "service":  # a service reads its secrets through ./with-secrets
+        config["bitwarden"] = {"version": 1, "project": "infra"}
+    (repo / "pubrules.json").write_text(json.dumps(config))
 
 
 @given(parsers.parse('pubrules.json excepts "{rule}"'))
@@ -859,6 +862,8 @@ def entry_app(entry, tags, app):
 def pubtest_block(repo, text):
     config = json.loads((repo / "pubrules.json").read_text())
     config["pubtest"] = json.loads(text)
+    if isinstance(config["pubtest"], dict) and config["pubtest"].get("cassettes") is True:  # recording reads the recorder app through ./with-secrets
+        config.setdefault("bitwarden", {"version": 1, "project": "infra"})
     (repo / "pubrules.json").write_text(json.dumps(config))
 
 

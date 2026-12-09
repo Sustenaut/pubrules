@@ -416,8 +416,12 @@ def init(root: Path, kind: str, binary: str | None, project: str | None = None) 
     # The CI is generated from the ci block (ci.py): a utility's is Node's
     # for a package.json without a pyproject.toml, Python's otherwise.
     config["ci"] = {}
+    if kind == "service":
+        # pubsec's bitwarden block (bitwarden_block.py): the project ./with-secrets reads.
+        # Terraform, if the service has any, is added to the block by hand.
+        config["bitwarden"] = {"version": 1, "project": project}
     layers = ("common", kind, "python") if is_python(config, root) else None
-    init_files(root, config, layers, extra={"project": project or ""})
+    init_files(root, config, layers)
     print("next: add your requirements to tests/requirements.txt, then `pubrules lock`")
     return 0
 
@@ -443,14 +447,31 @@ def sync(root: Path, check: bool) -> int:
             entry("", config, CONFIG)
         except ValueError as e:
             sys.exit(f"pubrules: {e}")
-    if "signing_keys" in config:
-        from .secrets_config import signing_key_problems as key_problems  # noqa: PLC0415
-        if bad := key_problems(config["signing_keys"]):
-            sys.exit(f"pubrules: {CONFIG}: {'; '.join(bad)}")
-    if "github_app" in config or "secrets" in config:
-        from .secrets_config import config_problems  # noqa: PLC0415
-        if bad := config_problems(config):
-            sys.exit(f"pubrules: {CONFIG}: {'; '.join(bad)}")
+    # with-secrets.json and the top-level signing_keys, github_app, secrets and
+    # org_secrets of earlier releases: sync moves them into the bitwarden block,
+    # which pubsec reads, and --check says they are left.
+    from . import bitwarden_block  # noqa: PLC0415
+    left = bitwarden_block.pending(root, config)
+    if left and check:
+        print(f"pubrules: {', '.join(left)}: pubsec reads these from {CONFIG}'s {bitwarden_block.BLOCK} block "
+              f"now; run `pubrules sync`, which moves them there", file=sys.stderr)
+    elif left:
+        config = bitwarden_block.moved(root, config)
+        (root / CONFIG).write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+        if (root / bitwarden_block.OLD_FILE).is_file():
+            (root / bitwarden_block.OLD_FILE).unlink()
+            print(f"deleted  {bitwarden_block.OLD_FILE}")
+        print(f"updated  {CONFIG} ({', '.join(left)} moved into its {bitwarden_block.BLOCK} block)")
+        config = read_config(root)
+    if bitwarden_block.BLOCK in config:
+        if bad := bitwarden_block.problems(config[bitwarden_block.BLOCK]):
+            sys.exit(f"pubrules: {CONFIG}'s {bitwarden_block.BLOCK} block: {'; '.join(bad)}")
+    secrets = config.get(bitwarden_block.BLOCK) or {}
+    cassettes = (config.get("pubtest") or {}).get("cassettes") if isinstance(config.get("pubtest"), dict) else None
+    if cassettes is True and not bitwarden_block.needs_project(secrets) and not left:
+        sys.exit(f"pubrules: {CONFIG}'s pubtest block records cassettes, and `pubtest record-branch` runs the suite "
+                 f"through ./with-secrets for the recorder app's credentials: name the Bitwarden project in "
+                 f"{CONFIG}'s {bitwarden_block.BLOCK} block (\"project\")")
     if "variables" in config:
         from .variables import block_problems  # noqa: PLC0415
         if bad := block_problems(config["variables"]):
@@ -458,11 +479,11 @@ def sync(root: Path, check: bool) -> int:
     # pubrules 0.43.2's go-live block is the service-needs block, with the same keys: sync
     # renames the key in pubrules.json, as the rest of it reads, and --check says it is stale.
     from .service_needs import OLD_BLOCK, renamed_block  # noqa: PLC0415
-    renamed = OLD_BLOCK in config
-    if renamed and check:
+    renamed = OLD_BLOCK in config or bool(left and check)
+    if OLD_BLOCK in config and check:
         print(f"pubrules: {CONFIG}'s {OLD_BLOCK} block is the service-needs block now; run `pubrules sync`, "
               f"which renames it", file=sys.stderr)
-    elif renamed:
+    elif OLD_BLOCK in config:
         (root / CONFIG).write_text(renamed_block((root / CONFIG).read_text(encoding="utf-8")), encoding="utf-8")
         print(f"updated  {CONFIG} ({OLD_BLOCK} is service-needs now)")
         config = read_config(root)
@@ -498,12 +519,14 @@ def sync(root: Path, check: bool) -> int:
     from .ci import (INTEGRATIONS, declared, generated as workflows, leftovers, moved_triggers,  # noqa: PLC0415
                      review_licenses)
     owned = managed(kind)
-    # Any repository with a with-secrets.json runs it through the managed
-    # with-secrets, and that, or a deploy block, through ./pubsec.
-    if WITH_SECRETS not in owned and (root / f"{WITH_SECRETS}.json").is_file():
+    # A bitwarden block that names a project gets the managed with-secrets,
+    # which reads it; that, a block pubsec's commands write or send from, or a
+    # deploy block, gets ./pubsec.
+    if WITH_SECRETS not in owned and bitwarden_block.needs_project(secrets):
         owned = [*owned, WITH_SECRETS]
         every = {**every, WITH_SECRETS: templates("service", ("service",))[WITH_SECRETS]}
-    if PUBSEC not in owned and (WITH_SECRETS in owned or "deploy" in config):
+    if PUBSEC not in owned and (WITH_SECRETS in owned or bitwarden_block.implies_pubsec(secrets)
+                                or "deploy" in config):
         owned = [*owned, PUBSEC]
         every = {**every, PUBSEC: templates("service", ("service",))[PUBSEC]}
     if "deploy" in config:
@@ -620,7 +643,7 @@ def sync(root: Path, check: bool) -> int:
                 continue
             if path == INTEGRATIONS:
                 print(f"pubrules: {path} doesn't declare what the files pubrules writes use (the "
-                      f"sonar job's token, or with-secrets.json for Bitwarden); run `pubrules sync`",
+                      f"sonar job's token, or pubrules.json's bitwarden block for Bitwarden); run `pubrules sync`",
                       file=sys.stderr)
                 continue
             print(f"pubrules: {path} differs from pubrules {__version__}'s; run `pubrules sync`",
@@ -1016,7 +1039,8 @@ def main(argv: list[str] | None = None) -> int:
     p = commands.add_parser("init", help="write the shared files into this repository")
     p.add_argument("--kind", choices=KINDS, required=True)
     p.add_argument("--bin", help="the program under test, for <NAME>_BIN_DIR")
-    p.add_argument("--project", help="service: the Bitwarden Secrets Manager project (name or id) with-secrets reads")
+    p.add_argument("--project", help="service: the Bitwarden Secrets Manager project (name or id) with-secrets reads, "
+                                     "written to pubrules.json's bitwarden block")
     p = commands.add_parser("new", help="start a new Rust package that meets the standard")
     p.add_argument("--name", required=True, help="the package's name, which is also its binary's")
     p.add_argument("--tag", required=True, help="its Section 9.1 tag, PKG-XXXXXX-MM-YYYY")
