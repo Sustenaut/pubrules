@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.57.2 is released as v0.57.2 from commit 988542d0e573b90f29cb6f79beed56d141b89543.",
+      "content": "pubrules 0.58.0 is released as v0.58.0 from commit 52fe805f928cdb236dc221532ee576c03f6ffe34.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.57.2",
+            "0.58.0",
             "pubrules --version",
-            "pubrules 0.57.2",
-            "v0.57.2",
-            "988542d0e573b90f29cb6f79beed56d141b89543"
+            "pubrules 0.58.0",
+            "v0.58.0",
+            "52fe805f928cdb236dc221532ee576c03f6ffe34"
           ]
         ]
       },
-      "scope": "the published release v0.57.2 of pubrules",
+      "scope": "the published release v0.58.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "988542d0e573b90f29cb6f79beed56d141b89543"
+          "revision": "52fe805f928cdb236dc221532ee576c03f6ffe34"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.57.2 was released on 2026-12-10 from commit 988542d0e573b90f29cb6f79beed56d141b89543 with these changes.",
+      "content": "pubrules 0.58.0 was released on 2026-12-10 from commit 52fe805f928cdb236dc221532ee576c03f6ffe34 with these changes.",
       "data": {
         "columns": [
           {
@@ -58,18 +58,22 @@
         "rows": [
           [
             "added",
-            "The publishing block (publet's pub make-public): pubrules checks its shape and that the deploy block declares its two storage tenants with the same private flag, and sync writes make-public.yml, which calls the new reusable job-make-public.yml: the list checked on pull requests, what it publishes copied to the public tenant on main"
+            "`pubrules decisions` keeps a repository's decision log (check, timeline, require-new BASE, tests NNNN), as data's bin/decisions did; require-new passes a change that only moves versions when a standing statement covers dependency-bumps"
+          ],
+          [
+            "changed",
+            "`pubrules decisions require-new` counts a SUPPLY-CHAIN.md that `pubrules supply-chain` writes from the head's supply-chain/ and Cargo.lock as part of a version move, so a Rust bump of an audited crate needs no statement of its own"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.57.2 of pubrules",
+      "scope": "the published release v0.58.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "988542d0e573b90f29cb6f79beed56d141b89543"
+          "revision": "52fe805f928cdb236dc221532ee576c03f6ffe34"
         }
       ]
     }
