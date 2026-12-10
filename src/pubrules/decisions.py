@@ -57,7 +57,7 @@ INTRO = ("Every choice, newest first, as a Y-statement. Each links to the ADRs t
 
 # Files that only ever record resolved versions.
 LOCKFILES = ("Cargo.lock", "package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock",
-             "uv.lock", "poetry.lock", "requirements.lock")
+             "uv.lock", "poetry.lock", "requirements.lock", "imports.lock")
 # A change row `pubrel add` writes for the release notes: one a version move adds
 # says it is internal or a security fix; any other category says behaviour changed.
 CHANGE_ROW = re.compile(r"^(?:.*/)?corpus/publets/[^/]+/unreleased/[^/]+\.json$")
@@ -75,7 +75,6 @@ PIN_FILES = re.compile(r"""^(?:
     | (?:.*/)?rust-toolchain\.toml
     | (?:.*/)?(?:[^/]+\.)?Dockerfile(?:\.[^/]+)?
     | (?:.*/)?supply-chain/(?:audits|config)\.toml
-    | (?:.*/)?supply-chain/imports\.lock
 )$""", re.VERBOSE)
 VERSION = r"v?\d+(?:\.\d+)+(?:[.-]?(?:a|b|rc|dev|post|alpha|beta)\.?\d*)*(?:\+[\w.]+)?"
 # What a pin's version or hash looks like. Each match is replaced by one mark,
@@ -355,7 +354,8 @@ def _git(repo: Path, *args: str) -> _Ran:
     are (integrations.json's outside_caller): declaring local.tools would replay every
     program the suite runs, which the cassettes don't hold yet."""
     try:
-        done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=False)
+        done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True,
+                              errors="replace", check=False)
     except OSError as e:
         return _Ran(False, "", str(e))
     return _Ran(done.returncode == 0, done.stdout, done.stderr)

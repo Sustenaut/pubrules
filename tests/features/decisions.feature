@@ -33,6 +33,55 @@ Feature: The decision log
     Then it fails
     And stderr mentions "`covers` names everything, which is not one of dependency-bumps"
 
+  Scenario: timeline writes TIMELINE.md, which the check then takes
+    Given a file "docs/decisions/TIMELINE.md" holding "# Decision timeline"
+    When I run pubrules "decisions" "timeline"
+    Then it succeeds
+    And the file "docs/decisions/TIMELINE.md" includes "Keep a decision log"
+
+  Scenario: A statement without front matter fails the check
+    Given a file "docs/decisions/y/2026-12-03-no-front-matter.md" holding "In the context of nothing"
+    When I run pubrules "decisions" "check"
+    Then it fails
+    And stderr mentions "starts without front matter between --- lines"
+
+  Scenario: A scenario tagged with an ADR is listed under it and in the timeline
+    Given a feature "tests/features/log.feature" with a scenario "The log is kept" tagged "@adr-0001"
+    When I run pubrules "decisions" "tests" "0001"
+    Then it succeeds
+    And it prints "log.feature: The log is kept"
+    And the file "docs/decisions/TIMELINE.md" includes "*Tested by* [log.feature]"
+
+  Scenario: A scenario tagged with an ADR the log does not hold fails the check
+    Given a feature "tests/features/log.feature" with a scenario "The log is kept" tagged "@adr-0009"
+    When I run pubrules "decisions" "check"
+    Then it fails
+    And stderr mentions "“The log is kept” is tagged @adr-0009, which is not in"
+
+  Scenario: The decisions block takes only the keys it knows
+    Given a file "pubrules.json" holding:
+      """
+      {"decisions": {"roots": "docs"}}
+      """
+    When I run pubrules "decisions" "check"
+    Then it fails
+    And stderr mentions "decisions block has no roots"
+
+  Scenario: A base the repository does not hold fails the guard
+    Given the log is committed as the base
+    When I run pubrules "decisions" "require-new" "no-such-base"
+    Then it fails
+    And stderr mentions "pubrules: git diff"
+
+  Scenario: A binary file beside the version moves needs its own statement
+    Given a standing statement that covers "dependency-bumps"
+    And the log is committed as the base
+    And the head commit moves the checkout pin from "5.1.0" to "7.0.1" and changes "Cargo.lock"
+    And the head commit adds the binary file "corpus/objects/ab.cbor"
+    When I run pubrules "decisions" "require-new" "base"
+    Then it fails
+    And stderr mentions "  corpus/objects/ab.cbor"
+
   Scenario: A pull request that adds a statement passes the guard
     Given the log is committed as the base
     And the head commit adds a statement

@@ -134,6 +134,22 @@ def changes(repo, path, before, after):
     commit(repo, f"change {path}")
 
 
+@given(parsers.parse('a feature "{path}" with a scenario "{name}" tagged "{tag}"'))
+def tagged_feature(repo, path, name, tag):
+    target = repo / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(f"Feature: The log\n\n  Rule: Kept\n\n    {tag}\n    Scenario: {name}\n      Given a log\n")
+    write_timeline(repo)
+
+
+@given(parsers.parse('the head commit adds the binary file "{path}"'))
+def adds_binary(repo, path):
+    target = repo / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(bytes(range(256)))
+    commit(repo, "binary")
+
+
 @given(parsers.parse('the head commit adds a "{category}" change row "{change}"'))
 def adds_row(repo, category, change):
     """The row `pubrel add` writes for the release notes, as the nightly's PRs carry."""
