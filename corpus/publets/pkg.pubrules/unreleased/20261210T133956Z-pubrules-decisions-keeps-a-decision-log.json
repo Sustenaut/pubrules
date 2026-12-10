@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "`pubrules decisions` keeps a repository's decision log (check, timeline, require-new BASE, tests NNNN), as data's bin/decisions did; require-new passes a change that only moves versions when a standing statement covers dependency-bumps"
+}
