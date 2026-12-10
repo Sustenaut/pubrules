@@ -120,9 +120,8 @@ def settings(repo: Path) -> Log:
 
 def origin(repo: Path) -> str:
     """The https URL of the origin remote, for pull request links, or ""."""
-    done = subprocess.run(["git", "remote", "get-url", "origin"], cwd=repo, capture_output=True, text=True,
-                          check=False)
-    url = done.stdout.strip()
+    done = _git(repo, "remote", "get-url", "origin")
+    url = done.text().strip() if done.ok else ""
     url = re.sub(r"^git@([^:]+):", r"https://\1/", url)
     url = re.sub(r"\.git$", "", url)
     return url if url.startswith("https://") else ""
@@ -331,8 +330,17 @@ def check(log: Log) -> int:
     return 0
 
 
+def _git(repo: Path, *args: str):
+    """git, run in `repo` through integrations' Caller (local.tools), so the call is recorded."""
+    from integrations.calls import Caller  # noqa: PLC0415
+    return Caller("", "pubrules").run("local.tools", "git-local", ["git", "-C", str(repo), *args])
+
+
 def git(repo: Path, *args: str) -> str:
-    return subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, check=True).stdout
+    done = _git(repo, *args)
+    if not done.ok:
+        sys.exit(f"pubrules: git {' '.join(args)} failed: {done.error_text().strip()}")
+    return done.text()
 
 
 def standing(log: Log, kind: str = "dependency-bumps") -> Path | None:
@@ -350,8 +358,8 @@ def masked(text: str, path: str) -> str:
 
 def at(repo: Path, rev: str, path: str) -> str | None:
     """A file's text at `rev`, or None where it is not there."""
-    done = subprocess.run(["git", "show", f"{rev}:{path}"], cwd=repo, capture_output=True, check=False)
-    return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else None
+    done = _git(repo, "show", f"{rev}:{path}")
+    return done.text() if done.ok else None
 
 
 def changed_files(repo: Path, base: str) -> list[str]:
@@ -414,8 +422,7 @@ def derived(repo: Path, base: str, paths: list[str]) -> tuple[dict[str, str], li
                 rest.append(path)
         return why, rest
     finally:
-        subprocess.run(["git", "worktree", "remove", "--force", str(tree)], cwd=repo, capture_output=True,
-                       check=False)
+        _git(repo, "worktree", "remove", "--force", str(tree))
         shutil.rmtree(scratch, ignore_errors=True)
 
 

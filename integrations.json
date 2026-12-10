@@ -85,6 +85,13 @@
       "mode": "required"
     },
     {
+      "plugin": "local.tools",
+      "paths": [
+        "src/pubrules/decisions.py"
+      ],
+      "mode": "required"
+    },
+    {
       "plugin": "mailbox.smtp",
       "paths": [
         "src/pubrules/hosting.py"
