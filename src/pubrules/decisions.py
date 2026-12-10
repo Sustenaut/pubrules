@@ -36,6 +36,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -423,11 +424,37 @@ def classify(repo: Path, base: str, paths: list[str]) -> tuple[dict[str, str], l
     return why, rest
 
 
+def supply_chain_reports(tree: Path, paths: list[str]) -> dict[str, str]:
+    """Each SUPPLY-CHAIN.md in `paths` as `pubrules supply-chain` writes it in `tree`
+    from supply-chain/ and Cargo.lock there, by the crate whose manifest is beside it;
+    none where that crate or the command fails."""
+    crates = {}
+    for path in paths:
+        manifest = tree / path.rsplit("/", 1)[0] / "Cargo.toml" if "/" in path else tree / "Cargo.toml"
+        try:
+            name = tomllib.loads(manifest.read_text(encoding="utf-8"))["package"]["name"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        crates[name] = path
+    if not crates:
+        return {}
+    done = subprocess.run([sys.executable, "-m", "pubrules.cli", "supply-chain", *crates], cwd=tree,
+                          capture_output=True, text=True, check=False)
+    if done.returncode != 0:
+        print(f"decisions: `pubrules supply-chain` could not run, so it can't say what it writes:\n"
+              f"{done.stderr.strip()}", file=sys.stderr)
+        return {}
+    return {path: (tree / path).read_text(encoding="utf-8") for path in crates.values()}
+
+
 def derived(repo: Path, base: str, paths: list[str]) -> tuple[dict[str, str], list[str]]:
-    """Of `paths`, the ones `pubrules sync` writes as they are at HEAD, run in a
-    copy of HEAD where each holds its base's text; and the rest. A pin file is
-    compared with its versions and hashes masked, since sync keeps the base's."""
-    if not paths or not (repo / CONFIG).is_file():
+    """Of `paths`, the ones pubrules writes as they are at HEAD, run in a copy of
+    HEAD where each holds its base's text; and the rest. `pubrules sync` writes
+    the managed files (a pin file compared with its versions and hashes masked,
+    since sync keeps the base's), and `pubrules supply-chain` each SUPPLY-CHAIN.md."""
+    reported = [p for p in paths if p.rsplit("/", 1)[-1] == "SUPPLY-CHAIN.md"]
+    synced = (repo / CONFIG).is_file()
+    if not paths or not (synced or reported):
         return {}, paths
     merge_base = git(repo, "merge-base", base, "HEAD").strip()
     scratch = Path(tempfile.mkdtemp(prefix="pubrules-decisions-"))
@@ -442,20 +469,28 @@ def derived(repo: Path, base: str, paths: list[str]) -> tuple[dict[str, str], li
             else:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(old, encoding="utf-8")
-        done = subprocess.run([sys.executable, "-m", "pubrules.cli", "sync"], cwd=tree, capture_output=True,
-                              text=True, check=False)
-        if done.returncode != 0:
-            print(f"decisions: `pubrules sync` could not run on the base's copies, so it can't say what it "
-                  f"writes:\n{done.stderr.strip()}", file=sys.stderr)
-            return {}, paths
+        reports = supply_chain_reports(tree, reported)
+        if synced:
+            done = subprocess.run([sys.executable, "-m", "pubrules.cli", "sync"], cwd=tree, capture_output=True,
+                                  text=True, check=False)
+            if done.returncode != 0:
+                print(f"decisions: `pubrules sync` could not run on the base's copies, so it can't say what it "
+                      f"writes:\n{done.stderr.strip()}", file=sys.stderr)
+                synced = False
         why, rest = {}, []
         for path in paths:
-            made = (tree / path).read_text(encoding="utf-8") if (tree / path).is_file() else None
             wanted = at(repo, "HEAD", path)
+            if path in reports:
+                if reports[path] == wanted:
+                    why[path] = "written by `pubrules supply-chain`"
+                else:
+                    rest.append(path)
+                continue
+            made = (tree / path).read_text(encoding="utf-8") if (tree / path).is_file() else None
             # What sync writes is machine-made: compared with every pin's versions and hashes
             # masked, since the base's copies hold the base's pins.
-            same = made == wanted or (made is not None and wanted is not None
-                                      and IN_PIN_FILE.sub("\0", made) == IN_PIN_FILE.sub("\0", wanted))
+            same = synced and (made == wanted or (made is not None and wanted is not None and
+                                                  IN_PIN_FILE.sub("\0", made) == IN_PIN_FILE.sub("\0", wanted)))
             if same:
                 why[path] = "written by `pubrules sync`"
             else:

@@ -117,6 +117,31 @@ def base_out_of_step(repo):
     committed(repo)
 
 
+@given(parsers.parse('the log is committed as the base, beside a crate "{name}" whose SUPPLY-CHAIN.md is out of step'))
+def base_crate(repo, run, name):
+    """A crate with no dependencies, its cargo vet files, and a report someone edited:
+    cargo reads it offline."""
+    (repo / "Cargo.toml").write_text(f'[package]\nname = "{name}"\nversion = "0.1.0"\nedition = "2021"\n')
+    (repo / "src").mkdir()
+    (repo / "src/lib.rs").write_text("")
+    chain = repo / "supply-chain"
+    chain.mkdir()
+    (chain / "config.toml").write_text('[cargo-vet]\nversion = "0.10"\n')
+    (chain / "audits.toml").write_text("")
+    (chain / "imports.lock").write_text("")
+    subprocess.run(["cargo", "generate-lockfile", "--offline"], cwd=repo, check=True, capture_output=True)
+    assert run(pubrules(), "supply-chain", name, cwd=repo).code == 0
+    report = repo / "SUPPLY-CHAIN.md"
+    report.write_text(report.read_text() + "\nEdited.\n")
+    committed(repo)
+
+
+@given(parsers.parse('the head commit runs pubrules supply-chain for "{name}"'))
+def runs_supply_chain(repo, run, name):
+    assert run(pubrules(), "supply-chain", name, cwd=repo).code == 0
+    commit(repo, "supply-chain")
+
+
 @given("the head commit adds a statement")
 def adds_statement(repo):
     (repo / "docs/decisions/y/2026-12-02-second-choice.md").write_text(statement(
