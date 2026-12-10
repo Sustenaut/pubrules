@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "The publishing block (publet's pub make-public): pubrules checks its shape and that the deploy block declares its two storage tenants with the same private flag, and sync writes make-public.yml, which calls the new reusable job-make-public.yml: the list checked on pull requests, what it publishes copied to the public tenant on main"
-}
