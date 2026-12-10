@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.57.1 is released as v0.57.1 from commit 40e18cfe35e22ef4a577d8ca11a7cd3d54c33d69.",
+      "content": "pubrules 0.57.2 is released as v0.57.2 from commit 988542d0e573b90f29cb6f79beed56d141b89543.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.57.1",
+            "0.57.2",
             "pubrules --version",
-            "pubrules 0.57.1",
-            "v0.57.1",
-            "40e18cfe35e22ef4a577d8ca11a7cd3d54c33d69"
+            "pubrules 0.57.2",
+            "v0.57.2",
+            "988542d0e573b90f29cb6f79beed56d141b89543"
           ]
         ]
       },
-      "scope": "the published release v0.57.1 of pubrules",
+      "scope": "the published release v0.57.2 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "40e18cfe35e22ef4a577d8ca11a7cd3d54c33d69"
+          "revision": "988542d0e573b90f29cb6f79beed56d141b89543"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.57.1 was released on 2026-12-09 from commit 40e18cfe35e22ef4a577d8ca11a7cd3d54c33d69 with these changes.",
+      "content": "pubrules 0.57.2 was released on 2026-12-10 from commit 988542d0e573b90f29cb6f79beed56d141b89543 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,24 +57,24 @@
         ],
         "rows": [
           [
-            "fixed",
-            "pubrules sync moves every integrations.json use declared on a with-secrets.json that is gone, such as a Terraform provider's token, to pubrules.json, where the bitwarden block now holds what that file named; before, only Bitwarden uses moved, and the scan then called the others stale and their tokens undeclared"
+            "added",
+            "The publishing block (publet's pub make-public): pubrules checks its shape and that the deploy block declares its two storage tenants with the same private flag, and sync writes make-public.yml, which calls the new reusable job-make-public.yml: the list checked on pull requests, what it publishes copied to the public tenant on main"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.57.1 of pubrules",
+      "scope": "the published release v0.57.2 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "40e18cfe35e22ef4a577d8ca11a7cd3d54c33d69"
+          "revision": "988542d0e573b90f29cb6f79beed56d141b89543"
         }
       ]
     }
   },
-  "created": "2026-12-09T00:00:00Z",
+  "created": "2026-12-10T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
