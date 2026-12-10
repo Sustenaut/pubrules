@@ -78,6 +78,7 @@ Feature: The decision log
       | .github/workflows/ci.yml | runs-on: ubuntu-latest    | runs-on: ubuntu-24.04     |
       | src/app.py               | VERSION = "1.5"           | VERSION = "2.5"           |
       | lib/page.js              | const debug = false       | const debug = true        |
+      | lib/page.js              | alpinejs@3.17.4 sha384-OLD | alpinejs@3.17.6 sha384-NEW |
 
   Scenario: A quoted version in a pin file is a version move
     Given a standing statement that covers "dependency-bumps"
@@ -86,6 +87,20 @@ Feature: The decision log
     When I run pubrules "decisions" "require-new" "base"
     Then it succeeds
     And it prints "Cargo.toml: only versions and hashes change"
+
+  Scenario Outline: A change row the version moves add says what they are
+    Given a standing statement that covers "dependency-bumps"
+    And the log is committed as the base
+    And the head commit moves the checkout pin from "5.1.0" to "7.0.1" and changes "Cargo.lock"
+    And the head commit adds a "<category>" change row "Move GitHub Actions to their latest releases"
+    When I run pubrules "decisions" "require-new" "base"
+    Then it <result>
+
+    Examples:
+      | category | result   |
+      | internal | succeeds |
+      | security | succeeds |
+      | added    | fails    |
 
   Scenario: A file pubrules sync writes needs no statement
     Given a standing statement that covers "dependency-bumps"

@@ -617,8 +617,11 @@ judges the diff, not who made it: every changed file must be a lockfile, a
 file whose change is only the versions and hashes of pins (in a pin file, such
 as a workflow, `pubrules.json`, a requirements file, `Cargo.toml`,
 `package.json`, `pyproject.toml` or a Dockerfile, quoted and tagged versions
-count too), or a file `pubrules sync` writes the same, versions aside, from the
-base's copy. One line more, such as an edited command or a constant, needs a
+count too; an SRI hash or `name@version` counts only there, so a CDN pin in
+code needs a statement), a new `internal` or `security` change row `pubrel add`
+wrote for the release notes, or a file `pubrules sync` writes the same,
+versions aside, from the base's copy. That sync reads the releases it pins, so
+the job needs a GitHub token or `PUBRULES_RELEASES`. One line more, such as an edited command or a constant, needs a
 statement, whoever wrote it. It prints why each file passed.
 
 pubrules.json's optional `decisions` block sets `root` (`docs/decisions`),

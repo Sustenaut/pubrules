@@ -3,11 +3,11 @@ decision log, committed as a base and then changed one commit at a time."""
 
 from __future__ import annotations
 
+import json
 import subprocess
 
-from pytest_bdd import given, parsers, scenarios
-
 from conftest import pubrules
+from pytest_bdd import given, parsers, scenarios
 
 scenarios("decisions.feature")
 
@@ -39,7 +39,7 @@ PROJECT = {
     "Cargo.lock": '[[package]]\nname = "serde_json"\nversion = "1.0.150"\n',
     "Cargo.toml": '[package]\nname = "app"\nversion = "0.1.0"\n\n[dependencies]\nserde_json = "1.0.150"\n',
     "src/app.py": 'TIMEOUT = 1\nVERSION = "1.5"\n',
-    "lib/page.js": "const debug = false\n",
+    "lib/page.js": "const debug = false\nconst asset = 'alpinejs@3.17.4 sha384-OLD'\n",
 }
 
 
@@ -53,7 +53,7 @@ def statement(date, title, about, what, extra=""):
 
 
 def write_timeline(repo):
-    from pubrules.decisions import settings, timeline  # noqa: PLC0415
+    from pubrules.decisions import settings, timeline
     log = settings(repo)
     (log.root / "TIMELINE.md").write_text(timeline(log), encoding="utf-8")
 
@@ -132,6 +132,15 @@ def changes(repo, path, before, after):
     assert before in text, f"{path} holds no {before!r}"
     target.write_text(text.replace(before, after))
     commit(repo, f"change {path}")
+
+
+@given(parsers.parse('the head commit adds a "{category}" change row "{change}"'))
+def adds_row(repo, category, change):
+    """The row `pubrel add` writes for the release notes, as the nightly's PRs carry."""
+    row = repo / "corpus/publets/pkg.demo/unreleased/20261209T212300Z-move.json"
+    row.parent.mkdir(parents=True, exist_ok=True)
+    row.write_text(json.dumps({"category": category, "change": change}, indent=2) + "\n")
+    commit(repo, "row")
 
 
 @given(parsers.parse('the head commit moves the checkout pin from "{old}" to "{new}" and changes "Cargo.lock"'))

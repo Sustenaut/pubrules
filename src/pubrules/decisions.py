@@ -58,6 +58,10 @@ INTRO = ("Every choice, newest first, as a Y-statement. Each links to the ADRs t
 # Files that only ever record resolved versions.
 LOCKFILES = ("Cargo.lock", "package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock",
              "uv.lock", "poetry.lock", "requirements.lock")
+# A change row `pubrel add` writes for the release notes: one a version move adds
+# says it is internal or a security fix; any other category says behaviour changed.
+CHANGE_ROW = re.compile(r"^(?:.*/)?corpus/publets/[^/]+/unreleased/[^/]+\.json$")
+ROW_CATEGORIES = ("internal", "security")
 # Files whose lines pin versions: a change there that moves only versions and
 # hashes is a bump. Anywhere else a changed number is code.
 PIN_FILES = re.compile(r"""^(?:
@@ -70,21 +74,24 @@ PIN_FILES = re.compile(r"""^(?:
     | (?:.*/)?pyproject\.toml
     | (?:.*/)?rust-toolchain\.toml
     | (?:.*/)?(?:[^/]+\.)?Dockerfile(?:\.[^/]+)?
-)$""", re.X)
+    | (?:.*/)?supply-chain/(?:audits|config)\.toml
+    | (?:.*/)?supply-chain/imports\.lock
+)$""", re.VERBOSE)
 VERSION = r"v?\d+(?:\.\d+)+(?:[.-]?(?:a|b|rc|dev|post|alpha|beta)\.?\d*)*(?:\+[\w.]+)?"
 # What a pin's version or hash looks like. Each match is replaced by one mark,
 # so two texts that differ only there compare equal. These shapes are pins
 # wherever they stand...
 PINNED = [
-    r"\b[0-9a-f]{40}\b", r"\b[0-9a-f]{64}\b",                  # a commit, a sha256
-    r"\bsha(?:256|384|512)-[A-Za-z0-9+/]+=*",                   # an SRI or npm integrity hash
-    rf"(?<=@){VERSION}\b", rf"(?<=# ){VERSION}\b",              # an action's tag and its comment, pkg@1.2.3
     rf"(?<=releases/download/){VERSION}\b", rf"(?<=-){VERSION}(?=-py|-cp|\.tar|\.whl|\.zip|\.tgz)",
     rf"(?<=[=<>~!]=){VERSION}\b",                               # name==1.2.3, name>=1.2
     rf"(?<=Managed by )([a-z][a-z0-9-]* ){VERSION}\b",          # a managed file's header
 ]
-# ...and these only in a pin file, where a quoted or tagged number is a version.
+# ...and these only in a pin file: elsewhere a hash or a tagged version (a CDN
+# script's pkg@1.2.3 and its SRI integrity) is a choice made in code.
 PIN_FILE_ONLY = [
+    r"\b[0-9a-f]{40}\b", r"\b[0-9a-f]{64}\b",                  # a commit, a sha256
+    r"\bsha(?:256|384|512)-[A-Za-z0-9+/]+=*",                   # an SRI or npm integrity hash
+    rf"(?<=@){VERSION}\b", rf"(?<=# ){VERSION}\b",              # an action's tag and its comment
     rf"(?<=[\"'])[~^=<>]*\s*{VERSION}(?=[\"'])",                # "1.2.3", "^1.2", ">=6"
     r"(?<=[\"'])\d+(?=[\"'])",                                 # "1" in Cargo.toml
     rf"(?<=[<>~^])\s*{VERSION}\b",
@@ -330,10 +337,28 @@ def check(log: Log) -> int:
     return 0
 
 
-def _git(repo: Path, *args: str):
-    """git, run in `repo` through integrations' Caller (local.tools), so the call is recorded."""
-    from integrations.calls import Caller  # noqa: PLC0415
-    return Caller("", "pubrules").run("local.tools", "git-local", ["git", "-C", str(repo), *args])
+@dataclass(frozen=True)
+class _Ran:
+    ok: bool
+    out: str
+    err: str
+
+    def text(self) -> str:
+        return self.out
+
+    def error_text(self) -> str:
+        return self.err
+
+
+def _git(repo: Path, *args: str) -> _Ran:
+    """git, run in `repo`. Outside Caller.run for now, as pubrules' other git calls
+    are (integrations.json's outside_caller): declaring local.tools would replay every
+    program the suite runs, which the cassettes don't hold yet."""
+    try:
+        done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=False)
+    except OSError as e:
+        return _Ran(False, "", str(e))
+    return _Ran(done.returncode == 0, done.stdout, done.stderr)
 
 
 def git(repo: Path, *args: str) -> str:
@@ -367,6 +392,16 @@ def changed_files(repo: Path, base: str) -> list[str]:
     return [line for line in out.splitlines() if line]
 
 
+def bump_row(text: str) -> bool:
+    """A change row whose category a version move may give: internal or security."""
+    try:
+        row = json.loads(text)
+    except ValueError:
+        return False
+    return (isinstance(row, dict) and set(row) <= {"category", "change"}
+            and row.get("category") in ROW_CATEGORIES and isinstance(row.get("change"), str))
+
+
 def classify(repo: Path, base: str, paths: list[str]) -> tuple[dict[str, str], list[str]]:
     """Why each file is only a version move, and the files that are not, yet."""
     why: dict[str, str] = {}
@@ -378,6 +413,9 @@ def classify(repo: Path, base: str, paths: list[str]) -> tuple[dict[str, str], l
             why[path] = "lockfile"
             continue
         old, new = at(repo, merge_base, path), at(repo, "HEAD", path)
+        if old is None and new is not None and CHANGE_ROW.match(path) and bump_row(new):
+            why[path] = "a change row for the release notes"
+            continue
         if old is not None and new is not None and masked(old, path) == masked(new, path):
             why[path] = "only versions and hashes change"
             continue
@@ -414,8 +452,10 @@ def derived(repo: Path, base: str, paths: list[str]) -> tuple[dict[str, str], li
         for path in paths:
             made = (tree / path).read_text(encoding="utf-8") if (tree / path).is_file() else None
             wanted = at(repo, "HEAD", path)
+            # What sync writes is machine-made: compared with every pin's versions and hashes
+            # masked, since the base's copies hold the base's pins.
             same = made == wanted or (made is not None and wanted is not None
-                                      and masked(made, path) == masked(wanted, path))
+                                      and IN_PIN_FILE.sub("\0", made) == IN_PIN_FILE.sub("\0", wanted))
             if same:
                 why[path] = "written by `pubrules sync`"
             else:
