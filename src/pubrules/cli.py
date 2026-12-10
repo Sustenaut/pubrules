@@ -1140,6 +1140,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("repos", nargs="*", metavar="REPO",
                    help="OWNER/NAME, read from its own pubrules.json on GitHub; by default "
                         "those the repos file marks, or this repository from ./pubrules.json")
+    p = commands.add_parser("decisions",
+                            help="keep the decision log whole: check, timeline, require-new BASE, tests NNNN")
+    p.add_argument("args", nargs=argparse.REMAINDER, help="check | timeline | require-new BASE | tests NNNN")
     p = commands.add_parser("required",
                             help="the make targets each rust-ci.yml job must run, from the standard")
     p.add_argument("--github-output", action="store_true",
@@ -1155,6 +1158,9 @@ def main(argv: list[str] | None = None) -> int:
     if (why := wrong_pubrules(root, args.command)) is not None:
         print(f"pubrules: {why}", file=sys.stderr)
         return 2
+    if args.command == "decisions":
+        from .decisions import main as decisions  # noqa: PLC0415
+        return decisions(root, args.args)
     if args.command == "init":
         return init(root, args.kind, args.bin, args.project)
     if args.command == "new":

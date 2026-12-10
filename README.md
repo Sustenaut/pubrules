@@ -598,6 +598,36 @@ An excepted rule's conformance checks are skipped, its make targets leave
 `pubrules required`'s plan, and `pubrules conform` lists it as open. An
 exception past its `until` date, or naming no rule, fails.
 
+## The decision log
+
+`pubrules decisions` keeps a repository's decision log whole: every choice is
+a Y-statement, one file in `docs/decisions/y/` named `YYYY-MM-DD-slug.md`,
+linked to the ADRs in `docs/decisions/adr/` that expand on it, the plans in
+`docs/decisions/plans/` it came from, and the contexts `contexts.md` lists.
+Gherkin scenarios tagged `@adr-NNNN` encode an ADR.
+
+- `pubrules decisions timeline` writes `docs/decisions/TIMELINE.md` from the statements.
+- `pubrules decisions check` fails on a malformed statement, a broken link, a test tagged with a missing or retired ADR, or a stale TIMELINE.md.
+- `pubrules decisions require-new BASE` is the guard a pull request runs: it fails unless the commits since BASE add a statement, and lists the scenarios that encode the ADRs the new one links.
+- `pubrules decisions tests NNNN` lists the scenarios tagged `@adr-NNNN`.
+
+A change that only moves versions needs no statement of its own once the log
+holds a standing statement whose `covers` lists `dependency-bumps`. The guard
+judges the diff, not who made it: every changed file must be a lockfile, a
+file whose change is only the versions and hashes of pins (in a pin file, such
+as a workflow, `pubrules.json`, a requirements file, `Cargo.toml`,
+`package.json`, `pyproject.toml` or a Dockerfile, quoted and tagged versions
+count too; an SRI hash or `name@version` counts only there, so a CDN pin in
+code needs a statement), a new `internal` or `security` change row `pubrel add`
+wrote for the release notes, or a file `pubrules sync` writes the same,
+versions aside, from the base's copy. That sync reads the releases it pins, so
+the job needs a GitHub token or `PUBRULES_RELEASES`. One line more, such as an edited command or a constant, needs a
+statement, whoever wrote it. It prints why each file passed.
+
+pubrules.json's optional `decisions` block sets `root` (`docs/decisions`),
+`features` (`tests/features`), `repository` (the URL pull request numbers link
+to; else the origin remote's) and `intro` (TIMELINE.md's opening text).
+
 ## Every test is a Gherkin scenario
 
 `pubrules sync --check` holds every repository but a content one to the
