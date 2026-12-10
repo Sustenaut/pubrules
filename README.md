@@ -168,6 +168,26 @@ is given, the repository's own tests when `test` is, and SonarQube Cloud's
 scan (below). No job but the scan has secrets. Its `passed` job is the one check a ruleset would require; private
 repositories on GitHub Free have no rulesets, so there it is a summary.
 
+### The `publishing` block
+
+A repository that makes signed records public (publet's `pub make-public`) says so in
+a `publishing` block. publet owns the block and its version; pubrules checks its shape
+(`version` 1; `tenants`, one private storage tenant where the records are and one
+public one where they are published; `publishers`, the key objects that may sign a
+`published` record; and optionally `list`, `carried`, `objects`, `blobs` and
+`elsewhere`), and that the deploy block declares both tenants as `storage.tenant` needs
+with the same `private` flag, the private one read by the copy workflow and the public
+one written by it alone, so pubdeploy's walk compares them with storage's tenants.json.
+
+`pubrules sync` then writes `.github/workflows/make-public.yml`, which calls this
+release's `job-make-public.yml`: on a pull request that changes the list, it checks
+the list from the checkout (`pub make-public --verify`) and looks up in the public
+tenants the links the list does not settle (`integrations make-public check`); on
+main, it checks again and copies what the list publishes from the private tenant to
+the public one, the published record last (`integrations make-public copy`). Storage
+knows the copy as `github:OWNER/NAME/.github/workflows/make-public.yml@refs/heads/main`.
+Without the block, `sync --check` asks for a workflow it wrote to be deleted.
+
 ### Sending secrets to a repository
 
 The `bitwarden` block's `github_app` and `to_github` name the values a

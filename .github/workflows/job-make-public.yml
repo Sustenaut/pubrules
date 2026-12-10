@@ -1,0 +1,89 @@
+# Publishing signed records: the job make-public.yml calls, which `pubrules sync`
+# writes from pubrules.json's publishing block (src/pubrules/publishing.py).
+#
+# check, on a pull request that changes the list of published records: publet's
+# `pub make-public --verify --json` checks the list from the checkout (each
+# carried file against its name, each published annotation signed by a listed
+# publisher, each link published earlier in the list), and writes the links the
+# list does not settle; `integrations make-public check` looks those up in the
+# public tenants. Nothing reads the private tenant.
+#
+# copy, on main: the same check again, then each listed record's files copied
+# from the private tenant (or the checkout, for those the list carries) to the
+# public one, in order, the published annotation last; a file already there is
+# skipped, so a run that stopped is finished by running it again. Storage lets
+# the caller at main, and nothing else, write the public tenant and read the
+# private one (the job's own OIDC token: id-token: write).
+name: job-make-public
+
+on:
+  workflow_call:
+    inputs:
+      action: { type: string, required: true, description: "check (the pull request) or copy (main)." }
+      private: { type: string, default: '', description: "copy: the private tenant the files are copied from, the publishing block's private tenant." }
+      runs-on: { type: string, default: ubuntu-latest, description: "The runner label the job runs on, from pubrules.json's ci.runs-on." }
+
+jobs:
+  make-public:
+    runs-on: ${{ inputs.runs-on }}
+    timeout-minutes: 30
+    env:
+      # publet's release, whose `pub make-public --verify` checks the list, and
+      # integrations' release wheel, whose `integrations make-public` looks links up
+      # and copies, each taken from its GitHub release and checked against this sha256
+      # before it runs: this job holds a storage OIDC token.
+      PUB_VERSION: 0.5.1
+      PUB_SHA256: 57f0839dc5884082fd2be4784d3ae41a9d82b112d1d7434db46e6fdd8933f848
+      PUBINT_VERSION: 0.27.1
+      PUBINT_SHA256: 431ca321d9a0617b1c18bcf0e70ae54d84936ee918b724fff237afb1af1ddb6d
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: '3.14' }
+      - name: Install pub and integrations, checked against their sha256
+        run: |
+          dir="$RUNNER_TEMP/make-public"
+          mkdir -p "$dir/bin"
+          tarball="$dir/pub.tar.gz"
+          curl -fsSL --proto "=https" --proto-redir "=https" --retry 3 -o "$tarball" \
+            "https://github.com/Sustenaut/publet/releases/download/v$PUB_VERSION/pub-$PUB_VERSION-x86_64-unknown-linux-musl.tar.gz"
+          echo "$PUB_SHA256  $tarball" | sha256sum -c -
+          tar -xzf "$tarball" -C "$dir/bin" pub
+          wheel="$dir/pubint-$PUBINT_VERSION-py3-none-any.whl"
+          curl -fsSL --proto "=https" --proto-redir "=https" --retry 3 -o "$wheel" \
+            "https://github.com/Sustenaut/integrations/releases/download/v$PUBINT_VERSION/pubint-$PUBINT_VERSION-py3-none-any.whl"
+          # pubint's wheel, and fastavro, which its storage client's module imports (the
+          # storage-sink extra; it needs nothing else): the version integrations' own lock
+          # tests, for CPython 3.12 to 3.14 on x86-64 and arm64 Linux, as job-doc-links pins it.
+          cat > "$dir/requirements.txt" <<EOF
+          pubint[storage-sink] @ file://$wheel --hash=sha256:$PUBINT_SHA256
+          fastavro==1.12.1 \
+              --hash=sha256:44cbff7518901c91a82aab476fcab13d102e4999499df219d481b9e15f61af34 \
+              --hash=sha256:089e155c0c76e0d418d7e79144ce000524dd345eab3bc1e9c5ae69d500f71b14 \
+              --hash=sha256:0714b285160fcd515eb0455540f40dd6dac93bdeacdb03f24e8eac3d8aa51f8d \
+              --hash=sha256:780476c23175d2ae457c52f45b9ffa9d504593499a36cd3c1929662bf5b7b14b \
+              --hash=sha256:3616e2f0e1c9265e92954fa099db79c6e7817356d3ff34f4bcc92699ae99697c \
+              --hash=sha256:ed924233272719b5d5a6a0b4d80ef3345fc7e84fc7a382b6232192a9112d38a6
+          EOF
+          python -m venv "$dir/venv"
+          "$dir/venv/bin/pip" install --quiet --require-hashes --only-binary ':all:' -r "$dir/requirements.txt"
+          ln -s "$dir/venv/bin/integrations" "$dir/bin/integrations"
+          echo "$dir/bin" >> "$GITHUB_PATH"
+      - name: Check the list from the checkout
+        run: |
+          set +e
+          pub make-public --verify --json > "$RUNNER_TEMP/plan.json"
+          code=$?
+          set -e
+          # 1 is a list with problems, which the plan names and the next step prints;
+          # anything else is pub refusing to run (no publishing block, say).
+          if [ "$code" -ne 0 ] && [ "$code" -ne 1 ]; then exit "$code"; fi
+      - name: Look up the links the list does not settle
+        if: inputs.action == 'check'
+        run: integrations make-public check "$RUNNER_TEMP/plan.json"
+      - name: Copy what the list publishes to the public tenant
+        if: inputs.action == 'copy'
+        run: integrations make-public copy "$RUNNER_TEMP/plan.json" --private "$PRIVATE"
+        env:
+          PRIVATE: '${{ inputs.private }}'
