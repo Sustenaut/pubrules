@@ -1,0 +1,97 @@
+Feature: The decision log
+  `pubrules decisions` keeps a repository's decision log whole: one
+  Y-statement per choice in docs/decisions/y/, each linked to an ADR,
+  TIMELINE.md written from them, and a guard every pull request runs. The
+  guard, `require-new BASE`, fails a pull request that adds no statement,
+  unless it only moves versions and a standing statement whose `covers` lists
+  dependency-bumps is in the log. It judges the diff, not who made it: a
+  lockfile, a pin's version or hash, or a file `pubrules sync` writes.
+
+  Background:
+    Given a decision log with one statement
+
+  Scenario: A whole log passes the check
+    When I run pubrules "decisions" "check"
+    Then it succeeds
+    And it prints "decisions: 1 statements, all valid; TIMELINE.md is current"
+
+  Scenario: A statement that lacks a part fails the check
+    Given the statement "2026-12-01-keep-a-log.md" lacks its "accepting" part
+    When I run pubrules "decisions" "check"
+    Then it fails
+    And stderr mentions "the statement lacks “accepting …”"
+
+  Scenario: A stale timeline fails the check
+    Given a file "docs/decisions/TIMELINE.md" holding "# Decision timeline"
+    When I run pubrules "decisions" "check"
+    Then it fails
+    And stderr mentions "TIMELINE.md is out of date: run `pubrules decisions timeline`"
+
+  Scenario: A statement may cover only what pubrules knows
+    Given a standing statement that covers "everything"
+    When I run pubrules "decisions" "check"
+    Then it fails
+    And stderr mentions "`covers` names everything, which is not one of dependency-bumps"
+
+  Scenario: A pull request that adds a statement passes the guard
+    Given the log is committed as the base
+    And the head commit adds a statement
+    When I run pubrules "decisions" "require-new" "base"
+    Then it succeeds
+    And it prints "decisions: new statements: docs/decisions/y/2026-12-02-second-choice.md"
+
+  Scenario: A pull request that adds no statement fails the guard
+    Given the log is committed as the base
+    And the head commit changes "src/app.py" from "TIMEOUT = 1" to "TIMEOUT = 2"
+    When I run pubrules "decisions" "require-new" "base"
+    Then it fails
+    And stderr mentions "this pull request adds no Y-statement"
+
+  Scenario: Version moves need no statement when a standing one covers them
+    Given a standing statement that covers "dependency-bumps"
+    And the log is committed as the base
+    And the head commit moves the checkout pin from "5.1.0" to "7.0.1" and changes "Cargo.lock"
+    When I run pubrules "decisions" "require-new" "base"
+    Then it succeeds
+    And it prints ".github/workflows/ci.yml: only versions and hashes change"
+    And it prints "Cargo.lock: lockfile"
+
+  Scenario: Version moves still need a statement when none covers them
+    Given the log is committed as the base
+    And the head commit moves the checkout pin from "5.1.0" to "7.0.1" and changes "Cargo.lock"
+    When I run pubrules "decisions" "require-new" "base"
+    Then it fails
+    And stderr mentions "needs none once a statement whose `covers` lists dependency-bumps is in the log"
+
+  Scenario Outline: A change beside the version moves needs its own statement
+    Given a standing statement that covers "dependency-bumps"
+    And the log is committed as the base
+    And the head commit moves the checkout pin from "5.1.0" to "7.0.1" and changes "Cargo.lock"
+    And the head commit changes "<path>" from "<before>" to "<after>"
+    When I run pubrules "decisions" "require-new" "base"
+    Then it fails
+    And stderr mentions "these files change more than versions"
+    And stderr mentions "  <path>"
+
+    Examples:
+      | path                     | before                    | after                     |
+      | .github/workflows/ci.yml | runs-on: ubuntu-latest    | runs-on: ubuntu-24.04     |
+      | src/app.py               | VERSION = "1.5"           | VERSION = "2.5"           |
+      | lib/page.js              | const debug = false       | const debug = true        |
+
+  Scenario: A quoted version in a pin file is a version move
+    Given a standing statement that covers "dependency-bumps"
+    And the log is committed as the base
+    And the head commit moves "serde_json" in "Cargo.toml" from "1.0.150" to "1.0.157"
+    When I run pubrules "decisions" "require-new" "base"
+    Then it succeeds
+    And it prints "Cargo.toml: only versions and hashes change"
+
+  Scenario: A file pubrules sync writes needs no statement
+    Given a standing statement that covers "dependency-bumps"
+    And the repository is a pubrules utility
+    And the log is committed as the base, with AGENTS.md out of step
+    And the head commit runs pubrules sync
+    When I run pubrules "decisions" "require-new" "base"
+    Then it succeeds
+    And it prints "AGENTS.md: written by `pubrules sync`"
