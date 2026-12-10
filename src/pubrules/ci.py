@@ -1074,6 +1074,7 @@ CLIENT_ID_SECRET = {"name": "DATA_APP_CLIENT_ID",
                               "client-id (github.app-token, declared)"}
 SERVICE_NEEDS = ".github/workflows/service-needs.yml"  # service_needs.CALLER
 WHEEL = ".github/workflows/wheel.yml"  # wheel.PATH
+MAKE_PUBLIC = ".github/workflows/make-public.yml"  # publishing.CALLER
 REPO_OPS = "github.repo-ops"
 # ci.yml giving the entry data-repo: its suite reads the data repository.
 DATA_REPO_GIVEN = re.compile(r"^\s+data-repo: true$", re.M)
@@ -1138,9 +1139,9 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
         if not any(str(u.get("plugin", "")).startswith("bitwarden.") and CONFIG_FILE in (u.get("paths") or [])
                    for u in uses):
             bitwarden = [CONFIG_FILE]
-    # The service-needs caller's OIDC token (id-token: write), under GitHub's OIDC use.
+    # The service-needs and make-public callers' OIDC token (id-token: write), under GitHub's OIDC use.
     oidc = [p for u in uses if u.get("plugin") == OIDC for p in u.get("paths") or [] if isinstance(p, str)]
-    identity = [name for name, body in wanted if name in (SERVICE_NEEDS, WHEEL) and "id-token: write" in body
+    identity = [name for name, body in wanted if name in (SERVICE_NEEDS, WHEEL, MAKE_PUBLIC) and "id-token: write" in body
                 and not any(name == p or fnmatch(name, p) for p in oidc)]
     # The wheel workflow's gh, under the GitHub use the scan finds it by.
     ops = [p for u in uses if u.get("plugin") == REPO_OPS for p in u.get("paths") or [] if isinstance(p, str)]

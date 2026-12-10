@@ -472,6 +472,12 @@ def sync(root: Path, check: bool) -> int:
         sys.exit(f"pubrules: {CONFIG}'s pubtest block records cassettes, and `pubtest record-branch` runs the suite "
                  f"through ./with-secrets for the recorder app's credentials: name the Bitwarden project in "
                  f"{CONFIG}'s {bitwarden_block.BLOCK} block (\"project\")")
+    from . import publishing  # noqa: PLC0415
+    if publishing.BLOCK in config:
+        if bad := publishing.problems(config[publishing.BLOCK]):
+            sys.exit(f"pubrules: {CONFIG}'s {publishing.BLOCK} block: {'; '.join(bad)}")
+        if bad := publishing.deploy_problems(config):
+            sys.exit(f"pubrules: {CONFIG}'s {publishing.BLOCK} block: {'; '.join(bad)}")
     if "variables" in config:
         from .variables import block_problems  # noqa: PLC0415
         if bad := block_problems(config["variables"]):
@@ -567,6 +573,12 @@ def sync(root: Path, check: bool) -> int:
     from .refs import owner, ref, release_commit  # noqa: PLC0415
     if (service_needs := caller(config, owner(config), ref(__version__, release_commit()))) is not None:
         wanted.append((CALLER, service_needs))
+    if (make_public := publishing.caller(config, owner(config), ref(__version__, release_commit()))) is not None:
+        wanted.append((publishing.CALLER, make_public))
+    elif (root / publishing.CALLER).is_file() and publishing.is_caller(
+            (root / publishing.CALLER).read_text(encoding="utf-8")):
+        print(f"pubrules: delete {publishing.CALLER}: {CONFIG} has no publishing block, so nothing is published",
+              file=sys.stderr)
     if (generated := dependabot(config)) is not None:
         wanted.append((DEPENDABOT_PATH, generated))
     # The go-live workflow pubrules 0.43.2 wrote is the service-needs workflow now: sync takes it
