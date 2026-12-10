@@ -151,6 +151,23 @@ Feature: The decision log
       | security | succeeds |
       | added    | fails    |
 
+  Scenario: A SUPPLY-CHAIN.md pubrules supply-chain writes needs no statement
+    Given a standing statement that covers "dependency-bumps"
+    And the log is committed as the base, beside a crate "app" whose SUPPLY-CHAIN.md is out of step
+    And the head commit runs pubrules supply-chain for "app"
+    When I run pubrules "decisions" "require-new" "base"
+    Then it succeeds
+    And it prints "SUPPLY-CHAIN.md: written by `pubrules supply-chain`"
+
+  Scenario: A SUPPLY-CHAIN.md edited by hand needs its own statement
+    Given a standing statement that covers "dependency-bumps"
+    And the log is committed as the base, beside a crate "app" whose SUPPLY-CHAIN.md is out of step
+    And the head commit runs pubrules supply-chain for "app"
+    And the head commit changes "SUPPLY-CHAIN.md" from "# Supply chain" to "# Our supply chain"
+    When I run pubrules "decisions" "require-new" "base"
+    Then it fails
+    And stderr mentions "  SUPPLY-CHAIN.md"
+
   Scenario: A file pubrules sync writes needs no statement
     Given a standing statement that covers "dependency-bumps"
     And the repository is a pubrules utility

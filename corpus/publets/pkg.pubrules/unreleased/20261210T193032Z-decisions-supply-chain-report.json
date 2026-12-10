@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "`pubrules decisions require-new` counts a SUPPLY-CHAIN.md that `pubrules supply-chain` writes from the head's supply-chain/ and Cargo.lock as part of a version move, so a Rust bump of an audited crate needs no statement of its own"
+}
