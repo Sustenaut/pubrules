@@ -561,3 +561,64 @@ def pubtest_finds(step):
     assert found.data_repo == workspace.parent / "demo-data"
     assert found.cassettes == workspace.parent / "demo-data" / "integrations" / "cassettes"
     assert found.cassettes.is_dir()
+
+
+def _doc_links_step(name):
+    data = yaml.safe_load((WORKFLOWS / "job-doc-links.yml").read_text())
+    return next(s for s in data["jobs"]["links"]["steps"] if s.get("name") == name)
+
+
+@then("its join step brings tailscale up without an exit node")
+def joins_without_exit(workflow):
+    run = _doc_links_step("Join the tailnet through the attached node")["run"]
+    up = run[run.index('"$ts" up'):]
+    up = up[:up.index("--timeout=60s")]
+    assert "--exit-node" not in up, up
+
+
+@then("it sets the exit node only after the tailnet says Running, and checks a request leaves through it")
+def exit_after_running(workflow):
+    run = _doc_links_step("Join the tailnet through the attached node")["run"]
+    running, exit_set = run.index('!= Running ]'), run.index('set --exit-node="$NODE"')
+    proxied = run.index('-x "http://$PROXY_LISTEN"')
+    assert running < exit_set < proxied, (running, exit_set, proxied)
+
+
+@when("the step that writes the facts to storage runs with no facts file", target_fixture="ran")
+def facts_step_no_file(tmp_path):
+    import subprocess
+    step = _doc_links_step("Write the facts to storage")
+    env = {"PATH": "/usr/bin:/bin", "RUNNER_TEMP": str(tmp_path), "PUBINT_VERSION": "0", "PUBINT_SHA256": "0",
+           "FACTS_TENANT": "doc-link-checks"}
+    return subprocess.run(["bash", "-e", "-c", step["run"]], env=env, capture_output=True, text=True, check=False)
+
+
+@then(parsers.parse('the step succeeds, warning "{text}"'))
+def step_succeeds_warning(ran, text):
+    assert ran.returncode == 0, ran.stderr
+    assert "::warning" in ran.stdout and text in ran.stdout, ran.stdout
+
+
+@then("no step's condition reads a file under runner.temp with hashFiles")
+def no_hashfiles_temp():
+    data = yaml.safe_load((WORKFLOWS / "job-doc-links.yml").read_text())
+    conditions = [str(s.get("if", "")) for s in data["jobs"]["links"]["steps"]]
+    assert not [c for c in conditions if "hashFiles" in c and "runner.temp" in c], conditions
+
+
+@then("its links step is given the attached node only when the join step succeeded, and an empty one otherwise")
+def links_only_through_proven_exit(workflow):
+    join = _doc_links_step("Join the tailnet through the attached node")
+    links = _doc_links_step("Check the links")
+    assert join["id"] == "join", join
+    assert links["env"]["EGRESS_NODE"] == "${{ steps.join.outcome == 'success' && inputs.egress-node || '' }}", links
+
+
+@then("a join that did not succeed is said as a warning before the links run")
+def unproven_exit_warned(workflow):
+    steps = yaml.safe_load((WORKFLOWS / "job-doc-links.yml").read_text())["jobs"]["links"]["steps"]
+    names = [s.get("name") for s in steps]
+    said = steps[names.index("Say the links go unchecked, the exit unproven")]
+    assert said["if"] == "${{ inputs.egress-node != '' && steps.join.outcome != 'success' }}", said
+    assert "::warning" in said["run"], said
+    assert names.index("Say the links go unchecked, the exit unproven") < names.index("Check the links")

@@ -89,17 +89,41 @@ jobs:
           chmod +x "$dir/bin/tailscale"
           echo "$dir/bin" >> "$GITHUB_PATH"
           for _ in $(seq 20); do [ -S "$sock" ] && break; sleep 0.5; done
-          "$dir/bin/tailscale" up --auth-key="${AUTH}?ephemeral=true&preauthorized=true" \
-            --advertise-tags=tag:ci-egress --hostname="ci-links-${GITHUB_RUN_ID}" \
-            --exit-node="$NODE" --timeout=60s
+          ts="$dir/bin/tailscale"
+          # Join first: a node's name resolves only once this node has the tailnet's map,
+          # so --exit-node=<name> on `up` is refused while tailscaled is starting.
+          "$ts" up --auth-key="${AUTH}?ephemeral=true&preauthorized=true" \
+            --advertise-tags=tag:ci-egress --hostname="ci-links-${GITHUB_RUN_ID}" --timeout=60s
+          state() { "$ts" status --json | python3 -c 'import json, sys; print(json.load(sys.stdin).get("BackendState", ""))'; }
+          for _ in $(seq 60); do [ "$(state)" = Running ] && break; sleep 1; done
+          if [ "$(state)" != Running ]; then
+            echo "::warning title=No egress::this job did not join the tailnet within 60s ($(state)), so its links go unchecked."
+            exit 1
+          fi
+          "$ts" set --exit-node="$NODE"
+          # The exit is in use once its peer says so and a request leaves through the proxy.
+          exit_online() { "$ts" status --json | python3 -c 'import json, sys; print(bool((json.load(sys.stdin).get("ExitNodeStatus") or {}).get("Online")))'; }
+          for _ in $(seq 30); do [ "$(exit_online)" = True ] && break; sleep 1; done
+          if ! curl -fsS --proto "=https" -o /dev/null --max-time 30 -x "http://$PROXY_LISTEN" https://pkgs.tailscale.com/; then
+            echo "::warning title=No egress::joined, but no request left through $NODE, so its links go unchecked."
+            exit 1
+          fi
           echo "Joined as ci-links-${GITHUB_RUN_ID}, out through $NODE"
         env:
           NODE: '${{ inputs.egress-node }}'
           AUTH: '${{ secrets.TS_EGRESS_OAUTH_SECRET }}'
+      # Links go out through the node only when the join step proved it (joined, Running,
+      # the exit set, a request through the proxy). Otherwise EGRESS_NODE is empty, and
+      # the command records its links unchecked rather than trust a half-joined node.
+      - if: ${{ inputs.egress-node != '' && steps.join.outcome != 'success' }}
+        name: Say the links go unchecked, the exit unproven
+        run: echo "::warning title=No egress::the join through ${EGRESS_NODE} did not succeed, so its links go unchecked tonight."
+        env:
+          EGRESS_NODE: '${{ inputs.egress-node }}'
       - name: Check the links
         run: ${{ inputs.links }}
         env:
-          EGRESS_NODE: '${{ inputs.egress-node }}'
+          EGRESS_NODE: "${{ steps.join.outcome == 'success' && inputs.egress-node || '' }}"
           FACTS: '${{ runner.temp }}/doc-links.jsonl'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
@@ -113,11 +137,16 @@ jobs:
       # The facts, one Avro file a run, into the buffer the ingest pod loads: written with the
       # job's own OIDC token (the tenant takes the repository's ci.yml on main alone). A
       # night that writes nothing is a warning; the artifact keeps them either way.
-      - if: ${{ !cancelled() && hashFiles(format('{0}/doc-links.jsonl', runner.temp)) != '' }}
+      # hashFiles reads the workspace alone, never RUNNER_TEMP: the step looks for the file itself.
+      - if: ${{ !cancelled() }}
         name: Write the facts to storage
         continue-on-error: true
         timeout-minutes: 10
         run: |
+          if [ ! -s "$RUNNER_TEMP/doc-links.jsonl" ]; then
+            echo "::warning title=No facts::the links command wrote no facts, so nothing goes to storage."
+            exit 0
+          fi
           wheel="$RUNNER_TEMP/pubint-$PUBINT_VERSION-py3-none-any.whl"
           curl -fsSL --proto "=https" --proto-redir "=https" --retry 3 -o "$wheel" \
             "https://github.com/Sustenaut/integrations/releases/download/v$PUBINT_VERSION/pubint-$PUBINT_VERSION-py3-none-any.whl"
