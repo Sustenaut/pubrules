@@ -604,3 +604,21 @@ def no_hashfiles_temp():
     data = yaml.safe_load((WORKFLOWS / "job-doc-links.yml").read_text())
     conditions = [str(s.get("if", "")) for s in data["jobs"]["links"]["steps"]]
     assert not [c for c in conditions if "hashFiles" in c and "runner.temp" in c], conditions
+
+
+@then("its links step is given the attached node only when the join step succeeded, and an empty one otherwise")
+def links_only_through_proven_exit(workflow):
+    join = _doc_links_step("Join the tailnet through the attached node")
+    links = _doc_links_step("Check the links")
+    assert join["id"] == "join", join
+    assert links["env"]["EGRESS_NODE"] == "${{ steps.join.outcome == 'success' && inputs.egress-node || '' }}", links
+
+
+@then("a join that did not succeed is said as a warning before the links run")
+def unproven_exit_warned(workflow):
+    steps = yaml.safe_load((WORKFLOWS / "job-doc-links.yml").read_text())["jobs"]["links"]["steps"]
+    names = [s.get("name") for s in steps]
+    said = steps[names.index("Say the links go unchecked, the exit unproven")]
+    assert said["if"] == "${{ inputs.egress-node != '' && steps.join.outcome != 'success' }}", said
+    assert "::warning" in said["run"], said
+    assert names.index("Say the links go unchecked, the exit unproven") < names.index("Check the links")

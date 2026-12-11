@@ -302,3 +302,8 @@ Feature: The reusable workflows parse as GitHub reads them
     When the step that writes the facts to storage runs with no facts file
     Then the step succeeds, warning "the links command wrote no facts"
     And no step's condition reads a file under runner.temp with hashFiles
+
+  Scenario: The links go out through the node only when the join step proved it
+    When I parse the workflow "job-doc-links.yml"
+    Then its links step is given the attached node only when the join step succeeded, and an empty one otherwise
+    And a join that did not succeed is said as a warning before the links run

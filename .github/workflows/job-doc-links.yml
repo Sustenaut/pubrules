@@ -112,10 +112,18 @@ jobs:
         env:
           NODE: '${{ inputs.egress-node }}'
           AUTH: '${{ secrets.TS_EGRESS_OAUTH_SECRET }}'
+      # Links go out through the node only when the join step proved it (joined, Running,
+      # the exit set, a request through the proxy). Otherwise EGRESS_NODE is empty, and
+      # the command records its links unchecked rather than trust a half-joined node.
+      - if: ${{ inputs.egress-node != '' && steps.join.outcome != 'success' }}
+        name: Say the links go unchecked, the exit unproven
+        run: echo "::warning title=No egress::the join through ${EGRESS_NODE} did not succeed, so its links go unchecked tonight."
+        env:
+          EGRESS_NODE: '${{ inputs.egress-node }}'
       - name: Check the links
         run: ${{ inputs.links }}
         env:
-          EGRESS_NODE: '${{ inputs.egress-node }}'
+          EGRESS_NODE: "${{ steps.join.outcome == 'success' && inputs.egress-node || '' }}"
           FACTS: '${{ runner.temp }}/doc-links.jsonl'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
