@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.58.0 is released as v0.58.0 from commit 52fe805f928cdb236dc221532ee576c03f6ffe34.",
+      "content": "pubrules 0.58.1 is released as v0.58.1 from commit 49cd9c062a5eca5c8776c82e3f6c716489550254.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.58.0",
+            "0.58.1",
             "pubrules --version",
-            "pubrules 0.58.0",
-            "v0.58.0",
-            "52fe805f928cdb236dc221532ee576c03f6ffe34"
+            "pubrules 0.58.1",
+            "v0.58.1",
+            "49cd9c062a5eca5c8776c82e3f6c716489550254"
           ]
         ]
       },
-      "scope": "the published release v0.58.0 of pubrules",
+      "scope": "the published release v0.58.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "52fe805f928cdb236dc221532ee576c03f6ffe34"
+          "revision": "49cd9c062a5eca5c8776c82e3f6c716489550254"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.58.0 was released on 2026-12-10 from commit 52fe805f928cdb236dc221532ee576c03f6ffe34 with these changes.",
+      "content": "pubrules 0.58.1 was released on 2026-12-11 from commit 49cd9c062a5eca5c8776c82e3f6c716489550254 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,28 +57,24 @@
         ],
         "rows": [
           [
-            "added",
-            "`pubrules decisions` keeps a repository's decision log (check, timeline, require-new BASE, tests NNNN), as data's bin/decisions did; require-new passes a change that only moves versions when a standing statement covers dependency-bumps"
-          ],
-          [
-            "changed",
-            "`pubrules decisions require-new` counts a SUPPLY-CHAIN.md that `pubrules supply-chain` writes from the head's supply-chain/ and Cargo.lock as part of a version move, so a Rust bump of an audited crate needs no statement of its own"
+            "fixed",
+            "job-doc-links joins the tailnet first and sets the exit node once the node is Running (a name resolves only then), checking a request leaves through it, and the links go through the node only when that join succeeded (else they go unchecked); and writes its facts to storage whenever the links command wrote some (hashFiles never read RUNNER_TEMP, so it never did)"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.58.0 of pubrules",
+      "scope": "the published release v0.58.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "52fe805f928cdb236dc221532ee576c03f6ffe34"
+          "revision": "49cd9c062a5eca5c8776c82e3f6c716489550254"
         }
       ]
     }
   },
-  "created": "2026-12-10T00:00:00Z",
+  "created": "2026-12-11T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
