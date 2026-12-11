@@ -292,3 +292,13 @@ Feature: The reusable workflows parse as GitHub reads them
     When the step that moves the data repository runs after the token step failed
     Then the step fails, with an error that names "there is no such repository, or the app is not installed on it"
     And the error says how to make one: "pubtest record --all --create-data-repo"
+
+  Scenario: The nightly link check joins the tailnet first, then goes out through the node once it is running
+    When I parse the workflow "job-doc-links.yml"
+    Then its join step brings tailscale up without an exit node
+    And it sets the exit node only after the tailnet says Running, and checks a request leaves through it
+
+  Scenario: The nightly link check writes no facts, and fails nothing, when its links command wrote none
+    When the step that writes the facts to storage runs with no facts file
+    Then the step succeeds, warning "the links command wrote no facts"
+    And no step's condition reads a file under runner.temp with hashFiles
