@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "job-doc-links joins the tailnet first and sets the exit node once the node is Running (a name resolves only then), checking a request leaves through it, and the links go through the node only when that join succeeded (else they go unchecked); and writes its facts to storage whenever the links command wrote some (hashFiles never read RUNNER_TEMP, so it never did)"
-}
