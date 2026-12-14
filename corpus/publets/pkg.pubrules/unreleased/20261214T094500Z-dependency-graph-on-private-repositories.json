@@ -1,1 +1,0 @@
-{"category": "changed", "change": "protect turns on the dependency graph and Dependabot alerts on private repositories too (they are free on every plan), and leaves an archived repository alone; secret scanning still only on public ones."}

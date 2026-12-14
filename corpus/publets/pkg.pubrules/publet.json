@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.58.1 is released as v0.58.1 from commit 49cd9c062a5eca5c8776c82e3f6c716489550254.",
+      "content": "pubrules 0.59.0 is released as v0.59.0 from commit dfff4f2f07963a015fbb80b9bff51961fd0aa61b.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.58.1",
+            "0.59.0",
             "pubrules --version",
-            "pubrules 0.58.1",
-            "v0.58.1",
-            "49cd9c062a5eca5c8776c82e3f6c716489550254"
+            "pubrules 0.59.0",
+            "v0.59.0",
+            "dfff4f2f07963a015fbb80b9bff51961fd0aa61b"
           ]
         ]
       },
-      "scope": "the published release v0.58.1 of pubrules",
+      "scope": "the published release v0.59.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "49cd9c062a5eca5c8776c82e3f6c716489550254"
+          "revision": "dfff4f2f07963a015fbb80b9bff51961fd0aa61b"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.58.1 was released on 2026-12-11 from commit 49cd9c062a5eca5c8776c82e3f6c716489550254 with these changes.",
+      "content": "pubrules 0.59.0 was released on 2026-12-14 from commit dfff4f2f07963a015fbb80b9bff51961fd0aa61b with these changes.",
       "data": {
         "columns": [
           {
@@ -57,24 +57,24 @@
         ],
         "rows": [
           [
-            "fixed",
-            "job-doc-links joins the tailnet first and sets the exit node once the node is Running (a name resolves only then), checking a request leaves through it, and the links go through the node only when that join succeeded (else they go unchecked); and writes its facts to storage whenever the links command wrote some (hashFiles never read RUNNER_TEMP, so it never did)"
+            "changed",
+            "protect turns on the dependency graph and Dependabot alerts on private repositories too (they are free on every plan), and leaves an archived repository alone; secret scanning still only on public ones."
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.58.1 of pubrules",
+      "scope": "the published release v0.59.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "49cd9c062a5eca5c8776c82e3f6c716489550254"
+          "revision": "dfff4f2f07963a015fbb80b9bff51961fd0aa61b"
         }
       ]
     }
   },
-  "created": "2026-12-11T00:00:00Z",
+  "created": "2026-12-14T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
