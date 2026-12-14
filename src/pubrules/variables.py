@@ -32,6 +32,8 @@ import json
 import re
 from typing import Any, Callable
 
+import pubbase
+
 BLOCK = "variables"
 VERSION = 2
 NAME = re.compile(r"[A-Z_][A-Z0-9_]*")
@@ -50,21 +52,18 @@ TRANSFORMS: dict[int, Callable[[dict], dict]] = {1: _v1_to_v2}
 
 def version_of(block: dict) -> Any:
     """A block's version: 1 when it names none."""
-    return block.get("version", 1)
+    return pubbase.version_of(block)
 
 
 def upgrade(block: dict) -> dict:
     """The block at VERSION, through each version's transformer in turn. A block of a
     version there is no step from comes back as it is, for block_problems to say."""
-    while isinstance(version_of(block), int) and not isinstance(version_of(block), bool) \
-            and version_of(block) in TRANSFORMS:
-        block = TRANSFORMS[version_of(block)](block)
-    return block
+    return pubbase.upgrade(block, TRANSFORMS)
 
 
 def canonical(value: Any) -> str:
     """A JSON value as one string, however it was spaced or its keys ordered."""
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return pubbase.canonical(value)
 
 
 def defaults(block: dict) -> dict[str, Any]:
