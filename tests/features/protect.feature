@@ -450,14 +450,15 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
     And it prints "dependency graph and Dependabot alerts off; pubrules wants them on"
     And GitHub was not asked to turn on the dependency graph in "o/site"
 
-  Scenario: A private repository is left alone
+  Scenario: A private repository gets its dependency graph turned on, and its secret scanning left alone
     Given "o/site"'s pubrules.json on GitHub requires "ci / passed"
     And GitHub has no ruleset in "o/site"
     And "o/site" is a private repository of an organization on the "team" plan
     When I run pubrules "protect" "o/site"
     Then it prints "secret scanning left alone"
     And GitHub was asked to turn on nothing in "o/site"
-    And GitHub was not asked to turn on the dependency graph in "o/site"
+    And it prints "o/site: turned on the dependency graph and Dependabot alerts"
+    And GitHub was asked to turn on the dependency graph in "o/site"
 
   Scenario: A token that can't read them changes nothing, and fails nothing
     Given "o/site"'s pubrules.json on GitHub requires "ci / passed"

@@ -38,10 +38,10 @@ protect leaves the setting as it is. It loosens nothing, since the ruleset
 still decides what may merge.
 Each public repository also gets secret scanning and push protection turned on,
 unless its block says `"secret_scanning": false`; a private one isn't touched, since
-those need GitHub Advanced Security there. A public repository gets its
-dependency graph and Dependabot alerts turned on too, which the review job's
-dependency review needs and GitHub leaves off on a new repository. Nothing here
-ever turns them off.
+those need GitHub Advanced Security there. Every repository, a private one
+too, gets its dependency graph and Dependabot alerts turned on, which are free
+on every plan, which the review job's dependency review needs, and which GitHub
+leaves off on a new repository. Nothing here ever turns them off.
 `pubrules protect OWNER/NAME` reads it from GitHub, and `pubrules protect` with no
 repositories reads `./pubrules.json`, for the repository `origin` points at.
 
@@ -290,11 +290,13 @@ def secret_scanning(caller: Caller, repo: str, check: bool) -> tuple[list[str], 
 
 
 def dependency_graph(caller: Caller, repo: str, check: bool) -> tuple[list[str], bool]:
-    """Bring a public repository's dependency graph and Dependabot alerts on
-    (one setting: turning the alerts on turns the graph on), which the review
-    job's dependency review needs. It never turns them off."""
+    """Bring a repository's dependency graph and Dependabot alerts on (one
+    setting: turning the alerts on turns the graph on), which the review job's
+    dependency review needs. Private repositories too: unlike secret scanning,
+    these are free on every plan. It never turns them off, and leaves an
+    archived repository alone, since GitHub refuses to change one."""
     info = gh_api(caller, "GET", f"repos/{repo}") or {}
-    if info.get("visibility", "public") != "public":
+    if info.get("archived"):
         return [], False
     try:
         gh_api(caller, "GET", f"repos/{repo}/vulnerability-alerts")
