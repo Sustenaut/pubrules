@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "`pubrules audit prepare` counts a tool's undocumented private items again: it passed `-p` and `--message-format` after `--`, so clippy refused the run and the report said 0 (pubrel 0.9.3 has 53); and it takes the last release from the tags the audited commit descends from."
+}
