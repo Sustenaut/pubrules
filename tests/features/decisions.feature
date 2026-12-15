@@ -126,6 +126,16 @@ Feature: The decision log
     Then it fails
     And stderr mentions "  package.json"
 
+  Scenario: A person's range-keyed override for a package no floor names needs its own statement
+    Given a standing statement that covers "dependency-bumps"
+    And a file "package.json" holding "{"name": "site", "overrides": {"left-pad": "1.3.0"}}"
+    And the log is committed as the base
+    And the head commit applies advisory floors
+    And the head commit changes "package.json" from ""left-pad": "1.3.0"" to ""left-pad@<2.0.0": "1.3.0""
+    When I run pubrules "decisions" "require-new" "base"
+    Then it fails
+    And stderr mentions "  package.json"
+
   Scenario: Version moves still need a statement when none covers them
     Given the log is committed as the base
     And the head commit moves the checkout pin from "5.1.0" to "7.0.1" and changes "Cargo.lock"

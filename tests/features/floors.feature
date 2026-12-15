@@ -33,7 +33,7 @@ Feature: Advisory floors
       | another ecosystem   | {"version": 1, "floors": [{"ecosystem": "go", "package": "x", "min": "1.0.0", "added": "2026-12-15", "advisories": [{"id": "A", "affected": [{"fixed": "1.0.0"}]}]}]} | floor 1: ecosystem must be one of crates, npm, pypi, not "go" |
       | no advisory         | {"version": 1, "floors": [{"ecosystem": "npm", "package": "x", "min": "1.0.0", "added": "2026-12-15", "advisories": []}]} | floor 1: advisories must list at least one advisory |
       | min below a fix     | {"version": 1, "floors": [{"ecosystem": "npm", "package": "x", "min": "1.0.0", "added": "2026-12-15", "advisories": [{"id": "A", "affected": [{"fixed": "1.2.0"}]}]}]} | floor 1: min 1.0.0 is below a fixed version its advisories name |
-      | a bad range         | {"version": 1, "floors": [{"ecosystem": "npm", "package": "x", "min": "1.0.0", "added": "2026-12-15", "advisories": [{"id": "A", "affected": [{"from": "0"}]}]}]} | floor 1: A: a range is {"introduced": VERSION or "0", "fixed": VERSION} |
+      | a bad range         | {"version": 1, "floors": [{"ecosystem": "npm", "package": "x", "min": "1.0.0", "added": "2026-12-15", "advisories": [{"id": "A", "affected": [{"from": "0"}]}]}]} | floor 1: A: a range is {"introduced": VERSION or "0", "fixed" or "last_affected": VERSION} |
       | no date             | {"version": 1, "floors": [{"ecosystem": "npm", "package": "x", "min": "1.0.0", "advisories": [{"id": "A", "affected": [{"fixed": "1.0.0"}]}]}]} | floor 1: added must be a date, YYYY-MM-DD |
 
   Scenario: Two floors for one package, however PyPI spells it, are refused
@@ -62,6 +62,13 @@ Feature: Advisory floors
     Then it fails
     And stderr mentions "minimatch 11.0.3 in package-lock.json at node_modules/minimatch is below the floor 11.0.10"
     And stderr does not mention "3.1.2"
+
+  Scenario: An advisory that ends at last_affected includes that version
+    Given the urllib3 advisory ends at last_affected "2.5.9"
+    And the Python lock pins "urllib3" at "2.5.9"
+    When I run pubrules "floors" "check" "floors-in.json"
+    Then it fails
+    And stderr mentions "urllib3 2.5.9 in tests/requirements.lock is below the floor 2.6.0 (GHSA-urllib3)"
 
   Scenario: The workspace's own crates are not judged, its dependencies are
     Given Cargo.lock has the dependency "serde_json" "1.0.140" and the workspace crate "my-core"
@@ -98,6 +105,12 @@ Feature: Advisory floors
     When pubrules applies the floors
     Then package.json has no overrides
 
+  Scenario: A person's range-keyed override for a package no floor names stays
+    Given a package.json with the override "other@<2.0.0": "1.5.0"
+    And the npm lock has "minimatch" "11.0.12" at "node_modules/minimatch"
+    When pubrules applies the floors
+    Then package.json overrides "other@<2.0.0" with "1.5.0"
+
   Scenario: Python floors become constraints the lock resolves within
     Given the Python lock pins "urllib3" at "2.5.0"
     And the lock stands in, moving "urllib3" to "2.6.2"
@@ -105,12 +118,19 @@ Feature: Advisory floors
     Then the file "tests/constraints.txt" includes "urllib3>=2.6.0"
     And the floors moved "urllib3 2.5.0 -> 2.6.2 in tests/requirements.lock (GHSA-urllib3)"
 
-  Scenario: A crate is updated by cargo, by the locked copy it names
+  Scenario: A crate is updated by cargo to the floor, by the locked copy it names
     Given Cargo.lock has the dependency "serde_json" "1.0.140" and the workspace crate "my-core"
-    And cargo stands in, moving "serde_json" to "1.0.158"
+    And cargo stands in, moving "serde_json" to "1.0.157"
     When pubrules applies the floors
-    Then cargo was run as "cargo update -p serde_json@1.0.140"
-    And the floors moved "serde_json 1.0.140 -> 1.0.158 in Cargo.lock (RUSTSEC-serde_json)"
+    Then cargo was run as "cargo update -p serde_json@1.0.140 --precise 1.0.157"
+    And the floors moved "serde_json 1.0.140 -> 1.0.157 in Cargo.lock (RUSTSEC-serde_json)"
+
+  Scenario: A cargo update that fails part-way leaves the lock as it was
+    Given Cargo.lock has the dependency "serde_json" "1.0.140" and the workspace crate "my-core"
+    And cargo stands in, moving "serde_json" to "1.0.150" and then failing
+    When pubrules applies the floors
+    Then the floors left "serde_json 1.0.140 in Cargo.lock: needs a requirement change (Cargo.toml allows no version at or above 1.0.157)"
+    And Cargo.lock is as it was
 
   Scenario: A crate Cargo.toml holds below the fix is left, saying so
     Given Cargo.lock has the dependency "serde_json" "1.0.140" and the workspace crate "my-core"
@@ -121,9 +141,9 @@ Feature: Advisory floors
   Scenario: A raised crate cargo vet does not cover is said to need an audit, and none is written
     Given Cargo.lock has the dependency "serde_json" "1.0.140" and the workspace crate "my-core"
     And the repository has supply-chain audits
-    And cargo stands in, moving "serde_json" to "1.0.158", with cargo vet missing "serde_json:1.0.158"
+    And cargo stands in, moving "serde_json" to "1.0.157", with cargo vet missing "serde_json:1.0.157"
     When pubrules applies the floors
-    Then the floors left "serde_json 1.0.158: needs a cargo vet audit (`cargo vet diff` or `cargo vet certify`; the nightly writes none)"
+    Then the floors left "serde_json 1.0.157: needs a cargo vet audit (`cargo vet diff` or `cargo vet certify`; the nightly writes none)"
     And the supply-chain audits are as they were
 
   Scenario: apply copies the floors in, which the check then reads

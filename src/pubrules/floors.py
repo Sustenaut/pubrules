@@ -87,11 +87,14 @@ def normal(ecosystem: str, name: str) -> str:
 
 def inside(version: str, ranges: list[dict]) -> bool:
     """Whether `version` lies in any of OSV-style ranges, introduced (0: from
-    the first) up to, not including, fixed."""
+    the first) up to, not including, fixed, or up to and including
+    last_affected."""
     at = key(version)
     for r in ranges:
         start = r.get("introduced", "0")
-        if (start == "0" or key(start) <= at) and at < key(r["fixed"]):
+        if not (start == "0" or key(start) <= at):
+            continue
+        if ("fixed" in r and at < key(r["fixed"])) or ("last_affected" in r and at <= key(r["last_affected"])):
             return True
     return False
 
@@ -154,11 +157,15 @@ def floor_problems(floor: object) -> list[str]:
             out.append(f"{a['id']}: affected must list at least one range")
             continue
         for r in ranges:
-            if not isinstance(r, dict) or set(r) - {"introduced", "fixed"} or not valid(r.get("fixed")) \
+            end = ("fixed" in r) + ("last_affected" in r) if isinstance(r, dict) else 0
+            if not isinstance(r, dict) or set(r) - {"introduced", "fixed", "last_affected"} or end != 1 \
+                    or not valid(r.get("fixed", r.get("last_affected"))) \
                     or not (r.get("introduced", "0") == "0" or valid(r.get("introduced"))):
-                out.append(f"{a['id']}: a range is {{\"introduced\": VERSION or \"0\", \"fixed\": VERSION}}")
+                out.append(f"{a['id']}: a range is {{\"introduced\": VERSION or \"0\", \"fixed\" or "
+                           f"\"last_affected\": VERSION}}")
                 continue
-            fixes.append(r["fixed"])
+            if "fixed" in r:
+                fixes.append(r["fixed"])
     if fixes and valid(floor.get("min")) and key(floor["min"]) < max(key(f) for f in fixes):
         out.append(f"min {floor['min']} is below a fixed version its advisories name")
     return out
@@ -290,7 +297,8 @@ def npm_range(ranges: list[dict]) -> str:
     parts = []
     for r in ranges:
         start = r.get("introduced", "0")
-        parts.append(f"<{r['fixed']}" if start == "0" else f">={start} <{r['fixed']}")
+        end = f"<{r['fixed']}" if "fixed" in r else f"<={r['last_affected']}"
+        parts.append(end if start == "0" else f">={start} {end}")
     return " || ".join(parts)
 
 
@@ -301,8 +309,22 @@ def npm_override(floor: dict) -> tuple[str, str]:
     return (f"{floor['package']}@{npm_range(ranges)}", f">={floor['min']} <{next_major(floor['min'])}")
 
 
-def ours(name: str) -> bool:
-    return OVERRIDE_KEY.fullmatch(name) is not None
+def ours(name: str, packages: set[str]) -> bool:
+    """Whether an overrides key is one pubrules wrote: NAME@RANGE, for a package
+    the floors name (now, or in the floors.json the repository holds)."""
+    m = OVERRIDE_KEY.fullmatch(name)
+    return m is not None and m.group("name") in packages
+
+
+def npm_packages(path: Path) -> set[str]:
+    """The npm packages a floors file names; none when it can't be read."""
+    try:
+        block = upgraded(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return set()
+    if problems(block):
+        return set()
+    return {f["package"] for f in block["floors"] if f["ecosystem"] == "npm"}
 
 
 def run(root: Path, *argv: str) -> subprocess.CompletedProcess:
@@ -313,13 +335,14 @@ def raise_crates(root: Path, found: list[Below], out: list[str], left: list[str]
     for b in found:
         c = b.copy
         workspace = (root / c.lock).parent
-        run(workspace, "cargo", "update", "-p", f"{c.package}@{c.version}")
+        before = (root / c.lock).read_text(encoding="utf-8")
+        # The floor itself, first: an unconstrained update could move the copy
+        # to another version still below it, an unrelated bump in the PR.
+        run(workspace, "cargo", "update", "-p", f"{c.package}@{c.version}", "--precise", b.floor["min"])
         now = [x for x in cargo_copies(root) if x.lock == c.lock and x.package == c.package
                and x.version != c.version and key(x.version) >= key(b.floor["min"])]
-        if not now and run(workspace, "cargo", "update", "-p", f"{c.package}@{c.version}",
-                           "--precise", b.floor["min"]).returncode == 0:
-            now = [Copy("crates", c.package, b.floor["min"], c.lock)]
         if not now:
+            (root / c.lock).write_text(before, encoding="utf-8")
             left.append(f"{c.package} {c.version} in {c.lock}: needs a requirement change "
                         f"(Cargo.toml allows no version at or above {b.floor['min']})")
             continue
@@ -345,7 +368,8 @@ def raise_npm(root: Path, floors: list[dict], found: list[Below], out: list[str]
     wanted = dict(npm_override(f) for f in floors if f["ecosystem"] == "npm"
                   and any(b.floor is f for b in found))
     # pubrules' own entries for floors no copy needs any more go; a person's stay.
-    kept = {k: v for k, v in overrides.items() if not (ours(k) and k not in wanted)}
+    packages = npm_packages(root / FILE) | {f["package"] for f in floors if f["ecosystem"] == "npm"}
+    kept = {k: v for k, v in overrides.items() if not (ours(k, packages) and k not in wanted)}
     kept.update(wanted)
     if kept == overrides:
         return

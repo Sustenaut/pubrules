@@ -408,8 +408,25 @@ def bump_row(text: str) -> bool:
 FLOOR_FILES = ("floors.json", "tests/constraints.txt")
 
 
-def floor_overrides_only(old: str, new: str, path: str) -> bool:
-    """A package.json whose only change is overrides pubrules' floors write."""
+def floor_packages(*texts: str | None) -> set[str]:
+    """The npm packages the floors.json texts name (before and after): only an
+    override keyed by one of them is the floors'; a person's stays theirs."""
+    from .floors import problems, upgraded
+
+    out: set[str] = set()
+    for text in texts:
+        try:
+            block = upgraded(json.loads(text)) if text is not None else None
+        except ValueError:
+            continue
+        if block is not None and not problems(block):
+            out |= {f["package"] for f in block["floors"] if f["ecosystem"] == "npm"}
+    return out
+
+
+def floor_overrides_only(old: str, new: str, path: str, packages: set[str]) -> bool:
+    """A package.json whose only change is overrides pubrules' floors write for
+    `packages`."""
     from .floors import ours
 
     if path.rsplit("/", 1)[-1] != "package.json":
@@ -424,7 +441,7 @@ def floor_overrides_only(old: str, new: str, path: str) -> bool:
     if before != after or not isinstance(a, dict) or not isinstance(b, dict):
         return False
     changed = {k for k in set(a) | set(b) if a.get(k) != b.get(k)}
-    return bool(changed) and all(ours(k) for k in changed)
+    return bool(changed) and all(ours(k, packages) for k in changed)
 
 
 def classify(repo: Path, base: str, paths: list[str]) -> tuple[dict[str, str], list[str]]:
@@ -432,6 +449,7 @@ def classify(repo: Path, base: str, paths: list[str]) -> tuple[dict[str, str], l
     why: dict[str, str] = {}
     rest = []
     merge_base = git(repo, "merge-base", base, "HEAD").strip()
+    floored = floor_packages(at(repo, merge_base, "floors.json"), at(repo, "HEAD", "floors.json"))
     for path in paths:
         name = path.rsplit("/", 1)[-1]
         if name in LOCKFILES:
@@ -444,7 +462,7 @@ def classify(repo: Path, base: str, paths: list[str]) -> tuple[dict[str, str], l
         if path in FLOOR_FILES:
             why[path] = "advisory floors"
             continue
-        if old is not None and new is not None and floor_overrides_only(old, new, path):
+        if old is not None and new is not None and floor_overrides_only(old, new, path, floored):
             why[path] = "only the advisory floors' npm overrides change"
             continue
         if old is not None and new is not None and masked(old, path) == masked(new, path):

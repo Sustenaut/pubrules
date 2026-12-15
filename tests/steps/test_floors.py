@@ -127,15 +127,21 @@ def npm_stands_in(repo, monkeypatch, state, where, version):
     stand_in(monkeypatch, state, act)
 
 
-def cargo_moves(repo, name, version):
+def relock(repo, name, version):
+    text = (repo / "Cargo.lock").read_text()
+    head, _, tail = text.partition(f'name = "{name}"\nversion = "')
+    (repo / "Cargo.lock").write_text(head + f'name = "{name}"\nversion = "{version}"' + tail.split('"', 1)[1])
+
+
+def cargo_moves(repo, name, version, code=0):
+    """cargo update --precise: moves the copy to `version` (none: leaves it) and
+    exits with `code`; cargo vet fails."""
     def act(cwd, argv):
-        if argv[:2] == ["cargo", "update"] and version:
-            text = (repo / "Cargo.lock").read_text()
-            head, _, tail = text.partition(f'name = "{name}"\nversion = "')
-            (repo / "Cargo.lock").write_text(head + f'name = "{name}"\nversion = "{version}"' + tail.split('"', 1)[1])
-            return 0
         if argv[:2] == ["cargo", "update"]:
-            return 101  # --precise: the requirement excludes it
+            assert "--precise" in argv, "cargo update ran without --precise"
+            if version:
+                relock(repo, name, version)
+            return code if version else 101  # the requirement excludes it
         return 1 if argv[:2] == ["cargo", "vet"] else 0
     return act
 
@@ -143,6 +149,12 @@ def cargo_moves(repo, name, version):
 @given(parsers.parse('cargo stands in, moving "{name}" to "{version}"'))
 def cargo_stands_in(repo, monkeypatch, state, name, version):
     stand_in(monkeypatch, state, cargo_moves(repo, name, version))
+
+
+@given(parsers.parse('cargo stands in, moving "{name}" to "{version}" and then failing'))
+def cargo_half_moves(repo, monkeypatch, state, name, version):
+    state["lock"] = (repo / "Cargo.lock").read_text()
+    stand_in(monkeypatch, state, cargo_moves(repo, name, version, code=101))
 
 
 @given("cargo stands in, moving nothing")
@@ -227,6 +239,19 @@ def moved(state, line):
 @then(parsers.parse('the floors left "{line}"'))
 def left(state, line):
     assert line in state["result"][1], state["result"]
+
+
+@then("Cargo.lock is as it was")
+def lock_kept(repo, state):
+    assert (repo / "Cargo.lock").read_text() == state["lock"]
+
+
+@given(parsers.parse('the urllib3 advisory ends at last_affected "{version}"'))
+def last_affected(floors_path, version):
+    block = json.loads(floors_path.read_text())
+    block["floors"][2]["advisories"][0]["affected"] = [{"introduced": "2.0.0", "last_affected": version}]
+    block["floors"][2]["min"] = "2.6.0"
+    floors_path.write_text(json.dumps(block))
 
 
 @then("the supply-chain audits are as they were")
