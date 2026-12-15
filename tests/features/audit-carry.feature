@@ -1,0 +1,99 @@
+Feature: A release's audit carries the verdicts nothing has changed under
+  `pubrules audit prepare` records, at the end of each report, the hashes of
+  what each judged rule's verdict depends on (its scope in standard.json) and
+  of the rule's words. The next release's prepare reads the report at the
+  last release tag: when that report was accepted, each rule whose words and
+  scope are unchanged keeps its verdict, labelled "carried from VERSION", and
+  needs nobody. A rule judged per file is marked again only for the files
+  that changed. `pubrules audit --check` hashes the tree again, and refuses a
+  report whose judged rules' scopes changed after the commit it audited.
+
+  Scenario: A release that only moves dependencies carries every judged rule
+    Given the tool "demo-tool" released as "v0.1.0" with its audit accepted
+    And since then only versions moved: its own, a workflow pin and a test lock
+    When I run pubrules "audit" "prepare" "--package" "demo-tool" "--version" "0.1.1" "--quick"
+    Then it succeeds
+    And it prints "13 carried from 0.1.0"
+    And the report "demo-tool" "0.1.1" carries every rule the "0.1.0" report judged
+    And the report "demo-tool" "0.1.1" lists under "Needs review" "None."
+    And the report "demo-tool" "0.1.1" carries "§9.8 Related tools" from "0.1.0" with its verdict
+
+  Scenario: A finding a person recorded against a carried rule is carried with it
+    Given the tool "demo-tool" released as "v0.1.0" with its audit accepted, and the person's finding "SECURITY.md does not say what fuzzing has found" on "§7.1 SECURITY.md"
+    And since then only versions moved: its own, a workflow pin and a test lock
+    When I run pubrules "audit" "prepare" "--package" "demo-tool" "--version" "0.1.1" "--quick"
+    Then it succeeds
+    And the report "demo-tool" "0.1.1" lists under "Worth considering" "**§7.1 SECURITY.md**. SECURITY.md does not say what fuzzing has found (carried from 0.1.0)."
+
+  Scenario Outline: One changed source file marks only the per-file rules again, for that file
+    Given the tool "demo-tool" released as "v0.1.0" with its audit accepted
+    And since then "src/words.rs" changed
+    When I run pubrules "audit" "prepare" "--package" "demo-tool" "--version" "0.1.1" "--quick"
+    Then it succeeds
+    And the report "demo-tool" "0.1.1" <does> "<rule>"
+
+    Examples:
+      | does                                        | rule                                                   |
+      | marks again for "src/words.rs" only         | §9.2 Module docs still matter                          |
+      | marks again for "src/words.rs" only         | §10.1 Writing                                          |
+      | marks again for "src/words.rs" only         | §4.1 Every function that parses or verifies something |
+      | carries from "0.1.0" with its verdict       | §9.1 Its documentation is its README and its `--help` |
+      | carries from "0.1.0" with its verdict       | §7.1 `SECURITY.md`                                     |
+      | carries from "0.1.0" with its verdict       | §3.3 Oracles                                           |
+      | carries from "0.1.0" with its verdict       | §3.1 Test vectors from independent sources             |
+
+  Scenario: A report that still marks rules for review is not carried from
+    Given the tool "demo-tool" released as "v0.1.0" with its audit left unreviewed
+    And since then only versions moved: its own, a workflow pin and a test lock
+    When I run pubrules "audit" "prepare" "--package" "demo-tool" "--version" "0.1.1" "--quick"
+    Then it succeeds
+    And it prints "13 rule(s) need review; 0 carried from 0.1.0"
+    And the report "demo-tool" "0.1.1" lists under "Carried from 0.1.0" "Nothing carried: audit/demo-tool-0.1.0.md at v0.1.0: it still marks rules for review"
+
+  Scenario: A rule whose words in the standard changed is judged again, and only that rule
+    Given the tool "demo-tool" released as "v0.1.0" with its audit accepted, though the standard's words for "9.8" have changed since
+    And since then only versions moved: its own, a workflow pin and a test lock
+    When I run pubrules "audit" "prepare" "--package" "demo-tool" "--version" "0.1.1" "--quick"
+    Then it succeeds
+    And it prints "1 rule(s) need review; 12 carried from 0.1.0"
+    And the report "demo-tool" "0.1.1" marks "§9.8 Related tools" for review, having found "`ripgrep` 14.1.0"
+
+  Scenario Outline: A report whose judged rules' scope changed after it was made is stale
+    Given the tool "demo-tool" released as "v0.1.0" with its audit accepted
+    And since then "src/words.rs" changed
+    And the audit of "demo-tool" "0.1.1" has been prepared and accepted
+    When <change>
+    And I run pubrules "audit" "--check" "demo-tool" "0.1.1"
+    Then it fails
+    And stderr mentions "audit/demo-tool-0.1.1.md is stale"
+    And stderr mentions "<names>"
+
+    Examples:
+      | change                                   | names                                                       |
+      | "src/words.rs" changes again             | §9.2 Module docs still matter: src/words.rs changed         |
+      | the README's Commands section changes    | §9.1 Its documentation is its README and its `--help`: readme:commands changed |
+      | a new source file "src/more.rs" is added | §10.1 Writing: src/more.rs added                            |
+
+  Scenario: Once a person has judged the change, rescoping records the tree as audited
+    Given the tool "demo-tool" released as "v0.1.0" with its audit accepted
+    And since then "src/words.rs" changed
+    And the audit of "demo-tool" "0.1.1" has been prepared and accepted
+    And "src/words.rs" changes again
+    When I run pubrules "audit" "prepare" "--package" "demo-tool" "--version" "0.1.1" "--rescope"
+    Then it succeeds
+    And it prints "§9.2 Module docs still matter: src/words.rs changed"
+    When I run pubrules "audit" "--check" "demo-tool" "0.1.1"
+    Then it succeeds
+
+  Scenario: Unchanged by later edits, an accepted report passes
+    Given the tool "demo-tool" released as "v0.1.0" with its audit accepted
+    And since then "src/words.rs" changed
+    And the audit of "demo-tool" "0.1.1" has been prepared and accepted
+    When I run pubrules "audit" "--check" "demo-tool" "0.1.1"
+    Then it succeeds
+
+  Scenario: A tool's undocumented private items are counted
+    Given the tool "demo-tool" released as "v0.1.0" with its audit accepted
+    When I run pubrules "audit" "prepare" "--package" "demo-tool" "--version" "0.1.1" "--quick"
+    Then it succeeds
+    And the report "demo-tool" "0.1.1" lists under "Checks run" "| `cargo clippy -p demo-tool -- -W clippy::missing_docs_in_private_items` | 1 undocumented private item(s) |"

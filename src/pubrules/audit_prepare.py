@@ -2,6 +2,7 @@
 machine can decide already decided.
 
     pubrules audit prepare --package NAME [--version V] [--out FILE] [--quick] [--force]
+    pubrules audit prepare --package NAME --rescope [--version V]
 
 It writes `audit/<package>-<version>.md` in the shape the rust-crate-quality
 agent writes it, for the release `pubrel next --package NAME` gives:
@@ -15,13 +16,19 @@ agent writes it, for the release `pubrel next --package NAME` gives:
   makes against what the workflows run, the packaging metadata, and the
   checks the standard's tags name;
 - every rule that needs judgement under "Needs review", marked
-  `[needs review]`, with what the machine found for it.
+  `[needs review]`, with what the machine found for it, unless the last
+  release's accepted report judged it and neither its words in the standard
+  nor anything it depends on has changed since: then its verdict carries,
+  under "Carried from VERSION" (audit_scope.py);
+- at the end, the hashes of what each judged rule depends on, which the
+  next release carries from and `pubrules audit --check` checks.
 
 `pubrules audit --check` refuses a report while any mark remains, so a release
 needs a person (helped, perhaps, by `pubrules audit draft`) to judge those
 rules. `--quick` skips what takes minutes: the builds as docs.rs and the
 minimum Rust version make them, `cargo publish --dry-run`, and the make
-targets.
+targets. `--rescope` hashes the tree again into an existing report, once a
+person has checked its verdicts still hold for what changed after it.
 """
 
 from __future__ import annotations
@@ -39,7 +46,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import __version__, standard
+from . import __version__, audit_scope, standard
 from .audit import DIR, current
 from .doc_coverage import COVERS, impl_of, strip
 
@@ -63,9 +70,11 @@ class Finding:
 class Judged:
     """A judged rule: met, not applicable, or for a person to review."""
     rule: dict
-    status: str = "review"  # met, n/a or review
+    status: str = "review"  # met, decided, n/a, review or carried
     evidence: list[str] = field(default_factory=list)
     note: str = ""
+    verdict: str = ""     # carried: the verdict the last release's report gave
+    judged_in: str = ""   # carried: the release whose audit judged it
 
 
 @dataclass
@@ -194,7 +203,10 @@ class Package:
         return "v"
 
     def _last_tag(self) -> str:
-        out = run(["git", "tag", "-l", f"{self.tag_prefix}[0-9]*", "--sort=-v:refname"], self.root)
+        # Only tags the commit audited descends from: a later release's tag
+        # is not the one this release follows.
+        out = run(["git", "tag", "-l", f"{self.tag_prefix}[0-9]*", "--merged", "HEAD", "--sort=-v:refname"],
+                  self.root)
         tags = [t for t in out.stdout.split() if re.fullmatch(re.escape(self.tag_prefix) + r"\d+\.\d+\.\d+", t)]
         return tags[0] if tags else ""
 
@@ -392,9 +404,13 @@ def section_of(doc: list[tuple[int, str]], title: re.Pattern) -> list[tuple[int,
 # --- the checks ----------------------------------------------------------------
 
 
-def cargo_messages(pkg: Package, args: list[str], env: dict | None = None):
-    """(exit code, this package's warnings and errors as (level, where, text))."""
-    proc = run(["cargo", *args, "-p", pkg.name, "--message-format=json"], pkg.root, env=env)
+def cargo_messages(pkg: Package, args: list[str], env: dict | None = None, tail: list[str] | None = None):
+    """(the run, this package's warnings and errors as (level, where, text)).
+
+    `tail` goes after Cargo's own arguments: `-- -W lint` is the driver's,
+    and `-p` or `--message-format` after it would be the driver's too, which
+    it refuses, so the run would report nothing."""
+    proc = run(["cargo", *args, "-p", pkg.name, "--message-format=json", *(tail or [])], pkg.root, env=env)
     out = []
     for line in proc.stdout.splitlines():
         try:
@@ -436,17 +452,23 @@ def check_builds(pkg: Package, audit: Audit):
         audit.checks.append(Check(f"`cargo test --doc -p {pkg.name}`",
                                   f"pass ({sum(map(int, passed))} doctests)" if proc.returncode == 0 else "fails"))
     else:
-        proc, msgs = cargo_messages(pkg, ["clippy", "--", "-W", "clippy::missing_docs_in_private_items"])
-        undocumented = [m for m in msgs if "missing documentation" in m[2]]
+        code, undocumented = private_docs(pkg)
         for _, where, text in undocumented[:10]:
             audit.evidence("9.2", f"`{where}`: {text}")
         audit.checks.append(Check(f"`cargo clippy -p {pkg.name} -- -W clippy::missing_docs_in_private_items`",
-                                  f"{len(undocumented)} undocumented private item(s)"))
+                                  f"{len(undocumented)} undocumented private item(s)" if code == 0 or undocumented
+                                  else f"fails (exit {code}), so nothing counted"))
         if undocumented:
             audit.find("consider", "§9.2 module docs", "",
                        f"{len(undocumented)} private items have no docs "
                        f"(`clippy::missing_docs_in_private_items`); the first are under Needs review")
         check_help(pkg, audit)
+
+
+def private_docs(pkg: Package) -> tuple[int, list[tuple[str, str, str]]]:
+    """(clippy's exit code, the private items with no docs)."""
+    proc, msgs = cargo_messages(pkg, ["clippy"], tail=["--", "-W", "clippy::missing_docs_in_private_items"])
+    return proc.returncode, [m for m in msgs if "missing documentation" in m[2]]
 
 
 def check_help(pkg: Package, audit: Audit):
@@ -1005,9 +1027,11 @@ def rule_label(j: Judged) -> str:
     return f"§{j.rule['id']} {j.rule['title']}"
 
 
-def render(pkg: Package, audit: Audit, today: str, quick: bool, waived: dict[str, str]) -> str:
+def render(pkg: Package, audit: Audit, today: str, quick: bool, waived: dict[str, str],
+           carried: dict, scopes: audit_scope.Scopes) -> str:
     blocking = sum(1 for f in audit.findings if f.severity == "blocks")
     review = [j for j in audit.judged.values() if j.status == "review"]
+    kept = [j for j in audit.judged.values() if j.status == "carried"]
     kind = "a library" if pkg.library else "a command-line tool (binary only): section 9 applies"
     out = [
         "---",
@@ -1031,9 +1055,13 @@ def render(pkg: Package, audit: Audit, today: str, quick: bool, waived: dict[str
         "",
         f"Every rule a machine can decide is decided below, each finding with its file and line. "
         f"{len(review)} rule(s) that need judgement are under \"Needs review\", each with its "
-        f"mark and what the machine found for it. `pubrules audit --check` refuses this report "
-        f"while any mark remains: a person judges each rule, moves what they find into the "
-        f"sections above it with `blocking` counted again, and removes the mark. "
+        f"mark and what the machine found for it"
+        + (f"; {len(kept)} more carry their verdict from {carried['from']}, whose report judged "
+           f"them, since nothing they depend on has changed" if kept else "")
+        + f". `pubrules audit --check` refuses this report "
+        f"while any mark remains: a person judges each rule, writes the verdict in the rule's "
+        f"block in place of the mark (keeping its `<!-- rule -->` lines, so the next release can "
+        f"carry it), moves what they find into the sections above with `blocking` counted again. "
         f"`pubrules audit draft --package {pkg.name}` drafts those verdicts for that review. "
         f"This file should be committed with the release's changes.",
     ]
@@ -1066,6 +1094,23 @@ def render(pkg: Package, audit: Audit, today: str, quick: bool, waived: dict[str
         out += ["<!-- /rule -->", ""]
     if out[-1] == "":
         out.pop()
+    if pkg.last_tag:
+        out += ["", f"## Carried from {carried['from'] or 'an earlier release'}", ""]
+        if carried["why_not"]:
+            out.append(f"Nothing carried: {carried['why_not']}.")
+        elif not kept:
+            out.append("None: every rule left for review changed, or what it depends on did.")
+        for j in kept:
+            r = j.rule
+            since = (f"carried from {carried['from']}" + (f", as judged for {j.judged_in}"
+                                                         if j.judged_in != carried["from"] else ""))
+            out += [f"<!-- rule {r['id']} carried -->", f"### {rule_label(j)} ({since})", ""]
+            out.append(j.verdict or f"The verdict in `audit/{pkg.name}-{j.judged_in}.md` stands.")
+            out += ["", "Neither the rule's words nor what it depends on ("
+                    + ", ".join(f"`{p}`" for p in r["scope"]) + f") changed since {carried['from']}.",
+                    "<!-- /rule -->", ""]
+        if out[-1] == "":
+            out.pop()
     out += ["", "## Sections met", ""]
     out += [f"- {m}" for m in audit.met] or ["None decided by machine alone."]
     applies_not = [j for j in audit.judged.values() if j.status == "n/a"]
@@ -1083,7 +1128,42 @@ def render(pkg: Package, audit: Audit, today: str, quick: bool, waived: dict[str
                              "`--quick` skips them; run `pubrules audit prepare` without it before the release"))
     not_run.append(Check("`make fuzz-smoke` and `make functional`", "CI runs them on the release pull request"))
     out += [f"- **{c.name}:** {c.result}." for c in not_run]
+    out += ["", audit_scope.render(pkg, standard.load()["judged"], statuses(audit), scopes).rstrip("\n")]
     return "\n".join(out) + "\n"
+
+
+def statuses(audit: Audit) -> dict[str, dict]:
+    """The scopes block's status for each rule a person judges or that carried."""
+    out = {}
+    for key, j in audit.judged.items():
+        if j.status == "review":
+            out[key] = {"status": "judged"}
+        elif j.status == "carried":
+            out[key] = {"status": "carried", "judged_in": j.judged_in}
+    return out
+
+
+def apply_carry(audit: Audit, carried: dict):
+    """Each carried rule's verdict and findings into the audit; each rule
+    carried for some files only, the files to judge again."""
+    for key, c in carried["rules"].items():
+        j = audit.judged[key]
+        j.status, j.verdict, j.judged_in = "carried", c["verdict"], c["judged_in"]
+    for key, (changed, said, judged_in) in carried["partial"].items():
+        j = audit.judged[key]
+        rest = " ".join(said.split())
+        j.evidence[:0] = [
+            f"changed since {carried['from']}, so to judge again: "
+            + ", ".join(f"`{f}`" for f in changed),
+            f"for every other file, {judged_in}'s verdict stands"
+            + (f": {rest[:600]}{'...' if len(rest) > 600 else ''}" if rest else ""),
+        ]
+    have = {(f.rule, f.where, f.text) for f in audit.findings}
+    for severity, label, where, text in carried["findings"]:
+        if (label, where, text.rstrip(".")) in have or (label, where, text) in have:
+            continue
+        audit.findings.append(Finding(severity, label, where,
+                                      f"{text.rstrip('.')} (carried from {carried['from']})"))
 
 
 def prepare(root: Path, name: str, version: str | None, out: str | None,
@@ -1117,12 +1197,39 @@ def prepare(root: Path, name: str, version: str | None, out: str | None,
     if not quick:
         check_docsrs(pkg, audit)
         check_slow(pkg, audit, waived_ids)
+    scopes = audit_scope.Scopes(pkg)
+    pending = {k for k, j in audit.judged.items() if j.status == "review"}
+    carried = audit_scope.carry(pkg, rules["judged"], pending, scopes)
+    apply_carry(audit, carried)
     today = os.environ.get("PUBRULES_TODAY") or datetime.date.today().isoformat()
-    text = render(pkg, audit, today, quick, waived)
+    text = render(pkg, audit, today, quick, waived, carried, scopes)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(text, encoding="utf-8")
     review = sum(1 for j in audit.judged.values() if j.status == "review")
+    kept = sum(1 for j in audit.judged.values() if j.status == "carried")
     blocking = sum(1 for f in audit.findings if f.severity == "blocks")
     print(f"wrote {pkg.rel(target)}: {len(audit.findings)} finding(s), {blocking} blocking; "
-          f"{review} rule(s) need review")
+          f"{review} rule(s) need review; {kept} carried from {carried['from'] or 'no earlier report'}")
+    return 0
+
+
+def rescope(root: Path, name: str, version: str | None, out: str | None) -> int:
+    """Hash the tree again into an existing report: a person has checked
+    that its verdicts still hold for what changed after it was made."""
+    pkg = Package(root, name, version)
+    from .paths import confined
+    target = confined(out, "the --out file") if out else root / DIR / f"{pkg.name}-{pkg.version}.md"
+    if not target.is_file():
+        sys.exit(f"pubrules: no {pkg.rel(target)} to rescope: run `pubrules audit prepare --package {name}`")
+    text = target.read_text(encoding="utf-8")
+    data = audit_scope.parse(text)
+    if data is None:
+        sys.exit(f"pubrules: {pkg.rel(target)} has no scopes block to make anew")
+    statuses = {k: {"status": v["status"], "judged_in": v.get("judged_in", "")}
+                for k, v in data.get("rules", {}).items()}
+    was = audit_scope.stale(pkg, text)
+    block = audit_scope.render(pkg, standard.load()["judged"], statuses, audit_scope.Scopes(pkg))
+    target.write_text(audit_scope.rescope(text, block, pkg.commit), encoding="utf-8")
+    print(f"rescoped {pkg.rel(target)} at {pkg.commit[:12]}"
+          + (": " + "; ".join(was) if was else ": nothing had changed"))
     return 0

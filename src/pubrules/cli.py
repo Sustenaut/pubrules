@@ -10,6 +10,7 @@
     pubrules conform
     pubrules audit --check [PACKAGE VERSION] | --standard
     pubrules audit prepare --package NAME [--version V] [--out FILE] [--quick] [--force]
+    pubrules audit prepare --package NAME --rescope [--version V]
     pubrules audit draft --package NAME [--report FILE] [--model ID]
     pubrules bump
     pubrules pins --pubrel V [--no-lock]
@@ -1092,6 +1093,9 @@ def main(argv: list[str] | None = None) -> int:
                    help="for prepare: skip the docs.rs, MSRV and publish builds and the make targets")
     p.add_argument("--force", action="store_true",
                    help="for prepare: write over an existing report")
+    p.add_argument("--rescope", action="store_true",
+                   help="for prepare: hash the tree again into the existing report, once a person "
+                        "has checked its verdicts hold for what changed after it was made")
     p.add_argument("--report", help="for draft: the report to draft into; by default audit/PACKAGE-VERSION.md")
     p.add_argument("--model", help="for draft: the Claude model; by default $PUBRULES_AUDIT_MODEL, "
                                    "or claude-opus-5-5")
@@ -1227,6 +1231,9 @@ def main(argv: list[str] | None = None) -> int:
             sys.exit(f"pubrules: audit {args.step} needs --package NAME")
         if args.check is not None or args.standard:
             sys.exit(f"pubrules: audit {args.step} takes neither --check nor --standard")
+        if args.step == "prepare" and args.rescope:
+            from .audit_prepare import rescope
+            return rescope(root, args.package, args.release_version, args.out)
         if args.step == "prepare":
             from .audit_prepare import prepare
             return prepare(root, args.package, args.release_version, args.out, args.quick, args.force)
