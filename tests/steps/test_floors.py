@@ -231,6 +231,11 @@ def was_run(state, line):
     assert line in state["ran"], state["ran"]
 
 
+@then("npm was not run")
+def npm_not_run(state):
+    assert not any(r.startswith("npm ") for r in state["ran"]), state["ran"]
+
+
 @then(parsers.parse('the floors moved "{line}"'))
 def moved(state, line):
     assert line in state["result"][0], state["result"]

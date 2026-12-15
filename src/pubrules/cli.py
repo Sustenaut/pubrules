@@ -16,7 +16,7 @@
     pubrules pins --pubrel V [--no-lock]
     pubrules actions
     pubrules crates [--report FILE]
-    pubrules record TEXT
+    pubrules record [--category CATEGORY] TEXT
     pubrules nightly --pubrel V --body FILE
     pubrules floors check [FILE] | apply FILE
     pubrules protect [--check] [--repos FILE | --require CHECK...] [REPO...]
@@ -1124,7 +1124,9 @@ def main(argv: list[str] | None = None) -> int:
                             help="update other crates, keeping only what cargo vet audits and cargo deny passes")
     p.add_argument("--report", type=Path, help="write what was updated and skipped, as JSON")
     p = commands.add_parser("record",
-                            help="add an internal pubrel row for each package the last commit needs one for")
+                            help="add a pubrel row for each package the last commit needs one for")
+    p.add_argument("--category", default="internal",
+                   help="the row's pubrel category (default internal; the security pass's is security)")
     p.add_argument("text", help="what changed")
     p = commands.add_parser("nightly",
                             help="commit the pins, the actions, then the audited crate updates, and write the PR body")
@@ -1222,7 +1224,7 @@ def main(argv: list[str] | None = None) -> int:
         return crates(root, args.report)
     if args.command == "record":
         from .nightly import record
-        for package in record(root, args.text):
+        for package in record(root, args.text, args.category):
             print(f"recorded for {package}")
         return 0
     if args.command == "floors":

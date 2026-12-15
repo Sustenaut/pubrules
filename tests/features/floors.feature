@@ -94,10 +94,27 @@ Feature: Advisory floors
     And the npm lock has "minimatch" "11.0.3" at "node_modules/minimatch"
     And npm stands in, moving "node_modules/minimatch" to "11.0.12"
     When pubrules applies the floors
-    Then package.json overrides "minimatch@>=10.0.0 <11.0.10" with ">=11.0.10 <12.0.0"
+    Then package.json overrides "minimatch@>=11.0.0 <11.0.10" with ">=11.0.10 <12.0.0"
     And package.json overrides "left-pad" with "1.3.0"
     And npm was run as "npm install --package-lock-only --ignore-scripts --no-audit --no-fund"
     And the floors moved "minimatch 11.0.3 -> 11.0.12 at node_modules/minimatch (GHSA-minimatch)"
+
+  Scenario: A copy of an older major than the fix's is never overridden across the major
+    Given the npm lock has "minimatch" "10.2.0" at "node_modules/glob/node_modules/minimatch"
+    And npm stands in, moving "node_modules/glob/node_modules/minimatch" to "11.0.12"
+    When pubrules applies the floors
+    Then package.json has no overrides
+    And npm was not run
+    And the floors left "minimatch 10.2.0 at node_modules/glob/node_modules/minimatch: needs a requirement change (its fix is only in 11.0.0 and later, a newer major; the package that depends on it must move, since no override crosses a major)"
+
+  Scenario: Beside a copy of an older major, the floor's own major is still raised
+    Given the npm lock has "minimatch" "11.0.3" at "node_modules/minimatch"
+    And the npm lock has "minimatch" "10.2.0" at "node_modules/glob/node_modules/minimatch"
+    And npm stands in, moving "node_modules/minimatch" to "11.0.12"
+    When pubrules applies the floors
+    Then package.json overrides "minimatch@>=11.0.0 <11.0.10" with ">=11.0.10 <12.0.0"
+    And the floors moved "minimatch 11.0.3 -> 11.0.12 at node_modules/minimatch (GHSA-minimatch)"
+    And the floors left "minimatch 10.2.0 at node_modules/glob/node_modules/minimatch: needs a requirement change (its fix is only in 11.0.0 and later, a newer major; the package that depends on it must move, since no override crosses a major)"
 
   Scenario: An override of pubrules' own for a floor no copy needs any more goes
     Given a package.json with the override "minimatch@>=10.0.0 <11.0.5": ">=11.0.5 <12.0.0"
