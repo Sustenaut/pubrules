@@ -12,9 +12,10 @@ agent writes it, for the release `pubrel next --package NAME` gives:
 - every machine-decidable rule decided, each finding under its severity
   with its file and line: the docs and lint warnings, public functions with
   no example or no `# Errors`, hidden setup lines in examples, the
-  "Related crates" versions against `Cargo.lock`, the claims `SECURITY.md`
-  makes against what the workflows run, the packaging metadata, and the
-  checks the standard's tags name;
+  "Related crates" versions against `Cargo.lock` and against the newest
+  releases on crates.io (integrations' crates-io.publish), the claims
+  `SECURITY.md` makes against what the workflows run, the packaging
+  metadata, and the checks the standard's tags name;
 - a tool's usage text against the last release and the README, and each
   parse-like entry point against the fuzz targets (audit_interface.py);
 - every rule that needs judgement under "Needs review", marked
@@ -88,12 +89,20 @@ class Check:
 class Audit:
     """What the audit found, as it goes."""
 
-    def __init__(self):
+    def __init__(self, crates=None):
         self.findings: list[Finding] = []
         self.checks: list[Check] = []
         self.not_run: list[Check] = []
         self.judged: dict[str, Judged] = {}
         self.met: list[str] = []
+        # crates.io: the client (a stand-in in tests; made on first use when
+        # None), what it answered for each crate, and why it could not be
+        # asked once it could not.
+        self.crates = crates
+        self.newest: dict[str, str | None] = {}
+        self.crates_down = ""
+        # A judged rule to judge afresh, never carried, with why.
+        self.fresh: dict[str, str] = {}
 
     def find(self, severity: str, rule: str, where: str, text: str, judged: str = ""):
         """Record a finding. `judged` names a judged rule the finding
@@ -106,6 +115,13 @@ class Audit:
     def evidence(self, key: str, line: str):
         if key in self.judged:
             self.judged[key].evidence.append(line)
+
+    def afresh(self, key: str, why: str):
+        """Leave a judged rule to a person this release, whatever the last
+        report said: what the machine needed for it could not be had."""
+        if key in self.judged and key not in self.fresh:
+            self.fresh[key] = why
+            self.evidence(key, f"not carried from an earlier report: {why}")
 
     def decide(self, key: str, met_line: str = ""):
         """A judged rule the machine decides in full: met, unless a finding
@@ -677,7 +693,10 @@ def check_versioning(pkg: Package, audit: Audit, doc, lib: str):
 
 def check_related(pkg: Package, audit: Audit, lines, where: str, key: str):
     """Each row of a Related crates (or tools) table: its version, against
-    Cargo.lock when the crate is a dependency."""
+    Cargo.lock when the crate is a dependency, and against the newest
+    release crates.io has. A row crates.io does not know is not a crate: its
+    version stands, for a person to judge. When crates.io cannot be asked,
+    the rule is left to a person, not carried."""
     lock = pkg.lock_versions()
     table = [(n, t.strip()) for n, t in lines if t.strip().startswith("|")]
     separator = re.compile(r"\|\s*:?-")
@@ -703,9 +722,84 @@ def check_related(pkg: Package, audit: Audit, lines, where: str, key: str):
             audit.find("consider", f"§{key} Related crates", f"{where}:{n}",
                        f"the row for `{name}` says {version}; Cargo.lock has "
                        f"{', '.join(sorted(locked))}: re-check the claim at that version")
+        newest = latest_release(audit, name)
+        if audit.crates_down:
+            audit.afresh(key, f"crates.io could not be asked for the newest releases ({audit.crates_down})")
+            on_crates = ""
+        elif newest is None:
+            on_crates = "; not on crates.io, so its version stands as checked"
+        else:
+            on_crates = f"; crates.io: {newest}"
+            if version and newer(newest, version):
+                audit.find("consider", f"§{key} Related crates", f"{where}:{n}",
+                           f"crates.io has `{name}` {newest} as of {today()}; the row says {version}: "
+                           f"re-check the row at {newest}")
         audit.evidence(key, f"`{where}:{n}`: `{name}` {version or '(no version)'}"
                             f"{'; Cargo.lock: ' + ', '.join(sorted(locked)) if locked else '; not a dependency'}"
-                            f": is the claim checked by a run?")
+                            f"{on_crates}: is the claim checked by a run?")
+
+
+# A finding check_related makes from crates.io's answer: made afresh each
+# release, never carried.
+NEWER_ON_CRATES = re.compile(r"^crates\.io has `[^`]+` \S+ as of ")
+
+
+def crates_client():
+    """crates.io's client, through the Caller pubrules makes its calls with."""
+    from integrations.calls import Caller  # noqa: PLC0415
+    from integrations.clients.crates_io import CratesIo  # noqa: PLC0415
+
+    from .protect import origin_slug  # noqa: PLC0415
+    return CratesIo(Caller(origin_slug() or "", "pubrules"))
+
+
+def latest_release(audit: Audit, name: str) -> str | None:
+    """The newest release crates.io has of `name`, or None when it has no
+    such crate. Once crates.io could not be asked, nothing more is asked:
+    `audit.crates_down` says why."""
+    if audit.crates_down:
+        return None
+    if name in audit.newest:
+        return audit.newest[name]
+    from integrations.calls import Refused, Unavailable  # noqa: PLC0415
+    if audit.crates is None:
+        audit.crates = crates_client()
+    try:
+        newest = audit.crates.latest(name)
+    except ValueError:
+        newest = None  # not a crate's name, so not a crate
+    except (Unavailable, Refused) as e:
+        audit.crates_down = " ".join(str(e).split()) or type(e).__name__
+        return None
+    audit.newest[name] = newest
+    return newest
+
+
+def newer(latest: str, version: str) -> bool:
+    """Whether crates.io's `latest` is past what a row says, `version`, which
+    may be a requirement of one or two parts that a later patch still meets."""
+    m = re.match(r"(\d+)\.(\d+)\.(\d+)", latest)
+    if not m or latest == version or latest.startswith(version + "."):
+        return False
+    said = [int(p) for p in version.split(".")]
+    return [int(p) for p in m.groups()][:len(said)] > said
+
+
+def check_crates_io(audit: Audit):
+    """The crates.io row in the checks run, or in those not run."""
+    name = "crates.io: the newest release of each Related crates row"
+    if audit.crates_down:
+        audit.not_run.append(Check(name, f"crates.io could not be asked ({audit.crates_down}); the rule "
+                                         f"is left for review"))
+    elif audit.newest:
+        later = sum(1 for f in audit.findings if NEWER_ON_CRATES.match(f.text))
+        missing = sum(1 for v in audit.newest.values() if v is None)
+        audit.checks.append(Check(name, f"{len(audit.newest)} asked: {later} newer"
+                                        + (f", {missing} not on crates.io" if missing else "")))
+
+
+def today() -> str:
+    return os.environ.get("PUBRULES_TODAY") or datetime.date.today().isoformat()
 
 
 def check_manifest(pkg: Package, audit: Audit):
@@ -1158,6 +1252,8 @@ def apply_carry(audit: Audit, carried: dict):
         ]
     have = {(f.rule, f.where, f.text) for f in audit.findings}
     for severity, label, where, text in carried["findings"]:
+        if NEWER_ON_CRATES.match(text):
+            continue  # asked again this release
         if (label, where, text.rstrip(".")) in have or (label, where, text) in have:
             continue
         audit.findings.append(Finding(severity, label, where,
@@ -1192,15 +1288,15 @@ def prepare(root: Path, name: str, version: str | None, out: str | None,
     check_tests(pkg, audit)
     check_writing(pkg, audit)
     check_builds(pkg, audit)
+    check_crates_io(audit)
     if not quick:
         check_docsrs(pkg, audit)
         check_slow(pkg, audit, waived_ids)
     scopes = audit_scope.Scopes(pkg)
-    pending = {k for k, j in audit.judged.items() if j.status == "review"}
+    pending = {k for k, j in audit.judged.items() if j.status == "review" and k not in audit.fresh}
     carried = audit_scope.carry(pkg, rules["judged"], pending, scopes)
     apply_carry(audit, carried)
-    today = os.environ.get("PUBRULES_TODAY") or datetime.date.today().isoformat()
-    text = render(pkg, audit, today, quick, waived, carried, scopes)
+    text = render(pkg, audit, today(), quick, waived, carried, scopes)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(text, encoding="utf-8")
     review = sum(1 for j in audit.judged.values() if j.status == "review")

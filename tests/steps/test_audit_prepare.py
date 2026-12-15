@@ -48,6 +48,16 @@ def crate(repo: Path, name: str, tag: str):
     git(repo, "commit", "-q", "-am", "a change since the release")
 
 
+@given("crates.io has none of the crates the Related rows name")
+def crates_io_has_none(pubtest_ctx):
+    """Every crates.io lookup answers 404, as for a crate it does not have:
+    a feature that is not about crates.io keeps its rows as they are. A
+    fault given before it, in the scenario, decides first."""
+    from pubtest.steps.integrations import tape  # noqa: PLC0415
+    tape(pubtest_ctx).fault("crates-io.publish", "status 404",
+                            body='{"errors": [{"detail": "Not Found"}]}')
+
+
 @given(parsers.parse('the crate "{name}" released as "{tag}" and changed since, with pubrel giving "{version}"'))
 def released_crate(repo, env, tmp_path, name, tag, version):
     crate(repo, name, tag)
@@ -86,6 +96,12 @@ def lists_under(repo, package, version, section, finding):
     text = report_text(repo, package, version)
     body = text.split(f"\n## {section}\n", 1)[1].split("\n## ", 1)[0]
     assert finding in body, body
+
+
+@then(parsers.parse('the report "{package}" "{version}" does not say "{words}"'))
+def does_not_say(repo, package, version, words):
+    text = report_text(repo, package, version)
+    assert words not in text, text
 
 
 @then(parsers.parse('the report "{package}" "{version}" marks "{rule}" for review, having found "{evidence}"'))
@@ -380,6 +396,7 @@ def fuzz_reaches(repo, name):
 # --- carrying verdicts (audit-carry.feature) -------------------------------------
 
 scenarios("audit-carry.feature")
+scenarios("audit-crates.feature")
 
 TOOL_README = """
 ## Related tools

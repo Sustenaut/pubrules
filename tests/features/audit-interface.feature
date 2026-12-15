@@ -8,7 +8,8 @@ Feature: The audit reads a tool's interface and its entry points against the las
   release.
 
   Background:
-    Given the tool "demo-tool" released as "v0.1.0" with the usage "greet [--loud]" and "count FILE"
+    Given crates.io has none of the crates the Related rows name
+    And the tool "demo-tool" released as "v0.1.0" with the usage "greet [--loud]" and "count FILE"
 
   Scenario: A command added and a flag removed are listed against the last release
     Given its usage now reads "greet" and "count FILE" and "wave"
