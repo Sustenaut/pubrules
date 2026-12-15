@@ -700,12 +700,17 @@ in `release.json`:
 cuts no release without a current audit. It records each check's last line
 in the release's signed security record, so the release cites its report.
 Changing the standard makes earlier reports stale: a release after that
-needs a new audit.
+needs a new audit, though only the rules whose words changed are judged
+again (below). A report `prepare` wrote ends in a scopes block, and
+`--check` hashes the tree again: it refuses the report when what one of its
+judged rules depends on changed after the commit it audited, and names the
+rule and the file.
 
 ### Preparing the report
 
 ```sh
 ./pubrules audit prepare --package example-crate        # audit/example-crate-<next>.md
+./pubrules audit prepare --package example-crate --rescope   # after judging a later change
 with-secrets ./pubrules audit draft --package example-crate   # optional: Claude drafts the judged rules
 ```
 
@@ -758,10 +763,41 @@ The judged rules have no IDs in the standard. `standard.json` keys them by
 section and place (`1.6` is Related crates), which holds while the
 standard's text does, and a report names that text's sha256. `--check`
 fails while any `[needs review]` mark remains. A person judges each rule,
-moves what they find into the sections above, counts `blocking` again, and
-removes the mark. `--quick` skips what takes minutes (the docs.rs, MSRV and
-publish builds, and the make targets). An existing report is written over
-only with `--force`, since it may hold a review.
+writes the verdict in the rule's block in place of the mark (keeping the
+block's `<!-- rule ... -->` lines), moves what they find into the sections
+above, and counts `blocking` again. `--quick` skips what takes minutes (the
+docs.rs, MSRV and publish builds, and the make targets). An existing report
+is written over only with `--force`, since it may hold a review.
+
+**Verdicts carry from release to release.** `standard.json` gives each
+judged rule a `scope`, what its verdict depends on, and a `text_sha256` of
+its words; `src/pubrules/standard.py` lists the parts a scope is made of and
+how each is normalised. Examples: §9.8 Related tools depends on the README's
+Related section and on whether each row's version still covers Cargo.lock;
+§7.1 on `SECURITY.md`, the workflows, release.json's security checks and the
+dependencies' names; §9.1, §9.3 and §9.5 on the usage text in the sources
+(the `USAGE` or `HELP` constants, read without a build) and the README's
+command sections. Some rules, such as §9.2 module docs and §10.1 writing,
+are judged per file. Every version a release or a nightly moves is blanked
+first: the package's own on any line that names it, and the pins and tool
+tags in workflows. So is each dependency's version requirement.
+
+`prepare` writes the hashes of every judged rule's scope, and the commit
+audited, in a fenced `json pubrules-audit-scopes` block at the end of the
+report. On the next release it reads the report at the last release tag
+(`git show <tag>:audit/<package>-<version>.md`). When that report was
+accepted (no rule left marked, `blocking: 0`), each rule left for review
+whose words and scope hashes are unchanged keeps its verdict and the
+findings that name it (`§7.1 ...`), under "Carried from VERSION", and needs
+nobody. A rule judged per file is marked again for the files that changed
+only, with the earlier verdict standing for the rest. A release that only
+moves dependencies carries every rule. A report that still marks a rule is
+never carried from.
+
+`--check` hashes the scopes again, so a change after the audit, such as a
+doc fixed during review, makes the report stale. Once a person has judged
+what changed, `prepare --rescope` writes the tree's hashes, and the commit,
+into the existing report and keeps its review.
 
 `pubrules audit draft --package NAME` asks Claude to draft those rules. It
 sends the Messages API:

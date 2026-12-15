@@ -375,3 +375,193 @@ def fuzz_reaches(repo, name):
         FUZZ_TARGET.replace("|text: &str|", "|bytes: &[u8]|").replace("parse_line(text)", f"{name}(bytes)"))
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", "fuzz")
+
+
+# --- carrying verdicts (audit-carry.feature) -------------------------------------
+
+scenarios("audit-carry.feature")
+
+TOOL_README = """
+## Related tools
+
+| Tool | Version | Why not |
+|---|---|---|
+| `ripgrep` | 14.1.0 | It searches. |
+
+## Install
+
+```
+cargo install demo-tool --version 0.1.0
+```
+"""
+WORKFLOW = """name: ci
+on: [pull_request]
+jobs:
+  ci:
+    uses: Sustenaut/pubrules/.github/workflows/rust-ci.yml@{pin} # v{version}
+"""
+
+
+def prepare_report(repo, run, env, package, version):
+    from conftest import pubrules
+    variables = {k: v for k, v in env.items() if k != "resolved"}
+    done = run(pubrules(), "audit", "prepare", "--package", package, "--version", version, "--quick",
+               "--force", cwd=repo, env=variables)
+    assert done.code == 0, done
+
+
+def accept(path: Path, version: str):
+    """A person's review: each rule left for review judged in its block,
+    and nothing left blocking."""
+    def judged(m):
+        key, heading = m.group(1), m.group(2).replace(" **[needs review]**", "")
+        return (f"<!-- rule {key} reviewed -->\n{heading}\n\nMet: judged for {version} (§{key}).\n"
+                f"<!-- /rule -->")
+    text = re.sub(r"<!-- rule (\S+) review -->\n(### [^\n]*)\n.*?<!-- /rule -->", judged,
+                  path.read_text(), flags=re.S)
+    path.write_text(re.sub(r"^blocking: \d+$", "blocking: 0", text, count=1, flags=re.M))
+
+
+def release_tool(repo, run, env, tag, accepted, reworded="", finding=None):
+    shutil.copytree(FIXTURES / "tool", repo, dirs_exist_ok=True)
+    readme = repo / "README.md"
+    readme.write_text(readme.read_text() + TOOL_README)
+    (repo / ".github" / "workflows").mkdir(parents=True)
+    (repo / ".github" / "workflows" / "ci.yml").write_text(WORKFLOW.format(pin="a" * 40, version="0.59.0"))
+    (repo / "tests").mkdir(exist_ok=True)
+    (repo / "tests" / "requirements.lock").write_text("pytest==8.3.0\n")
+    (repo / "SECURITY.md").write_text("# Security\n\nReport privately, through GitHub's security advisories.\n")
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "the release")
+    env["PUBRULES_TODAY"] = "2026-12-15"
+    version = tag.removeprefix("v")
+    prepare_report(repo, run, env, "demo-tool", version)
+    path = repo / "audit" / f"demo-tool-{version}.md"
+    if accepted:
+        accept(path, version)
+    if finding:
+        text = path.read_text()
+        label, words = finding
+        text = text.replace("## Worth considering\n\n", f"## Worth considering\n\n99. **{label}**. {words}.\n", 1)
+        path.write_text(text)
+    if reworded:
+        # The standard's words for the rule, as the report recorded them,
+        # are not today's: as if the standard had changed since.
+        text = path.read_text()
+        text = re.sub(rf'("{re.escape(reworded)}": \{{.*?"text": ")[0-9a-f]+', r"\g<1>" + "0" * 64,
+                      text, count=1, flags=re.S)
+        path.write_text(text)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "the audit")
+    git(repo, "tag", tag)
+
+
+@given(parsers.parse('the tool "demo-tool" released as "{tag}" with its audit accepted'))
+def tool_accepted(repo, run, env, tag):
+    release_tool(repo, run, env, tag, accepted=True)
+
+
+@given(parsers.parse('the tool "demo-tool" released as "{tag}" with its audit left unreviewed'))
+def tool_unreviewed(repo, run, env, tag):
+    release_tool(repo, run, env, tag, accepted=False)
+
+
+@given(parsers.parse('the tool "demo-tool" released as "{tag}" with its audit accepted, though the '
+                     'standard\'s words for "{rule}" have changed since'))
+def tool_reworded(repo, run, env, tag, rule):
+    release_tool(repo, run, env, tag, accepted=True, reworded=rule)
+
+
+@given(parsers.parse('the tool "demo-tool" released as "{tag}" with its audit accepted, and the '
+                     'person\'s finding "{words}" on "{label}"'))
+def tool_with_finding(repo, run, env, tag, words, label):
+    release_tool(repo, run, env, tag, accepted=True, finding=(label, words))
+
+
+@given("since then only versions moved: its own, a workflow pin and a test lock")
+def versions_moved(repo):
+    for name, old, new in (("Cargo.toml", 'version = "0.1.0"', 'version = "0.1.1"'),
+                           ("Cargo.lock", 'version = "0.1.0"', 'version = "0.1.1"'),
+                           ("README.md", "--version 0.1.0", "--version 0.1.1")):
+        path = repo / name
+        assert old in path.read_text(), name
+        path.write_text(path.read_text().replace(old, new, 1))
+    (repo / ".github" / "workflows" / "ci.yml").write_text(WORKFLOW.format(pin="b" * 40, version="0.60.0"))
+    (repo / "tests" / "requirements.lock").write_text("pytest==8.4.0\n")
+    git(repo, "commit", "-q", "-am", "move versions")
+
+
+def change_file(repo, name):
+    path = repo / name
+    path.write_text(path.read_text() + "\n// A change.\n")
+
+
+@given(parsers.parse('since then "{name}" changed'))
+def since_changed(repo, name):
+    change_file(repo, name)
+    git(repo, "commit", "-q", "-am", f"change {name}")
+
+
+@given(parsers.parse('"{name}" changes again'))
+@when(parsers.parse('"{name}" changes again'))
+def changes_again(repo, name):
+    change_file(repo, name)
+
+
+@when("the README's Commands section changes")
+def readme_commands(repo):
+    path = repo / "README.md"
+    path.write_text(path.read_text().replace("`demo-tool` does nothing.", "`demo-tool` greets."))
+
+
+@when(parsers.parse('a new source file "{name}" is added'))
+def new_source(repo, name):
+    (repo / name).write_text("//! More.\n")
+
+
+@given(parsers.parse('the audit of "{package}" "{version}" has been prepared and accepted'))
+def prepared_accepted(repo, run, env, package, version):
+    prepare_report(repo, run, env, package, version)
+    accept(repo / "audit" / f"{package}-{version}.md", version)
+
+
+def scopes_of(text: str) -> dict:
+    from pubrules import audit_scope
+    data = audit_scope.parse(text)
+    assert data is not None, text
+    return data
+
+
+@then(parsers.parse('the report "{package}" "{version}" carries every rule the "{before}" report judged'))
+def carries_every(repo, package, version, before):
+    old = scopes_of((repo / "audit" / f"{package}-{before}.md").read_text())
+    new = scopes_of(report_text(repo, package, version))
+    judged = {k for k, v in old["rules"].items() if v["status"] == "judged"}
+    carried = {k for k, v in new["rules"].items() if v["status"] == "carried"}
+    assert judged and judged == carried, (judged, carried)
+    assert all(v["judged_in"] == before for v in new["rules"].values()), new["rules"]
+
+
+def carried_block(text: str, rule: str) -> str:
+    assert f"### {rule}" in text, text
+    return text.split(f"### {rule}", 1)[1].split("<!-- /rule -->", 1)[0]
+
+
+@then(parsers.parse('the report "{package}" "{version}" carries "{rule}" from "{before}" with its verdict'))
+@then(parsers.parse('the report "{package}" "{version}" carries from "{before}" with its verdict "{rule}"'))
+def carries_rule(repo, package, version, rule, before):
+    block = carried_block(report_text(repo, package, version), rule)
+    head = block.splitlines()[0]
+    assert f"(carried from {before})" in head, head
+    key = rule.split()[0].removeprefix("§")
+    assert f"Met: judged for {before} (§{key})." in block, block
+
+
+@then(parsers.parse('the report "{package}" "{version}" marks again for "{name}" only "{rule}"'))
+def marks_again_for(repo, package, version, name, rule):
+    block = carried_block(report_text(repo, package, version), rule)
+    assert "**[needs review]**" in block.splitlines()[0], block
+    assert f"changed since 0.1.0, so to judge again: `{name}`\n" in block, block
+    key = rule.split()[0].removeprefix("§")
+    assert f"0.1.0's verdict stands: Met: judged for 0.1.0 (§{key})." in block, block
