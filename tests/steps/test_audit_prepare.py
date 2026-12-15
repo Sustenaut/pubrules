@@ -271,6 +271,112 @@ def accounts_for_slow(repo, package, version):
     assert "(MSRV)" in text or "MSRV build (Rust 1.85)" in text, text
 
 
+# --- the interface and the entry points (audit-interface.feature) ----------------
+
+scenarios("audit-interface.feature")
+
+TOOL_MAIN = '''//! A tool with commands.
+
+mod input;
+
+/// What `--help` prints.
+const USAGE: &str = "\\
+usage: demo-tool <command>
+
+{commands}
+  --help              this text";
+
+fn main() {{
+    if std::env::args().any(|a| a == "--help") {{
+        println!("{{USAGE}}");
+        return;
+    }}
+    println!("{{}}", input::parse_line("1").unwrap_or(0) + input::decode(b"1"));
+}}
+'''
+TOOL_INPUT = '''//! What the tool reads.
+
+/// A number from a line.
+pub fn parse_line(text: &str) -> Option<usize> {
+    text.trim().parse().ok()
+}
+
+/// A byte count.
+pub fn decode(bytes: &[u8]) -> usize {
+    bytes.len()
+}
+'''
+FUZZ_TARGET = '''#![no_main]
+use libfuzzer_sys::fuzz_target;
+
+fuzz_target!(|text: &str| {
+    let _ = demo_fuzz::input::parse_line(text);
+});
+'''
+
+
+def usage_lines(commands: list[str]) -> str:
+    return "\n".join(f"  {c:<18}does {c.split()[0]}" for c in commands)
+
+
+def write_main(repo, commands):
+    (repo / "src" / "main.rs").write_text(TOOL_MAIN.format(commands=usage_lines(commands)))
+
+
+@given(parsers.parse('the tool "demo-tool" released as "{tag}" with the usage "{first}" and "{second}"'))
+def tool_with_usage(repo, env, tag, first, second):
+    shutil.copytree(FIXTURES / "tool", repo, dirs_exist_ok=True)
+    write_main(repo, [first, second])
+    (repo / "src" / "input.rs").write_text(TOOL_INPUT)
+    (repo / "fuzz" / "fuzz_targets").mkdir(parents=True)
+    (repo / "fuzz" / "fuzz_targets" / "parse_line.rs").write_text(FUZZ_TARGET)
+    readme = repo / "README.md"
+    readme.write_text(readme.read_text() + "\n`demo-tool greet --loud` greets; `demo-tool count FILE` counts. "
+                      "`--help` prints the usage.\n")
+    (repo / "SECURITY.md").write_text("# Security\n\nReport privately, through GitHub's security advisories.\n")
+    (repo / "release.json").write_text(json.dumps({"name": "demo-tool", "package": "pkg.demo-tool",
+                                                   "corpus": "corpus"}))
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "the release")
+    git(repo, "tag", tag)
+    env["PUBRULES_TODAY"] = "2026-12-15"
+
+
+@given(parsers.parse('its usage now reads "{first}" and "{second}" and "{third}"'))
+def usage_three(repo, first, second, third):
+    write_main(repo, [first, second, third])
+    git(repo, "commit", "-q", "-am", "usage")
+
+
+@given(parsers.parse('its usage now reads "{first}" and "{second}"'))
+def usage_two(repo, first, second):
+    write_main(repo, [first, second])
+    git(repo, "commit", "-q", "-am", "usage")
+
+
+@given(parsers.parse('an unreleased "{category}" change of "{package}"'))
+def unreleased_change(repo, category, package):
+    folder = repo / "corpus" / "publets" / f"pkg.{package}" / "unreleased"
+    folder.mkdir(parents=True)
+    (folder / "20261215T000000Z-change.json").write_text(json.dumps({"category": category, "change": "x"}))
+
+
+@given(parsers.parse('its source "{name}" gains "{code}"'))
+def source_gains(repo, name, code):
+    path = repo / name
+    path.write_text(path.read_text() + f"\n/// More.\n{code}\n")
+    git(repo, "commit", "-q", "-am", "more")
+
+
+@given(parsers.parse('its fuzz targets reach "{name}" too'))
+def fuzz_reaches(repo, name):
+    (repo / "fuzz" / "fuzz_targets" / f"{name}.rs").write_text(
+        FUZZ_TARGET.replace("|text: &str|", "|bytes: &[u8]|").replace("parse_line(text)", f"{name}(bytes)"))
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "fuzz")
+
+
 # --- carrying verdicts (audit-carry.feature) -------------------------------------
 
 scenarios("audit-carry.feature")
@@ -459,3 +565,35 @@ def marks_again_for(repo, package, version, name, rule):
     assert f"changed since 0.1.0, so to judge again: `{name}`\n" in block, block
     key = rule.split()[0].removeprefix("§")
     assert f"0.1.0's verdict stands: Met: judged for 0.1.0 (§{key})." in block, block
+
+
+@given(parsers.parse('its usage wraps the description of "{command}" onto "{line}"'))
+def usage_wraps(repo, command, line):
+    path = repo / "src" / "main.rs"
+    lines = path.read_text().splitlines()
+    at = next(i for i, t in enumerate(lines) if t.startswith(f"  {command} "))
+    lines.insert(at + 1, line)
+    path.write_text("\n".join(lines) + "\n")
+    git(repo, "commit", "-q", "-am", "wrap")
+
+
+@given(parsers.parse('the standard has changed since the report "{package}" "{version}", in no rule it judged'))
+def standard_changed_elsewhere(repo, package, version):
+    # The report names an older standard: as if the standard had changed
+    # since, in words no rule the report judged holds.
+    path = repo / "audit" / f"{package}-{version}.md"
+    path.write_text(re.sub(r"^standard: \w+$", "standard: " + "0" * 64, path.read_text(), count=1, flags=re.M))
+
+
+@given(parsers.parse('the standard has changed since the report "{package}" "{version}", in the words of "{rule}"'))
+def standard_changed_in(repo, package, version, rule):
+    standard_changed_elsewhere(repo, package, version)
+    path = repo / "audit" / f"{package}-{version}.md"
+    path.write_text(re.sub(rf'("{re.escape(rule)}": \{{.*?"text": ")[0-9a-f]+', r"\g<1>" + "0" * 64,
+                           path.read_text(), count=1, flags=re.S))
+
+
+@given(parsers.parse('the report "{package}" "{version}" has no scopes block'))
+def no_scopes_block(repo, package, version):
+    path = repo / "audit" / f"{package}-{version}.md"
+    path.write_text(path.read_text().split("\n## Scopes\n", 1)[0] + "\n")

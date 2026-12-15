@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "`pubrules audit prepare` compares a tool's usage text with the last release (commands and flags added and removed, each looked for in the README; a removal with no `removed` or `changed` row blocks), and lists each parse-like entry point with whether a fuzz target reaches it, leaving for review only the ones new since the last release."
+}
