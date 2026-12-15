@@ -14,6 +14,8 @@ agent writes it, for the release `pubrel next --package NAME` gives:
   "Related crates" versions against `Cargo.lock`, the claims `SECURITY.md`
   makes against what the workflows run, the packaging metadata, and the
   checks the standard's tags name;
+- a tool's usage text against the last release and the README, and each
+  parse-like entry point against the fuzz targets (audit_interface.py);
 - every rule that needs judgement under "Needs review", marked
   `[needs review]`, with what the machine found for it.
 
@@ -39,7 +41,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import __version__, standard
+from . import __version__, audit_interface, standard
 from .audit import DIR, current
 from .doc_coverage import COVERS, impl_of, strip
 
@@ -447,6 +449,7 @@ def check_builds(pkg: Package, audit: Audit):
                        f"{len(undocumented)} private items have no docs "
                        f"(`clippy::missing_docs_in_private_items`); the first are under Needs review")
         check_help(pkg, audit)
+        audit_interface.check_usage(pkg, audit)
 
 
 def check_help(pkg: Package, audit: Audit):
@@ -875,12 +878,7 @@ def check_tests(pkg: Package, audit: Audit):
                 if count <= 5:
                     audit.evidence("3.4", f"`{pkg.rel(f)}:{n}`: {line.strip()}")
     audit.evidence("3.4", f"{count} `// covers:` comments in all; spot-check that each test exercises what it claims")
-    targets = sorted(p.stem for p in (pkg.root / "fuzz" / "fuzz_targets").glob("*.rs"))
-    audit.evidence("4.1", f"fuzz targets: {', '.join(targets) or 'none'}")
-    entry = [i for i in items(pkg.sources()) if i.kind == "fn"
-             and re.search(r"(^|::)(parse|from_bytes|from_slice|from_str|decode|verify|read|load|deserialize)\w*$", i.name)]
-    for i in entry[:15]:
-        audit.evidence("4.1", f"`{pkg.rel(i.path)}:{i.line}`: `{i.name}` reads outside input: has it a target?")
+    audit_interface.check_fuzz(pkg, audit)
     if not pkg.library:
         features = pkg.root / "tests" / "features"
         if features.is_dir() and any(features.glob("*.feature")):

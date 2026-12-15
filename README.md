@@ -739,6 +739,14 @@ machine can decide, and leaves the rest for a person:
   - each tool `SECURITY.md` names, against the workflows that run it and
     when, and its imported audit sets against `supply-chain/config.toml`;
   - for a command-line tool, `--help` run: does it exit 0 to stdout?
+  - for a command-line tool, its usage text (the `USAGE` or `HELP` string
+    constant, read from source) against the last release tag: the commands
+    and flags added and removed, each looked for in the README, and a
+    removal with no unreleased `removed` or `changed` row, which blocks;
+  - each parse-like entry point (`pub` or `pub(crate)`, named parse, read,
+    decode, verify and the like, taking `&str`, `&[u8]` or a reader), with
+    whether a fuzz target reaches it. One the last release had too and no
+    target reaches is a finding. Only one new since is left for review.
 - **Each rule that needs judgement** is under "Needs review", marked
   `[needs review]`, with what the machine found for it. Examples: the
   hidden setup lines, the functions that can panic, `usize` in
