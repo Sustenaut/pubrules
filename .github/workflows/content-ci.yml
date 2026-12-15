@@ -41,7 +41,7 @@ jobs:
     uses: ./.github/workflows/job-tested.yml
     with:
       workflow: .github/workflows/ci.yml
-      runs-on: ${{ fromJSON(inputs.plan).runs-on.tested || 'ubuntu-latest' }}
+      runs-on: ${{ (contains(fromJSON(inputs.plan).switch.jobs, 'tested') && contains(fromJSON(inputs.plan).switch.allow, vars.CI_RUNS_ON) && vars.CI_RUNS_ON) || fromJSON(inputs.plan).runs-on.tested || 'ubuntu-latest' }}
     permissions:
       actions: read
       contents: read
@@ -54,7 +54,7 @@ jobs:
       python-version: ${{ inputs.python-version }}
       shellcheck: ${{ inputs.shellcheck }}
       sync-check: ${{ inputs.sync-check }}
-      runs-on: ${{ fromJSON(inputs.plan).runs-on.checks || 'ubuntu-latest' }}
+      runs-on: ${{ (contains(fromJSON(inputs.plan).switch.jobs, 'checks') && contains(fromJSON(inputs.plan).switch.allow, vars.CI_RUNS_ON) && vars.CI_RUNS_ON) || fromJSON(inputs.plan).runs-on.checks || 'ubuntu-latest' }}
     permissions:
       contents: read
 
@@ -70,7 +70,7 @@ jobs:
       coverage-report: ${{ inputs.coverage-report }}
       fetch-depth: ${{ inputs.fetch-depth }}
       data-repo: ${{ inputs.data-repo }}
-      runs-on: ${{ fromJSON(inputs.plan).runs-on.tests || 'ubuntu-latest' }}
+      runs-on: ${{ (contains(fromJSON(inputs.plan).switch.jobs, 'tests') && contains(fromJSON(inputs.plan).switch.allow, vars.CI_RUNS_ON) && vars.CI_RUNS_ON) || fromJSON(inputs.plan).runs-on.tests || 'ubuntu-latest' }}
     secrets:
       DATA_APP_CLIENT_ID: ${{ secrets.DATA_APP_CLIENT_ID }}
       DATA_APP_KEY: ${{ secrets.DATA_APP_KEY }}
@@ -87,7 +87,7 @@ jobs:
       setup: ${{ inputs.setup }}
       links: ${{ inputs.links }}
       egress-node: ${{ inputs.egress-node }}
-      runs-on: ${{ fromJSON(inputs.plan).runs-on.links || 'ubuntu-latest' }}
+      runs-on: ${{ (contains(fromJSON(inputs.plan).switch.jobs, 'links') && contains(fromJSON(inputs.plan).switch.allow, vars.CI_RUNS_ON) && vars.CI_RUNS_ON) || fromJSON(inputs.plan).runs-on.links || 'ubuntu-latest' }}
     secrets:
       TS_EGRESS_OAUTH_SECRET: ${{ secrets.TS_EGRESS_OAUTH_SECRET }}
     permissions:
@@ -102,7 +102,7 @@ jobs:
   passed:
     if: always()
     needs: [tested, checks, tests, links]
-    runs-on: ${{ fromJSON(inputs.plan).runs-on.passed || 'ubuntu-latest' }}
+    runs-on: ${{ (contains(fromJSON(inputs.plan).switch.jobs, 'passed') && contains(fromJSON(inputs.plan).switch.allow, vars.CI_RUNS_ON) && vars.CI_RUNS_ON) || fromJSON(inputs.plan).runs-on.passed || 'ubuntu-latest' }}
     permissions: {}
     steps:
       - run: |

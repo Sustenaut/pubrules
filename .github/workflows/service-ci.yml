@@ -43,7 +43,7 @@ jobs:
     uses: ./.github/workflows/job-tested.yml
     with:
       workflow: .github/workflows/ci.yml
-      runs-on: ${{ fromJSON(inputs.plan).runs-on.tested || 'ubuntu-latest' }}
+      runs-on: ${{ (contains(fromJSON(inputs.plan).switch.jobs, 'tested') && contains(fromJSON(inputs.plan).switch.allow, vars.CI_RUNS_ON) && vars.CI_RUNS_ON) || fromJSON(inputs.plan).runs-on.tested || 'ubuntu-latest' }}
     permissions:
       actions: read
       contents: read
@@ -56,7 +56,7 @@ jobs:
       python-version: ${{ inputs.python-version }}
       shellcheck: ${{ inputs.shellcheck }}
       sync-check: ${{ inputs.sync-check }}
-      runs-on: ${{ fromJSON(inputs.plan).runs-on.checks || 'ubuntu-latest' }}
+      runs-on: ${{ (contains(fromJSON(inputs.plan).switch.jobs, 'checks') && contains(fromJSON(inputs.plan).switch.allow, vars.CI_RUNS_ON) && vars.CI_RUNS_ON) || fromJSON(inputs.plan).runs-on.checks || 'ubuntu-latest' }}
     permissions:
       contents: read
 
@@ -66,7 +66,7 @@ jobs:
     uses: ./.github/workflows/job-service-terraform.yml
     with:
       terraform-dir: ${{ inputs.terraform-dir }}
-      runs-on: ${{ fromJSON(inputs.plan).runs-on.terraform || 'ubuntu-latest' }}
+      runs-on: ${{ (contains(fromJSON(inputs.plan).switch.jobs, 'terraform') && contains(fromJSON(inputs.plan).switch.allow, vars.CI_RUNS_ON) && vars.CI_RUNS_ON) || fromJSON(inputs.plan).runs-on.terraform || 'ubuntu-latest' }}
     permissions:
       contents: read
 
@@ -82,7 +82,7 @@ jobs:
       coverage-report: ${{ inputs.coverage-report }}
       fetch-depth: ${{ inputs.fetch-depth }}
       data-repo: ${{ inputs.data-repo }}
-      runs-on: ${{ fromJSON(inputs.plan).runs-on.tests || 'ubuntu-latest' }}
+      runs-on: ${{ (contains(fromJSON(inputs.plan).switch.jobs, 'tests') && contains(fromJSON(inputs.plan).switch.allow, vars.CI_RUNS_ON) && vars.CI_RUNS_ON) || fromJSON(inputs.plan).runs-on.tests || 'ubuntu-latest' }}
     secrets:
       DATA_APP_CLIENT_ID: ${{ secrets.DATA_APP_CLIENT_ID }}
       DATA_APP_KEY: ${{ secrets.DATA_APP_KEY }}
@@ -97,7 +97,7 @@ jobs:
       python-version: ${{ inputs.python-version }}
       setup: ${{ inputs.setup || 'make venv' }}
       lint: ${{ inputs.lint }}
-      runs-on: ${{ fromJSON(inputs.plan).runs-on.lint || 'ubuntu-latest' }}
+      runs-on: ${{ (contains(fromJSON(inputs.plan).switch.jobs, 'lint') && contains(fromJSON(inputs.plan).switch.allow, vars.CI_RUNS_ON) && vars.CI_RUNS_ON) || fromJSON(inputs.plan).runs-on.lint || 'ubuntu-latest' }}
     permissions:
       contents: read
 
@@ -110,7 +110,7 @@ jobs:
       reports: "sonar.python.coverage.reportPaths=*.xml sonar.javascript.lcov.reportPaths=lcov.info"
       layout: ${{ inputs.layout }}
       coverage-run: ${{ fromJSON(inputs.plan).on[github.event_name].sonar == 'scan' && needs.tested.outputs.run-id || '' }}
-      runs-on: ${{ fromJSON(inputs.plan).runs-on.sonar || 'ubuntu-latest' }}
+      runs-on: ${{ (contains(fromJSON(inputs.plan).switch.jobs, 'sonar') && contains(fromJSON(inputs.plan).switch.allow, vars.CI_RUNS_ON) && vars.CI_RUNS_ON) || fromJSON(inputs.plan).runs-on.sonar || 'ubuntu-latest' }}
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     permissions:
@@ -126,7 +126,7 @@ jobs:
   passed:
     if: always()
     needs: [tested, checks, terraform, tests, lint, sonar]
-    runs-on: ${{ fromJSON(inputs.plan).runs-on.passed || 'ubuntu-latest' }}
+    runs-on: ${{ (contains(fromJSON(inputs.plan).switch.jobs, 'passed') && contains(fromJSON(inputs.plan).switch.allow, vars.CI_RUNS_ON) && vars.CI_RUNS_ON) || fromJSON(inputs.plan).runs-on.passed || 'ubuntu-latest' }}
     permissions: {}
     steps:
       - run: |

@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.58.1 is released as v0.58.1 from commit 49cd9c062a5eca5c8776c82e3f6c716489550254.",
+      "content": "pubrules 0.59.1 is released as v0.59.1 from commit 90ac38d028d40f82574b1847ee2be60f83e8e816.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.58.1",
+            "0.59.1",
             "pubrules --version",
-            "pubrules 0.58.1",
-            "v0.58.1",
-            "49cd9c062a5eca5c8776c82e3f6c716489550254"
+            "pubrules 0.59.1",
+            "v0.59.1",
+            "90ac38d028d40f82574b1847ee2be60f83e8e816"
           ]
         ]
       },
-      "scope": "the published release v0.58.1 of pubrules",
+      "scope": "the published release v0.59.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "49cd9c062a5eca5c8776c82e3f6c716489550254"
+          "revision": "90ac38d028d40f82574b1847ee2be60f83e8e816"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.58.1 was released on 2026-12-11 from commit 49cd9c062a5eca5c8776c82e3f6c716489550254 with these changes.",
+      "content": "pubrules 0.59.1 was released on 2026-12-15 from commit 90ac38d028d40f82574b1847ee2be60f83e8e816 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,24 +57,24 @@
         ],
         "rows": [
           [
-            "fixed",
-            "job-doc-links joins the tailnet first and sets the exit node once the node is Running (a name resolves only then), checking a request leaves through it, and the links go through the node only when that join succeeded (else they go unchecked); and writes its facts to storage whenever the links command wrote some (hashFiles never read RUNNER_TEMP, so it never did)"
+            "added",
+            "The jobs on ci.runs-on's default follow the GitHub variable CI_RUNS_ON (an organization's or the repository's) when a run starts, where it names ubuntu-latest or a label runs-on names, so one variable moves a repository between its own runners and GitHub's without a sync; a job runs-on names itself stays put, and any other value leaves the default. The site check, service-needs, make-public and pubrel's release follow it too, and `sync --check` fails on a workflow of the repository's own that names a runner other than GitHub's literally (`# pinned` keeps one there)."
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.58.1 of pubrules",
+      "scope": "the published release v0.59.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "49cd9c062a5eca5c8776c82e3f6c716489550254"
+          "revision": "90ac38d028d40f82574b1847ee2be60f83e8e816"
         }
       ]
     }
   },
-  "created": "2026-12-11T00:00:00Z",
+  "created": "2026-12-15T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",

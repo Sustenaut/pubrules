@@ -45,7 +45,7 @@ jobs:
     uses: ./.github/workflows/job-tested.yml
     with:
       workflow: .github/workflows/ci.yml
-      runs-on: ${{ fromJSON(inputs.plan).runs-on.tested || 'ubuntu-latest' }}
+      runs-on: ${{ (contains(fromJSON(inputs.plan).switch.jobs, 'tested') && contains(fromJSON(inputs.plan).switch.allow, vars.CI_RUNS_ON) && vars.CI_RUNS_ON) || fromJSON(inputs.plan).runs-on.tested || 'ubuntu-latest' }}
     permissions:
       actions: read
       contents: read
@@ -65,7 +65,7 @@ jobs:
       fuzz-runs: ${{ inputs.fuzz-runs }}
       fuzz-runs-scheduled: ${{ inputs.fuzz-runs-scheduled }}
       data-repo: ${{ inputs.data-repo }}
-      runs-on: ${{ fromJSON(inputs.plan).runs-on.test || 'ubuntu-latest' }}
+      runs-on: ${{ (contains(fromJSON(inputs.plan).switch.jobs, 'test') && contains(fromJSON(inputs.plan).switch.allow, vars.CI_RUNS_ON) && vars.CI_RUNS_ON) || fromJSON(inputs.plan).runs-on.test || 'ubuntu-latest' }}
     secrets:
       DATA_APP_CLIENT_ID: ${{ secrets.DATA_APP_CLIENT_ID }}
       DATA_APP_KEY: ${{ secrets.DATA_APP_KEY }}
@@ -84,7 +84,7 @@ jobs:
       browser-test: ${{ inputs.browser-test }}
       browser-coverage-report: ${{ inputs.browser-coverage-report }}
       data-repo: ${{ inputs.data-repo }}
-      runs-on: ${{ fromJSON(inputs.plan).runs-on.browser || 'ubuntu-latest' }}
+      runs-on: ${{ (contains(fromJSON(inputs.plan).switch.jobs, 'browser') && contains(fromJSON(inputs.plan).switch.allow, vars.CI_RUNS_ON) && vars.CI_RUNS_ON) || fromJSON(inputs.plan).runs-on.browser || 'ubuntu-latest' }}
     secrets:
       DATA_APP_CLIENT_ID: ${{ secrets.DATA_APP_CLIENT_ID }}
       DATA_APP_KEY: ${{ secrets.DATA_APP_KEY }}
@@ -97,7 +97,7 @@ jobs:
     uses: ./.github/workflows/job-node-audit.yml
     with:
       node-version: ${{ inputs.node-version }}
-      runs-on: ${{ fromJSON(inputs.plan).runs-on.audit || 'ubuntu-latest' }}
+      runs-on: ${{ (contains(fromJSON(inputs.plan).switch.jobs, 'audit') && contains(fromJSON(inputs.plan).switch.allow, vars.CI_RUNS_ON) && vars.CI_RUNS_ON) || fromJSON(inputs.plan).runs-on.audit || 'ubuntu-latest' }}
     permissions:
       contents: read
 
@@ -106,7 +106,7 @@ jobs:
     if: ${{ !failure() && !cancelled() && (fromJSON(inputs.plan).on[github.event_name].osv == 'run' || fromJSON(inputs.plan).on[github.event_name].osv == 'scan' || (fromJSON(inputs.plan).on[github.event_name].osv == 'untested' && needs.tested.outputs.tested != 'true')) }}
     uses: ./.github/workflows/job-osv.yml
     with:
-      runs-on: ${{ fromJSON(inputs.plan).runs-on.osv || 'ubuntu-latest' }}
+      runs-on: ${{ (contains(fromJSON(inputs.plan).switch.jobs, 'osv') && contains(fromJSON(inputs.plan).switch.allow, vars.CI_RUNS_ON) && vars.CI_RUNS_ON) || fromJSON(inputs.plan).runs-on.osv || 'ubuntu-latest' }}
     permissions:
       contents: read
 
@@ -115,7 +115,7 @@ jobs:
     if: ${{ !failure() && !cancelled() && (fromJSON(inputs.plan).on[github.event_name].review == 'run' || fromJSON(inputs.plan).on[github.event_name].review == 'scan' || (fromJSON(inputs.plan).on[github.event_name].review == 'untested' && needs.tested.outputs.tested != 'true')) }}
     uses: ./.github/workflows/job-review.yml
     with:
-      runs-on: ${{ fromJSON(inputs.plan).runs-on.review || 'ubuntu-latest' }}
+      runs-on: ${{ (contains(fromJSON(inputs.plan).switch.jobs, 'review') && contains(fromJSON(inputs.plan).switch.allow, vars.CI_RUNS_ON) && vars.CI_RUNS_ON) || fromJSON(inputs.plan).runs-on.review || 'ubuntu-latest' }}
     permissions:
       contents: read
 
@@ -128,7 +128,7 @@ jobs:
       reports: "sonar.javascript.lcov.reportPaths=*"
       layout: ${{ inputs.layout }}
       coverage-run: ${{ fromJSON(inputs.plan).on[github.event_name].sonar == 'scan' && needs.tested.outputs.run-id || '' }}
-      runs-on: ${{ fromJSON(inputs.plan).runs-on.sonar || 'ubuntu-latest' }}
+      runs-on: ${{ (contains(fromJSON(inputs.plan).switch.jobs, 'sonar') && contains(fromJSON(inputs.plan).switch.allow, vars.CI_RUNS_ON) && vars.CI_RUNS_ON) || fromJSON(inputs.plan).runs-on.sonar || 'ubuntu-latest' }}
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     permissions:
@@ -144,7 +144,7 @@ jobs:
   passed:
     if: always()
     needs: [tested, test, browser, audit, osv, review, sonar]
-    runs-on: ${{ fromJSON(inputs.plan).runs-on.passed || 'ubuntu-latest' }}
+    runs-on: ${{ (contains(fromJSON(inputs.plan).switch.jobs, 'passed') && contains(fromJSON(inputs.plan).switch.allow, vars.CI_RUNS_ON) && vars.CI_RUNS_ON) || fromJSON(inputs.plan).runs-on.passed || 'ubuntu-latest' }}
     permissions: {}
     steps:
       - run: |

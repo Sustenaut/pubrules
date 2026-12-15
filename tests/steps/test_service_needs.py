@@ -460,3 +460,12 @@ def ask_fails(poll):
 def renamed(repo, key, value, old):
     config = _config(repo)
     assert config[key] == json.loads(value) and old not in config
+
+
+@then(parsers.parse('service-needs runs on CI_RUNS_ON where it allows "{allow}", else on "{label}"'))
+def service_needs_switch(repo, allow, label):
+    data = yaml.safe_load((repo / ".github" / "workflows" / "service-needs.yml").read_text())
+    given = next(iter(data["jobs"].values()))["with"]["runs-on"]
+    listed = json.dumps([a.strip() for a in allow.split(",")], separators=(",", ":"))
+    assert given == (f"${{{{ contains(fromJSON('{listed}'), vars.CI_RUNS_ON) && vars.CI_RUNS_ON "
+                     f"|| '{label}' }}}}"), given
