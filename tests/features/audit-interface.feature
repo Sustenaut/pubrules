@@ -37,15 +37,22 @@ Feature: The audit reads a tool's interface and its entry points against the las
     And the report "demo-tool" "0.1.1" marks "§9.3 Its versioned interface" for review, having found "the usage text is the same, byte for byte, as at v0.1.0"
     And the report "demo-tool" "0.1.1" marks "§9.1 Its documentation is its README" for review, having found "the usage text names 2 command(s) and 2 flag(s); the README names each"
 
+  Scenario: A description wrapped onto a line of its own is not a command
+    Given its usage wraps the description of "greet" onto "  of everyone at once"
+    When I run pubrules "audit" "prepare" "--package" "demo-tool" "--version" "0.1.1" "--quick"
+    Then it succeeds
+    And the report "demo-tool" "0.1.1" marks "§9.1 Its documentation is its README" for review, having found "the usage text names 2 command(s) and 2 flag(s); the README names each"
+    And the report "demo-tool" "0.1.1" marks "§9.3 Its versioned interface" for review, having found "since v0.1.0: commands added none, removed none; flags added none, removed none"
+
   Scenario: An entry point the last release had, which no fuzz target reaches, is a finding, and judging is not asked for
     When I run pubrules "audit" "prepare" "--package" "demo-tool" "--version" "0.1.1" "--quick"
     Then it succeeds
-    And the report "demo-tool" "0.1.1" lists under "Falls short of the standard" "(`src/input.rs:9`). `decode` reads outside input and no fuzz target reaches it, as at v0.1.0"
+    And the report "demo-tool" "0.1.1" lists under "Falls short of the standard" "(`src/input.rs:9`). `decode` reads outside input and no fuzz target reaches it, as far as calls can be followed, as at v0.1.0"
     And the file "audit/demo-tool-0.1.1.md" does not include "### §4.1"
 
   Scenario: A new entry point no fuzz target reaches is left for a person to judge
     Given its source "src/input.rs" gains "pub(crate) fn read_config(text: &str) -> usize { text.len() }"
     When I run pubrules "audit" "prepare" "--package" "demo-tool" "--version" "0.1.1" "--quick"
     Then it succeeds
-    And the report "demo-tool" "0.1.1" marks "§4.1 Every function that parses" for review, having found "`read_config` reads outside input, no fuzz target reaches it, and it is new since v0.1.0"
+    And the report "demo-tool" "0.1.1" marks "§4.1 Every function that parses" for review, having found "`read_config` reads outside input, no fuzz target reaches it as far as calls can be followed, and it is new since v0.1.0"
     And the report "demo-tool" "0.1.1" marks "§4.1 Every function that parses" for review, having found "`src/input.rs:4`: `parse_line` is reached by a fuzz target"

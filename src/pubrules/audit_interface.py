@@ -26,7 +26,11 @@ from pathlib import Path
 
 USAGE_CONST = re.compile(r"^\s*(?:pub(?:\([\w:]+\))?\s+)?(?:const|static)\s+\w*(?:USAGE|HELP)\w*\s*:\s*&(?:'static\s+)?str\s*=")
 FLAG = re.compile(r"(?<![\w-])(--[a-z][\w-]*|-[a-zA-Z])(?![\w-])")
-COMMAND = re.compile(r"^ {1,4}([a-z][\w-]*)(?=\s|$)")
+# A command's line: indented, a lower-case word, then the line's end, two
+# spaces before its description, or its arguments (`FILE`, `<name>`,
+# `[--flag]`, `--flag`, `...`). A description wrapped onto a line of its own
+# ("  of the world") is none.
+COMMAND = re.compile(r"^ {1,4}([a-z][\w-]*)(?=$| {2}| +(?:[A-Z<\[-]|\.\.\.))")
 FN = re.compile(r"^\s*(pub(?:\([\w:]+\))?\s+)?(?:const\s+|async\s+|unsafe\s+|extern\s+\"\w+\"\s+)*fn\s+(\w+)")
 PARSE_LIKE = re.compile(r"^(parse|from_bytes|from_slice|from_str|from_reader|from_json|decode|verify|read|load|"
                         r"deserialize)", re.I)
@@ -297,10 +301,12 @@ def check_fuzz(pkg, audit) -> None:
             audit.evidence("4.1", f"`{where}`: `{f.name}` is reached by a fuzz target")
         elif old is not None and f.name in old:
             audit.find("short", "§4.1 fuzz targets", where,
-                       f"`{f.name}` reads outside input and no fuzz target reaches it, as at {pkg.last_tag}")
+                       f"`{f.name}` reads outside input and no fuzz target reaches it, as far as calls can be "
+                       f"followed, as at {pkg.last_tag}")
         else:
             new_unreached.append(f)
-            audit.evidence("4.1", f"`{where}`: `{f.name}` reads outside input, no fuzz target reaches it, and "
+            audit.evidence("4.1", f"`{where}`: `{f.name}` reads outside input, no fuzz target reaches it as far as "
+                                  f"calls can be followed, and "
                                   f"it is new since {pkg.last_tag or 'the first release'}: does it need one?")
     if not new_unreached:
         audit.decide("4.1", "**§4, fuzzing:** every parse-like entry point is reached by a fuzz target, or "

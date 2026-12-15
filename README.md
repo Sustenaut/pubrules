@@ -699,9 +699,10 @@ in `release.json`:
 `pubrel prepare` runs every declared check before it changes anything, so it
 cuts no release without a current audit. It records each check's last line
 in the release's signed security record, so the release cites its report.
-Changing the standard makes earlier reports stale: a release after that
-needs a new audit, though only the rules whose words changed are judged
-again (below). A report `prepare` wrote ends in a scopes block, and
+A report with a scopes block (below) is stale only when the words of a rule
+it judged changed in the standard since; one without names the standard's
+sha256, and any change to the standard makes it stale. A new audit judges
+again only the rules whose words changed. A report `prepare` wrote ends in a scopes block, and
 `--check` hashes the tree again: it refuses the report when what one of its
 judged rules depends on changed after the commit it audited, and names the
 rule and the file.

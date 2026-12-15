@@ -565,3 +565,35 @@ def marks_again_for(repo, package, version, name, rule):
     assert f"changed since 0.1.0, so to judge again: `{name}`\n" in block, block
     key = rule.split()[0].removeprefix("§")
     assert f"0.1.0's verdict stands: Met: judged for 0.1.0 (§{key})." in block, block
+
+
+@given(parsers.parse('its usage wraps the description of "{command}" onto "{line}"'))
+def usage_wraps(repo, command, line):
+    path = repo / "src" / "main.rs"
+    lines = path.read_text().splitlines()
+    at = next(i for i, t in enumerate(lines) if t.startswith(f"  {command} "))
+    lines.insert(at + 1, line)
+    path.write_text("\n".join(lines) + "\n")
+    git(repo, "commit", "-q", "-am", "wrap")
+
+
+@given(parsers.parse('the standard has changed since the report "{package}" "{version}", in no rule it judged'))
+def standard_changed_elsewhere(repo, package, version):
+    # The report names an older standard: as if the standard had changed
+    # since, in words no rule the report judged holds.
+    path = repo / "audit" / f"{package}-{version}.md"
+    path.write_text(re.sub(r"^standard: \w+$", "standard: " + "0" * 64, path.read_text(), count=1, flags=re.M))
+
+
+@given(parsers.parse('the standard has changed since the report "{package}" "{version}", in the words of "{rule}"'))
+def standard_changed_in(repo, package, version, rule):
+    standard_changed_elsewhere(repo, package, version)
+    path = repo / "audit" / f"{package}-{version}.md"
+    path.write_text(re.sub(rf'("{re.escape(rule)}": \{{.*?"text": ")[0-9a-f]+', r"\g<1>" + "0" * 64,
+                           path.read_text(), count=1, flags=re.S))
+
+
+@given(parsers.parse('the report "{package}" "{version}" has no scopes block'))
+def no_scopes_block(repo, package, version):
+    path = repo / "audit" / f"{package}-{version}.md"
+    path.write_text(path.read_text().split("\n## Scopes\n", 1)[0] + "\n")

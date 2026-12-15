@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "`pubrules audit --check` compares the words of each rule a report judged with the standard's, from its scopes block, instead of the whole standard's sha256: a change to the standard in other rules no longer refuses an accepted report, and one to a rule it judged names that rule. A report with no scopes block still needs the current standard."
+}

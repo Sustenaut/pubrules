@@ -97,3 +97,30 @@ Feature: A release's audit carries the verdicts nothing has changed under
     When I run pubrules "audit" "prepare" "--package" "demo-tool" "--version" "0.1.1" "--quick"
     Then it succeeds
     And the report "demo-tool" "0.1.1" lists under "Checks run" "| `cargo clippy -p demo-tool -- -W clippy::missing_docs_in_private_items` | 1 undocumented private item(s) |"
+
+  Scenario: A change to the standard in rules the report did not judge leaves it current
+    Given the tool "demo-tool" released as "v0.1.0" with its audit accepted
+    And since then "src/words.rs" changed
+    And the audit of "demo-tool" "0.1.1" has been prepared and accepted
+    And the standard has changed since the report "demo-tool" "0.1.1", in no rule it judged
+    When I run pubrules "audit" "--check" "demo-tool" "0.1.1"
+    Then it succeeds
+
+  Scenario: A change to the words of a rule the report judged refuses it
+    Given the tool "demo-tool" released as "v0.1.0" with its audit accepted
+    And since then "src/words.rs" changed
+    And the audit of "demo-tool" "0.1.1" has been prepared and accepted
+    And the standard has changed since the report "demo-tool" "0.1.1", in the words of "9.8"
+    When I run pubrules "audit" "--check" "demo-tool" "0.1.1"
+    Then it fails
+    And stderr mentions "judged 1 rule(s) whose words in the standard have changed since: §9.8 Related tools"
+
+  Scenario: A report with no scopes block must name the current standard
+    Given the tool "demo-tool" released as "v0.1.0" with its audit accepted
+    And since then "src/words.rs" changed
+    And the audit of "demo-tool" "0.1.1" has been prepared and accepted
+    And the report "demo-tool" "0.1.1" has no scopes block
+    And the standard has changed since the report "demo-tool" "0.1.1", in no rule it judged
+    When I run pubrules "audit" "--check" "demo-tool" "0.1.1"
+    Then it fails
+    And stderr mentions "audited against another version of the standard"
