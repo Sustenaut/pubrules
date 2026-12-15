@@ -200,6 +200,22 @@ def moves_in(repo, name, path, old, new):
     commit(repo, f"move {name}")
 
 
+@given("the head commit applies advisory floors")
+def applies_floors(repo):
+    """What `pubrules floors apply` writes: floors.json, the Python constraints, and an
+    override scoped to the affected npm copies."""
+    (repo / "floors.json").write_text(json.dumps({"version": 1, "floors": [
+        {"ecosystem": "npm", "package": "minimatch", "min": "11.0.10", "added": "2026-12-10",
+         "advisories": [{"id": "GHSA-minimatch", "affected": [{"introduced": "10.0.0", "fixed": "11.0.10"}]}]},
+    ]}, indent=2) + "\n")
+    (repo / "tests").mkdir(exist_ok=True)
+    (repo / "tests/constraints.txt").write_text("urllib3>=2.6.0\n")
+    manifest = json.loads((repo / "package.json").read_text())
+    manifest["overrides"]["minimatch@>=10.0.0 <11.0.10"] = ">=11.0.10 <12.0.0"
+    (repo / "package.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    commit(repo, "apply advisory floors")
+
+
 @given("the head commit runs pubrules sync")
 def runs_sync(repo, run):
     assert run(pubrules(), "sync", cwd=repo).code == 0

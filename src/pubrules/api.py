@@ -11,6 +11,10 @@ it fails the suite until the fixture is updated and the change recorded.
 
 from . import __version__ as version
 from .conform import run as conform
+from .floors import copies as locked_copies
+from .floors import inside as in_affected_range
+from .floors import key as version_key
+from .floors import problems as floors_problems
 from .freshness import PIN as PUBRULES_LOCK_PIN
 from .freshness import pinned as pinned_pubrules
 from .hosting import SEP as HOSTING_SEP
@@ -51,4 +55,7 @@ __all__ = [
     "confined",
     # The hosting block's shape.
     "HOSTING_SEP", "dnskey", "hosting_settings",
+    # Advisory floors: a floors file's problems, a repository's locked copies, a
+    # version's sort key, and whether one lies in an advisory's affected ranges.
+    "floors_problems", "locked_copies", "version_key", "in_affected_range",
 ]

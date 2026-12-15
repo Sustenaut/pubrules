@@ -18,6 +18,7 @@
     pubrules crates [--report FILE]
     pubrules record TEXT
     pubrules nightly --pubrel V --body FILE
+    pubrules floors check [FILE] | apply FILE
     pubrules protect [--check] [--repos FILE | --require CHECK...] [REPO...]
 
 The deploy walk and the k8s checks are pubdeploy's: ./pubdeploy, which
@@ -689,8 +690,13 @@ def sync(root: Path, check: bool) -> int:
         literal = literal_runners(root, config, {path for path, _ in wanted})
         for problem in literal:
             print(f"pubrules: {problem}", file=sys.stderr)
+        # A locked copy below the advisory floors the nightly copied in (floors.py).
+        from .floors import sync_problems as floor_problems  # noqa: PLC0415
+        floored = floor_problems(root)
+        for problem in floored:
+            print(f"pubrules: {problem}", file=sys.stderr)
         if (stale or lock_stale or ruff_stale or replaced or actions or unignored or deploy_failed or unreported or renamed
-                or python_bad or gherkin_bad or literal):
+                or python_bad or gherkin_bad or literal or floored):
             return 1
         print(f"in step with pubrules {__version__}")
         for line in gherkin_lines:
@@ -792,9 +798,12 @@ def lock(root: Path) -> int:
     with tempfile.TemporaryDirectory() as tmp:
         report = Path(tmp) / "report.json"
         given = root / REQUIREMENTS
+        # The advisory floors' constraints, where the nightly wrote them (floors.py).
+        constraints = root / "tests" / "constraints.txt"
         subprocess.run(
             [*pip(), "install", "--dry-run", "--ignore-installed",
-             "--quiet", "--report", str(report), "-r", str(given)],
+             "--quiet", "--report", str(report), "-r", str(given),
+             *(["-c", str(constraints)] if constraints.is_file() else [])],
             check=True, stdout=subprocess.DEVNULL,
         )
         items = json.loads(report.read_text(encoding="utf-8"))["install"]
@@ -1148,6 +1157,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("repos", nargs="*", metavar="REPO",
                    help="OWNER/NAME, read from its own pubrules.json on GitHub; by default "
                         "those the repos file marks, or this repository from ./pubrules.json")
+    p = commands.add_parser("floors", help="advisory floors: check the locks against a floors file, "
+                                           "or raise every locked copy below one")
+    p.add_argument("action", choices=("check", "apply"),
+                   help="check: fail on a locked copy below a floor; apply: raise them, and copy the file "
+                        "in as floors.json")
+    p.add_argument("file", nargs="?", type=Path, metavar="FILE",
+                   help="the floors file (check's default: floors.json)")
     p = commands.add_parser("decisions",
                             help="keep the decision log whole: check, timeline, require-new BASE, tests NNNN")
     p.add_argument("args", nargs=argparse.REMAINDER, help="check | timeline | require-new BASE | tests NNNN")
@@ -1209,6 +1225,14 @@ def main(argv: list[str] | None = None) -> int:
         for package in record(root, args.text):
             print(f"recorded for {package}")
         return 0
+    if args.command == "floors":
+        from .floors import FILE as FLOORS, check as check_floors, main_apply  # noqa: PLC0415
+        from .paths import confined  # noqa: PLC0415
+        if args.action == "apply" and args.file is None:
+            print("pubrules: floors apply takes the floors file", file=sys.stderr)
+            return 2
+        path = confined(args.file or root / FLOORS, "the floors file")
+        return check_floors(root, path) if args.action == "check" else main_apply(root, path)
     if args.command == "nightly":
         from .nightly import nightly
         return nightly(root, args.pubrel, args.body)

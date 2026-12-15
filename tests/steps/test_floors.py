@@ -1,0 +1,264 @@
+"""Steps for pubrules.floors: the floors file, the check against the locks, and
+raising locked copies, with cargo, npm and the Python lock standing in."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+
+import pytest
+from pytest_bdd import given, parsers, scenarios, then, when
+
+from pubrules import cli, floors
+
+scenarios("floors.feature")
+
+THREE = {"version": 1, "floors": [
+    {"ecosystem": "npm", "package": "minimatch", "min": "11.0.10", "added": "2026-12-10",
+     "advisories": [{"id": "GHSA-minimatch", "affected": [{"introduced": "10.0.0", "fixed": "11.0.10"}]}]},
+    {"ecosystem": "crates", "package": "serde_json", "min": "1.0.157", "added": "2026-12-10",
+     "advisories": [{"id": "RUSTSEC-serde_json", "affected": [{"introduced": "0", "fixed": "1.0.157"}]}]},
+    {"ecosystem": "pypi", "package": "urllib3", "min": "2.6.0", "added": "2026-12-15",
+     "advisories": [{"id": "GHSA-urllib3", "affected": [{"introduced": "2.0.0", "fixed": "2.6.0"}]}]},
+]}
+HASH = "--hash=sha256:" + "0" * 64
+
+
+@pytest.fixture
+def state():
+    return {"ran": [], "moved": {}, "result": None}
+
+
+def write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+
+@given("the floors file \"floors-in.json\" with the three floors", target_fixture="floors_path")
+def three(repo):
+    path = repo / "floors-in.json"
+    write(path, json.dumps(THREE, indent=2))
+    return path
+
+
+@given(parsers.parse("the floors file holds '{text}'"))
+def holds(floors_path, text):
+    floors_path.write_text(text)
+
+
+@given(parsers.parse('the floors file has a second pypi floor for "{name}"'))
+def second(floors_path, name):
+    block = json.loads(floors_path.read_text())
+    block["floors"].append({**block["floors"][2], "package": name})
+    floors_path.write_text(json.dumps(block))
+
+
+@given(parsers.parse('the floors file is copied in as "{name}"'))
+def copied(repo, floors_path, name):
+    (repo / name).write_text(floors_path.read_text())
+
+
+# --- Locks ---------------------------------------------------------------------------
+
+
+@given(parsers.parse('the Python lock pins "{name}" at "{version}"'))
+def python_lock(repo, name, version):
+    write(repo / "tests/requirements.txt", f"{name}\n")
+    write(repo / "tests/requirements.lock", f"{name}=={version} \\\n    {HASH}\n")
+
+
+def npm_lock(repo):
+    path = repo / "package-lock.json"
+    if path.is_file():
+        return json.loads(path.read_text())
+    return {"name": "site", "lockfileVersion": 3, "packages": {"": {"name": "site"}}}
+
+
+@given(parsers.parse('the npm lock has "{name}" "{version}" at "{where}"'))
+def npm_copy(repo, name, version, where):
+    lock = npm_lock(repo)
+    lock["packages"][where] = {"version": version}
+    (repo / "package-lock.json").write_text(json.dumps(lock, indent=2))
+    if not (repo / "package.json").is_file():
+        (repo / "package.json").write_text(json.dumps({"name": "site"}, indent=2) + "\n")
+
+
+@given(parsers.parse('a package.json with the override {entry}'))
+def with_override(repo, entry):
+    overrides = json.loads("{" + entry + "}")
+    (repo / "package.json").write_text(json.dumps({"name": "site", "overrides": overrides}, indent=2) + "\n")
+
+
+@given(parsers.parse('Cargo.lock has the dependency "{name}" "{version}" and the workspace crate "{own}"'))
+def cargo_lock(repo, name, version, own):
+    write(repo / "Cargo.lock", "version = 4\n\n"
+          f'[[package]]\nname = "{own}"\nversion = "0.1.0"\n\n'
+          f'[[package]]\nname = "{name}"\nversion = "{version}"\n'
+          'source = "registry+https://github.com/rust-lang/crates.io-index"\n')
+
+
+@given("the repository has supply-chain audits")
+def audits(repo):
+    write(repo / "supply-chain/audits.toml", "[audits]\n")
+
+
+@given(parsers.parse('the repository pins pubrules "{version}"'))
+def pins_pubrules(repo, version):
+    write(repo / "tests/requirements.lock", f"pubrules=={version} \\\n    {HASH}\n")
+
+
+# --- Stand-ins ---------------------------------------------------------------------
+
+
+def stand_in(monkeypatch, state, act):
+    def fake(cwd, *argv):
+        state["ran"].append(" ".join(argv))
+        code = act(cwd, list(argv))
+        return subprocess.CompletedProcess(list(argv), code or 0, state.get("stdout", ""), "")
+    monkeypatch.setattr(floors, "run", fake)
+
+
+@given(parsers.parse('npm stands in, moving "{where}" to "{version}"'))
+def npm_stands_in(repo, monkeypatch, state, where, version):
+    def act(cwd, argv):
+        lock = npm_lock(repo)
+        lock["packages"][where]["version"] = version
+        (repo / "package-lock.json").write_text(json.dumps(lock))
+    stand_in(monkeypatch, state, act)
+
+
+def relock(repo, name, version):
+    text = (repo / "Cargo.lock").read_text()
+    head, _, tail = text.partition(f'name = "{name}"\nversion = "')
+    (repo / "Cargo.lock").write_text(head + f'name = "{name}"\nversion = "{version}"' + tail.split('"', 1)[1])
+
+
+def cargo_moves(repo, name, version, code=0):
+    """cargo update --precise: moves the copy to `version` (none: leaves it) and
+    exits with `code`; cargo vet fails."""
+    def act(cwd, argv):
+        if argv[:2] == ["cargo", "update"]:
+            assert "--precise" in argv, "cargo update ran without --precise"
+            if version:
+                relock(repo, name, version)
+            return code if version else 101  # the requirement excludes it
+        return 1 if argv[:2] == ["cargo", "vet"] else 0
+    return act
+
+
+@given(parsers.parse('cargo stands in, moving "{name}" to "{version}"'))
+def cargo_stands_in(repo, monkeypatch, state, name, version):
+    stand_in(monkeypatch, state, cargo_moves(repo, name, version))
+
+
+@given(parsers.parse('cargo stands in, moving "{name}" to "{version}" and then failing'))
+def cargo_half_moves(repo, monkeypatch, state, name, version):
+    state["lock"] = (repo / "Cargo.lock").read_text()
+    stand_in(monkeypatch, state, cargo_moves(repo, name, version, code=101))
+
+
+@given("cargo stands in, moving nothing")
+def cargo_moves_nothing(repo, monkeypatch, state):
+    stand_in(monkeypatch, state, cargo_moves(repo, "", ""))
+
+
+@given(parsers.parse('cargo stands in, moving "{name}" to "{version}", with cargo vet missing "{missing}"'))
+def cargo_vet_misses(repo, monkeypatch, state, name, version, missing):
+    state["stdout"] = f"  {missing} missing [\"safe-to-deploy\"]\n"
+    stand_in(monkeypatch, state, cargo_moves(repo, name, version))
+
+
+@given(parsers.parse('the lock stands in, moving "{name}" to "{version}"'))
+def lock_stands_in(repo, monkeypatch, state, name, version):
+    def fake(root):
+        assert (root / "tests/constraints.txt").is_file(), "the lock ran before the constraints were written"
+        write(root / "tests/requirements.lock", f"{name}=={version} \\\n    {HASH}\n")
+        return 0
+    monkeypatch.setattr(cli, "lock", fake)
+
+
+# --- Whens -------------------------------------------------------------------------
+
+
+@when("pubrules reads the floors file", target_fixture="found")
+def reads(floors_path):
+    return floors.problems(json.loads(floors_path.read_text()))
+
+
+@when("pubrules lists what sync --check finds about the floors", target_fixture="found")
+def sync_finds(repo):
+    return floors.sync_problems(repo)
+
+
+@when("pubrules applies the floors")
+def applies(repo, floors_path, state):
+    state["audits"] = (repo / "supply-chain/audits.toml").read_text() \
+        if (repo / "supply-chain/audits.toml").is_file() else None
+    state["result"] = floors.apply(repo, floors_path)
+
+
+# --- Thens -------------------------------------------------------------------------
+
+
+@then(parsers.parse('one floors problem is "{problem}"'))
+def one_problem(found, problem):
+    assert found == [problem], found
+
+
+@then(parsers.parse('the floors problems are "{text}"'))
+def problems_are(found, text):
+    assert found == ([text] if text else []), found
+
+
+@then("there are no floors problems")
+def no_problems(found):
+    assert found == [], found
+
+
+@then(parsers.parse('package.json overrides "{name}" with "{value}"'))
+def overrides(repo, name, value):
+    assert json.loads((repo / "package.json").read_text()).get("overrides", {}).get(name) == value
+
+
+@then("package.json has no overrides")
+def no_overrides(repo):
+    assert "overrides" not in json.loads((repo / "package.json").read_text())
+
+
+@then(parsers.parse('npm was run as "{line}"'))
+@then(parsers.parse('cargo was run as "{line}"'))
+def was_run(state, line):
+    assert line in state["ran"], state["ran"]
+
+
+@then(parsers.parse('the floors moved "{line}"'))
+def moved(state, line):
+    assert line in state["result"][0], state["result"]
+
+
+@then(parsers.parse('the floors left "{line}"'))
+def left(state, line):
+    assert line in state["result"][1], state["result"]
+
+
+@then("Cargo.lock is as it was")
+def lock_kept(repo, state):
+    assert (repo / "Cargo.lock").read_text() == state["lock"]
+
+
+@given(parsers.parse('the urllib3 advisory ends at last_affected "{version}"'))
+def last_affected(floors_path, version):
+    block = json.loads(floors_path.read_text())
+    block["floors"][2]["advisories"][0]["affected"] = [{"introduced": "2.0.0", "last_affected": version}]
+    block["floors"][2]["min"] = "2.6.0"
+    floors_path.write_text(json.dumps(block))
+
+
+@then("the supply-chain audits are as they were")
+def audits_kept(repo, state):
+    assert (repo / "supply-chain/audits.toml").read_text() == state["audits"]
+
+
+@then(parsers.parse('"{path}" lists the same floors as "{source}"'))
+def same_floors(repo, path, source):
+    assert json.loads((repo / path).read_text())["floors"] == json.loads((repo / source).read_text())["floors"]
