@@ -128,9 +128,8 @@ def caller(config: dict[str, Any], owner: str, pin: str) -> str | None:
     listed = block.get("list", DEFAULT_LIST)
     carried = block.get("carried", DEFAULT_CARRIED)
     paths = json.dumps([listed, f"{carried}/**", "pubrules.json"])
-    ci = config.get("ci") or {}
-    runs_on = ci.get("runs-on")
-    label = runs_on if isinstance(runs_on, str) else (runs_on or {}).get("default")
+    from .ci import default_switch  # noqa: PLC0415
+    label = default_switch(config)
     check: dict[str, str] = {"action": "check"}
     copy: dict[str, str] = {"action": "copy", "private": private}
     if label:
