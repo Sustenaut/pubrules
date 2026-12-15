@@ -641,7 +641,7 @@ def switched(label: str, allow: list[str]) -> str:
 
 
 # A `runs-on` key, as a job's or in a `with:`, and the rest of its line.
-RUNS_ON_KEY = re.compile(r"""(?P<indent>^[ \t]*)?(?:.*?[{,][ \t]*)?\bruns-on["']?[ \t]*:[ \t]*(?P<rest>.*)$""")
+RUNS_ON_KEY = re.compile(r"""\bruns-on["']?[ \t]*:(?P<rest>.*)$""")
 PINNED = re.compile(r"#\s*pinned\b")
 # GitHub's own runners' labels: a literal one of these is no runner of the owner's.
 GITHUB_LABEL = re.compile(r"(ubuntu|windows|macos)-[A-Za-z0-9_.-]+")
@@ -686,7 +686,7 @@ def _runs_on_values(text: str) -> list[tuple[int, str, Any]]:
     lines = text.splitlines()
     out = []
     for at, line in enumerate(lines):
-        m = RUNS_ON_KEY.match(line)
+        m = RUNS_ON_KEY.search(line)
         if not m or line.lstrip().startswith("#"):
             continue
         rest = _uncommented(m["rest"]).strip()
