@@ -26,7 +26,10 @@ header.
 decided and each rule that needs judgement marked `[needs review]`;
 `pubrules audit draft` marks what Claude drafts for those rules
 `[machine-drafted by MODEL: needs human review]`. Either mark fails the
-check, so no report passes until a person has judged every rule.
+check, so no report passes until a person has judged every rule. A report
+`prepare` wrote ends in a scopes block: the hashes of what each judged rule
+depends on. The check hashes the tree again and refuses the report when any
+changed after the commit it audited.
 """
 
 from __future__ import annotations
@@ -93,9 +96,27 @@ def check(root: Path, package: str, version: str) -> tuple[str | None, str]:
                 f"review each, record what you find, and remove its mark"), rel
     if blocking:
         return f"{rel} lists {blocking} finding(s) that block a release: resolve them and audit again", rel
+    changed = stale_scopes(root, package, version, text)
+    if changed:
+        return (f"{rel} is stale: what {len(changed)} of its judged rule(s) depend on changed after "
+                f"the commit it audited ({fields.get('commit', '?')[:12]}): {'; '.join(changed[:10])}"
+                f"{'; ...' if len(changed) > 10 else ''}. Judge those rules again for the change, then "
+                f"`pubrules audit prepare --package {package} --version {version} --rescope` records "
+                f"the tree as audited (or prepare the report anew)"), rel
     return None, (f"{rel}: {package} {version} audited on {fields['date']} by "
                   f"{fields['auditor']} against the current standard ({current()[:12]}); "
                   f"0 findings block a release")
+
+
+def stale_scopes(root: Path, package: str, version: str, text: str) -> list[str]:
+    """Each judged rule whose scope changed after the report was made, from
+    the scopes block `pubrules audit prepare` writes; none for a report
+    without one."""
+    from . import audit_scope
+    if audit_scope.parse(text) is None:
+        return []
+    from .audit_prepare import Package
+    return audit_scope.stale(Package(root, package, version), text)
 
 
 def run(root: Path, args: list[str], show_standard: bool) -> int:

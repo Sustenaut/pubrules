@@ -51,6 +51,80 @@ JUDGED_APPLIES = {"1": "library", "2": "library", "9": "binary"}
 # applies to every crate: docs.rs renders nothing for a binary.
 LIBRARY_ONLY = {"5.4"}
 
+# What each judged rule's verdict depends on: its scope. `pubrules audit
+# prepare` hashes each part from the tree and records the hashes in the
+# report, so the next release carries a verdict whose rule text and scope
+# have not changed, and `pubrules audit --check` refuses a report whose
+# judged rules' scopes changed after the commit it audited. A part is
+# (audit_scope.py normalises each the same way every time):
+#
+#   crate-docs            the library's crate-root docs (`//!` or `/*! */` in lib.rs)
+#   crate-docs:related    their Related crates section
+#   readme                the package's README
+#   readme:commands       the README's sections on commands and usage
+#   readme:related        the README's Related section
+#   usage                 the usage and help text in the sources: each `const` or
+#                         `static` string named USAGE or HELP (the binary's whole
+#                         main file when there is none), read from source, unbuilt
+#   security              SECURITY.md
+#   workflows             .github/workflows/, with commits and release versions
+#                         blanked, which a nightly moves
+#   release-json:security release.json's security checks for the package
+#   release-json:semver-checks  release.json's `semver-checks` for the package
+#   manifest:metadata     Cargo.toml's [package] table without `version`, and
+#                         [package.metadata.docs.rs]
+#   manifest:features     Cargo.toml's [features]
+#   manifest:rust-version Cargo.toml's `rust-version`
+#   manifest:dependencies the names, features and sources of [dependencies],
+#                         [build-dependencies] and target dependencies, without
+#                         their version requirements
+#   manifest:dev-dependencies  the same for [dev-dependencies]
+#   lock:related          for each Related row, whether its version covers what
+#                         Cargo.lock holds of that crate (a move inside it is none)
+#   tests                 tests/, without lock and requirements files
+#   testdata              testdata/
+#   fuzz                  fuzz/fuzz_targets/ and fuzz/src/
+#   each:sources          per file: the package's Rust sources (src/)
+#   each:features         per file: tests/features/*.feature
+#   each:docs             per file: the README and SECURITY.md
+#
+# On every line that names the package, a version number is blanked, so a
+# release's own version (an install line, an example's output) changes no
+# scope. A rule with an `each:` part is judged per file: a release re-marks
+# it for the files that changed and carries its verdict for the rest, unless
+# a shared part changed too.
+LIBRARY_ROOT = ["crate-docs"]
+PER_SOURCE = ["each:sources"]
+USAGE = ["usage", "readme:commands"]
+SCOPES = {
+    "1.1": LIBRARY_ROOT, "1.2": LIBRARY_ROOT, "1.3": LIBRARY_ROOT, "1.4": LIBRARY_ROOT,
+    "1.5": LIBRARY_ROOT,
+    "1.6": ["crate-docs:related", "lock:related"],
+    "1.7": ["crate-docs", "manifest:features"],
+    "1.8": ["crate-docs", "manifest:rust-version"],
+    "1.9": ["crate-docs", "release-json:semver-checks"],
+    "2.1": PER_SOURCE, "2.2": PER_SOURCE, "2.3": PER_SOURCE, "2.4": PER_SOURCE,
+    "2.5": PER_SOURCE, "2.6": PER_SOURCE, "2.7": PER_SOURCE,
+    "3.1": ["testdata", "tests"],
+    "3.2": ["manifest:dev-dependencies", "each:sources", "each:features"],
+    "3.3": ["manifest:dev-dependencies", "tests"],
+    "3.4": ["each:sources", "each:features"],
+    "4.1": ["fuzz", "each:sources"],
+    "5.1": ["manifest:metadata"],
+    "5.2": ["manifest:metadata"],
+    "5.3": ["manifest:metadata"],
+    "5.4": ["manifest:metadata", "manifest:features", "each:sources"],
+    "5.5": ["readme", "crate-docs"],
+    "7.1": ["security", "workflows", "release-json:security", "manifest:dependencies"],
+    "9.1": USAGE, "9.3": USAGE, "9.5": USAGE,
+    "9.2": PER_SOURCE,
+    "9.4": ["each:sources", "each:features"],
+    "9.6": ["manifest:metadata"],
+    "9.7": ["each:sources", "each:features"],
+    "9.8": ["readme:related", "lock:related"],
+    "10.1": ["each:sources", "each:docs"],
+}
+
 
 def job_of(target: str) -> str:
     for job, targets in JOBS.items():
@@ -123,6 +197,15 @@ def _title(block: str) -> str:
     return re.split(r"(?<=[.:])\s", text, maxsplit=1)[0].rstrip(":.")
 
 
+def scope(key: str) -> list[str]:
+    """A judged rule's scope: what its verdict depends on. A judged rule
+    SCOPES does not name stops `make standard`, so a new rule gets a scope
+    decided for it rather than one guessed."""
+    if key not in SCOPES:
+        raise ValueError(f"judged rule {key} has no scope: add it to SCOPES in standard.py")
+    return SCOPES[key]
+
+
 def judged(text: str) -> list[dict]:
     """The judged rules of the standard's text, in order.
 
@@ -152,10 +235,14 @@ def judged(text: str) -> list[dict]:
                     "checked": checked.group(1) if checked else "",
                     "text": " ".join(block.split()),
                 })
+                rules[-1]["text_sha256"] = hashlib.sha256(rules[-1]["text"].encode()).hexdigest()
+                rules[-1]["scope"] = scope(key)
         if not found and name == "Writing":
             rules.append({"id": f"{number}.1", "section": f"{number}. {name}", "title": "Writing",
                           "applies": "every crate", "question": "", "checked": "",
                           "text": " ".join(body.split())})
+            rules[-1]["text_sha256"] = hashlib.sha256(rules[-1]["text"].encode()).hexdigest()
+            rules[-1]["scope"] = scope(rules[-1]["id"])
     return rules
 
 

@@ -314,7 +314,11 @@
       "applies": "library",
       "question": "",
       "checked": "",
-      "text": "1. **One sentence on what the crate is for**, then a runnable example of its central use. [judged]"
+      "text": "1. **One sentence on what the crate is for**, then a runnable example of its central use. [judged]",
+      "text_sha256": "30cc041162470a359b198d701dd3aa28420347da206fd415c8967e1088966d3f",
+      "scope": [
+        "crate-docs"
+      ]
     },
     {
       "id": "1.2",
@@ -323,7 +327,11 @@
       "applies": "library",
       "question": "",
       "checked": "",
-      "text": "2. **Overview:** the main types and functions, each linked, and the invariants they keep. A table works well for a crate of modules. [judged]"
+      "text": "2. **Overview:** the main types and functions, each linked, and the invariants they keep. A table works well for a crate of modules. [judged]",
+      "text_sha256": "cddcb43582fd8411f5c0e662a089f2d8bea32f8e941b898e533d61b4f0ab86e1",
+      "scope": [
+        "crate-docs"
+      ]
     },
     {
       "id": "1.3",
@@ -332,7 +340,11 @@
       "applies": "library",
       "question": "",
       "checked": "",
-      "text": "3. **A map of the rest of the page**, with links to its sections. [judged]"
+      "text": "3. **A map of the rest of the page**, with links to its sections. [judged]",
+      "text_sha256": "f6019b988d7e79ae7a4516440550adbde3ecf5aad35112dec0f292677954c9a6",
+      "scope": [
+        "crate-docs"
+      ]
     },
     {
       "id": "1.4",
@@ -341,7 +353,11 @@
       "applies": "library",
       "question": "",
       "checked": "",
-      "text": "4. **Examples:** a cookbook of `## Example: <what it does>` blocks. They show edge cases and failures, not only the happy path: a rejected input, a boundary, a cycle, saturation. [judged]"
+      "text": "4. **Examples:** a cookbook of `## Example: <what it does>` blocks. They show edge cases and failures, not only the happy path: a rejected input, a boundary, a cycle, saturation. [judged]",
+      "text_sha256": "edaba4667e35e2984ee6b555eaf4043a0322d43f5000ee3e8cd1e2fba8a047be",
+      "scope": [
+        "crate-docs"
+      ]
     },
     {
       "id": "1.5",
@@ -350,7 +366,11 @@
       "applies": "library",
       "question": "",
       "checked": "",
-      "text": "5. **Why this crate?** What it does that a general-purpose crate would get wrong for this use. Say why, concretely. [judged]"
+      "text": "5. **Why this crate?** What it does that a general-purpose crate would get wrong for this use. Say why, concretely. [judged]",
+      "text_sha256": "cc05f17216f008bc1e3867682f9471758f9eb53b00112403142d1ad8bb7103fd",
+      "scope": [
+        "crate-docs"
+      ]
     },
     {
       "id": "1.6",
@@ -359,7 +379,12 @@
       "applies": "library",
       "question": "",
       "checked": "",
-      "text": "6. **Related crates:** a table of crates doing similar jobs. Give the version checked and why this crate takes another approach. [judged] Every claim rests on a check that was actually run: an input tried, a root compared. A crate adopted rather than reimplemented is named too, as something this one builds on."
+      "text": "6. **Related crates:** a table of crates doing similar jobs. Give the version checked and why this crate takes another approach. [judged] Every claim rests on a check that was actually run: an input tried, a root compared. A crate adopted rather than reimplemented is named too, as something this one builds on.",
+      "text_sha256": "6e21809d892ae930004162bffd5b41a070da1aaff53453a00410f79b8b56cbae",
+      "scope": [
+        "crate-docs:related",
+        "lock:related"
+      ]
     },
     {
       "id": "1.7",
@@ -368,7 +393,12 @@
       "applies": "library",
       "question": "",
       "checked": "",
-      "text": "7. **Crate features:** every feature, or \"None\", said plainly. [judged]"
+      "text": "7. **Crate features:** every feature, or \"None\", said plainly. [judged]",
+      "text_sha256": "52937ca92f0608979ed3ef3846c8bddd70425910d36c560820615c13cb1cf187",
+      "scope": [
+        "crate-docs",
+        "manifest:features"
+      ]
     },
     {
       "id": "1.8",
@@ -377,7 +407,12 @@
       "applies": "library",
       "question": "",
       "checked": "",
-      "text": "8. **Minimum Rust version:** the `rust-version`, and the policy. It may rise in a release that bumps the second number (`y` in `x.y.z`, and in `0.y.z`), never in one that bumps only the third. [judged]"
+      "text": "8. **Minimum Rust version:** the `rust-version`, and the policy. It may rise in a release that bumps the second number (`y` in `x.y.z`, and in `0.y.z`), never in one that bumps only the third. [judged]",
+      "text_sha256": "722a0315586cf93a79f5bf4b30d30eb64cdd7547c7f259c9a2ffef4b4596509f",
+      "scope": [
+        "crate-docs",
+        "manifest:rust-version"
+      ]
     },
     {
       "id": "1.9",
@@ -386,7 +421,12 @@
       "applies": "library",
       "question": "",
       "checked": "",
-      "text": "9. **Versioning:** Cargo's convention, and that the public API is checked against the last release. [judged]"
+      "text": "9. **Versioning:** Cargo's convention, and that the public API is checked against the last release. [judged]",
+      "text_sha256": "937dcc5e35df757a6e204ed8b930d349f8f52d17ca46599db8df25950348e0ce",
+      "scope": [
+        "crate-docs",
+        "release-json:semver-checks"
+      ]
     },
     {
       "id": "2.1",
@@ -395,7 +435,11 @@
       "applies": "library",
       "question": "",
       "checked": "",
-      "text": "- Examples use `?`, with the error plumbing hidden: `# Ok::<(), Box<dyn std::error::Error>>(())`. [judged]"
+      "text": "- Examples use `?`, with the error plumbing hidden: `# Ok::<(), Box<dyn std::error::Error>>(())`. [judged]",
+      "text_sha256": "9a8b9e86b0e133d03656d88d9bf1531e9db9743d6714fcaa80aad62fea875e52",
+      "scope": [
+        "each:sources"
+      ]
     },
     {
       "id": "2.2",
@@ -404,7 +448,11 @@
       "applies": "library",
       "question": "",
       "checked": "",
-      "text": "- Hidden setup lines (`# let ...`) are used sparingly. A reader must be able to tell where every name in a visible example comes from. [judged]"
+      "text": "- Hidden setup lines (`# let ...`) are used sparingly. A reader must be able to tell where every name in a visible example comes from. [judged]",
+      "text_sha256": "6a69c1bcd5be1b7803e5ff0164a573d081631495ed75beba973df0027fa51474",
+      "scope": [
+        "each:sources"
+      ]
     },
     {
       "id": "2.3",
@@ -413,7 +461,11 @@
       "applies": "library",
       "question": "",
       "checked": "",
-      "text": "- **`# Errors`** says exactly when an error happens. Where that is a promise, it is part of the semver contract, so word it as one: \"fails only if...\". [judged]"
+      "text": "- **`# Errors`** says exactly when an error happens. Where that is a promise, it is part of the semver contract, so word it as one: \"fails only if...\". [judged]",
+      "text_sha256": "1a07a9ec26aae72ed602238178709eb4bedcb9b6ad9d263acf7f10f530500db5",
+      "scope": [
+        "each:sources"
+      ]
     },
     {
       "id": "2.4",
@@ -422,7 +474,11 @@
       "applies": "library",
       "question": "",
       "checked": "",
-      "text": "- **`# Panics`** wherever something can panic. [judged]"
+      "text": "- **`# Panics`** wherever something can panic. [judged]",
+      "text_sha256": "9e7adb30b1a612fdf337c1934188e2e5f5bab58622a16fb7b4311cf47c0bc141",
+      "scope": [
+        "each:sources"
+      ]
     },
     {
       "id": "2.5",
@@ -431,7 +487,11 @@
       "applies": "library",
       "question": "",
       "checked": "",
-      "text": "- Domain sections where they matter: `# Complexity` for traversals and proofs, `# Platform behavior` when results could differ. [judged]"
+      "text": "- Domain sections where they matter: `# Complexity` for traversals and proofs, `# Platform behavior` when results could differ. [judged]",
+      "text_sha256": "dc28286fe91d518c8b3f8910b562ed881ff8e964573a7644a300381819656b32",
+      "scope": [
+        "each:sources"
+      ]
     },
     {
       "id": "2.6",
@@ -440,7 +500,11 @@
       "applies": "library",
       "question": "",
       "checked": "",
-      "text": "- Public error types are `#[non_exhaustive]`, or opaque structs with a `kind()`. An enum left exhaustive says why in its docs. [judged]"
+      "text": "- Public error types are `#[non_exhaustive]`, or opaque structs with a `kind()`. An enum left exhaustive says why in its docs. [judged]",
+      "text_sha256": "e7da84f32500dfa1d4d51555222c4b756d9b5bdf8c11840689ac0e1bbe1a48c6",
+      "scope": [
+        "each:sources"
+      ]
     },
     {
       "id": "2.7",
@@ -449,7 +513,11 @@
       "applies": "library",
       "question": "",
       "checked": "",
-      "text": "- Types of values that come from someone else (sizes, indexes and lengths read from the wire or a peer) do not depend on the target's word size. Use `u64`, not `usize`, so a 32-bit or `wasm32` machine can check anything a 64-bit one can. Use `usize` only for what indexes this machine's memory. [judged]"
+      "text": "- Types of values that come from someone else (sizes, indexes and lengths read from the wire or a peer) do not depend on the target's word size. Use `u64`, not `usize`, so a 32-bit or `wasm32` machine can check anything a 64-bit one can. Use `usize` only for what indexes this machine's memory. [judged]",
+      "text_sha256": "a2faeaf353c0bbf24571ed11a0e5552525814f0a6b521965121651b790c28cd5",
+      "scope": [
+        "each:sources"
+      ]
     },
     {
       "id": "3.1",
@@ -458,7 +526,12 @@
       "applies": "every crate",
       "question": "are the sources really independent?",
       "checked": "RS-TEST-01",
-      "text": "- **Test vectors from independent sources** live in `testdata/` as JSON: RFCs, other implementations, published test suites. Every case names its source. They are read by `tests/vectors.rs`, and regenerated and compared in CI (`make vectors-check`). [checked: RS-TEST-01, make vectors-check, pubrules conform; judged: are the sources really independent?]"
+      "text": "- **Test vectors from independent sources** live in `testdata/` as JSON: RFCs, other implementations, published test suites. Every case names its source. They are read by `tests/vectors.rs`, and regenerated and compared in CI (`make vectors-check`). [checked: RS-TEST-01, make vectors-check, pubrules conform; judged: are the sources really independent?]",
+      "text_sha256": "035eeea65fee6f16198a13e24157401aa09d4d06b4b73d317fd8fd57baebabd0",
+      "scope": [
+        "testdata",
+        "tests"
+      ]
     },
     {
       "id": "3.2",
@@ -467,7 +540,13 @@
       "applies": "every crate",
       "question": "",
       "checked": "",
-      "text": "- **Property tests** (proptest) cover invariants over many inputs: round-trips, and consistency at random sizes. [judged]"
+      "text": "- **Property tests** (proptest) cover invariants over many inputs: round-trips, and consistency at random sizes. [judged]",
+      "text_sha256": "3f5a906de8836e8dd0a8d85371e085e7f2066d02509783a40eb58e9c655f9582",
+      "scope": [
+        "manifest:dev-dependencies",
+        "each:sources",
+        "each:features"
+      ]
     },
     {
       "id": "3.3",
@@ -476,7 +555,12 @@
       "applies": "every crate",
       "question": "",
       "checked": "",
-      "text": "- **Oracles:** where an established crate implements the same standard, its results are compared with ours in the tests. It is a dev-dependency only. [judged]"
+      "text": "- **Oracles:** where an established crate implements the same standard, its results are compared with ours in the tests. It is a dev-dependency only. [judged]",
+      "text_sha256": "0d68534cd0642375f3ec136c4474fc1c8af2b375092a2dd13d200467a9568be2",
+      "scope": [
+        "manifest:dev-dependencies",
+        "tests"
+      ]
     },
     {
       "id": "3.4",
@@ -485,7 +569,12 @@
       "applies": "every crate",
       "question": "is the claim true?",
       "checked": "RS-TEST-02",
-      "text": "- **Every test says what it covers** with a `// covers: module::item` comment. A test claims only items in its own module's area. [checked: RS-TEST-02, make doc-coverage-check, library; the guard fails on a name that does not exist; judged: is the claim true?]"
+      "text": "- **Every test says what it covers** with a `// covers: module::item` comment. A test claims only items in its own module's area. [checked: RS-TEST-02, make doc-coverage-check, library; the guard fails on a name that does not exist; judged: is the claim true?]",
+      "text_sha256": "71376b49ec2616e319b7a929ceaf1c94549cc55ab180bbf275f33732a9303b4a",
+      "scope": [
+        "each:sources",
+        "each:features"
+      ]
     },
     {
       "id": "4.1",
@@ -494,7 +583,12 @@
       "applies": "every crate",
       "question": "is any entry point missing a target?",
       "checked": "",
-      "text": "- Every function that parses or verifies something from outside (bytes, text, proofs, signatures) has a **cargo-fuzz target** in `fuzz/`. [judged: is any entry point missing a target?]"
+      "text": "- Every function that parses or verifies something from outside (bytes, text, proofs, signatures) has a **cargo-fuzz target** in `fuzz/`. [judged: is any entry point missing a target?]",
+      "text_sha256": "651367403b232fa539376a23d8b55530ec08c2039e9b20be9611c13a82102e3b",
+      "scope": [
+        "fuzz",
+        "each:sources"
+      ]
     },
     {
       "id": "5.1",
@@ -503,7 +597,11 @@
       "applies": "every crate",
       "question": "",
       "checked": "",
-      "text": "- `Cargo.toml` states: - `description`, `license`, `repository`, `documentation`, `keywords` and `categories`; - an explicit `include` list; - `rust-version`; - `[package.metadata.docs.rs]` with `all-features = true` and `rustdoc-args = [\"--generate-link-to-definition\"]`. [judged]"
+      "text": "- `Cargo.toml` states: - `description`, `license`, `repository`, `documentation`, `keywords` and `categories`; - an explicit `include` list; - `rust-version`; - `[package.metadata.docs.rs]` with `all-features = true` and `rustdoc-args = [\"--generate-link-to-definition\"]`. [judged]",
+      "text_sha256": "9797f766f61be7cf5afcb418a6a58a8e4b48ec223e34fe7155f3846bc0d08b76",
+      "scope": [
+        "manifest:metadata"
+      ]
     },
     {
       "id": "5.2",
@@ -512,7 +610,11 @@
       "applies": "every crate",
       "question": "",
       "checked": "",
-      "text": "- The `include` patterns are anchored with `/` (`\"/README.md\"`, `\"/src/**/*.rs\"`). Cargo reads them like gitignore patterns, so a bare `README.md` or `LICENSE` also matches any file of that name below, such as one in a Python test environment. `cargo package --list` shows exactly what ships. [judged]"
+      "text": "- The `include` patterns are anchored with `/` (`\"/README.md\"`, `\"/src/**/*.rs\"`). Cargo reads them like gitignore patterns, so a bare `README.md` or `LICENSE` also matches any file of that name below, such as one in a Python test environment. `cargo package --list` shows exactly what ships. [judged]",
+      "text_sha256": "cb61e02c2f0495dfa9a16d5d5825b2bd907884a7e9c9d80adc202c2aa06e15a2",
+      "scope": [
+        "manifest:metadata"
+      ]
     },
     {
       "id": "5.3",
@@ -521,7 +623,11 @@
       "applies": "every crate",
       "question": "",
       "checked": "",
-      "text": "- `make publish-check` runs `cargo publish --dry-run --locked` with a target directory of its own (`CARGO_TARGET_DIR=target/publish-check`). If the verify build shares `target/`, its dep-info names the packaged copy's sources. After that, cargo reports the crate up to date however `src/` changes, so tests run a stale binary. [judged]"
+      "text": "- `make publish-check` runs `cargo publish --dry-run --locked` with a target directory of its own (`CARGO_TARGET_DIR=target/publish-check`). If the verify build shares `target/`, its dep-info names the packaged copy's sources. After that, cargo reports the crate up to date however `src/` changes, so tests run a stale binary. [judged]",
+      "text_sha256": "e6f6895047c63515b0175ed90c7548ed94475f40d072f445f3c24ecb279c2a22",
+      "scope": [
+        "manifest:metadata"
+      ]
     },
     {
       "id": "5.4",
@@ -530,7 +636,13 @@
       "applies": "library",
       "question": "run it before each release",
       "checked": "",
-      "text": "- **Docs build as docs.rs builds them.** That means from the packaged crate, on nightly, with `--cfg docsrs` and the metadata's flags, with no warnings. [judged: run it before each release]"
+      "text": "- **Docs build as docs.rs builds them.** That means from the packaged crate, on nightly, with `--cfg docsrs` and the metadata's flags, with no warnings. [judged: run it before each release]",
+      "text_sha256": "7d88446a23fac70160ad8d86690f8a4f33a2abc08cadc877b04f5d31fdaf7540",
+      "scope": [
+        "manifest:metadata",
+        "manifest:features",
+        "each:sources"
+      ]
     },
     {
       "id": "5.5",
@@ -539,7 +651,12 @@
       "applies": "every crate",
       "question": "",
       "checked": "",
-      "text": "- The **README** is short and different from the crate docs: - a Documentation link that says what the docs cover; - Usage; - one example; - Minimum Rust version; - Security: how to report, and where the checks are described. [judged]"
+      "text": "- The **README** is short and different from the crate docs: - a Documentation link that says what the docs cover; - Usage; - one example; - Minimum Rust version; - Security: how to report, and where the checks are described. [judged]",
+      "text_sha256": "bcc459163f8cd1d3eb1351cd664a8eda29d5cb1b0603ea5066da3f1ab7b97f98",
+      "scope": [
+        "readme",
+        "crate-docs"
+      ]
     },
     {
       "id": "7.1",
@@ -548,7 +665,14 @@
       "applies": "every crate",
       "question": "",
       "checked": "RS-SUP-04",
-      "text": "- **`SECURITY.md`** says how to report a vulnerability (private reporting), what is checked and when, and what fuzzing has found. [judged] Every repository has one. [checked: RS-SUP-04, pubrules conform]"
+      "text": "- **`SECURITY.md`** says how to report a vulnerability (private reporting), what is checked and when, and what fuzzing has found. [judged] Every repository has one. [checked: RS-SUP-04, pubrules conform]",
+      "text_sha256": "6885dd578efd5d54e93f651f32d57ddd1822f7d77dff4f67e7fedd817e19ad95",
+      "scope": [
+        "security",
+        "workflows",
+        "release-json:security",
+        "manifest:dependencies"
+      ]
     },
     {
       "id": "9.1",
@@ -557,7 +681,12 @@
       "applies": "binary",
       "question": "",
       "checked": "",
-      "text": "- **Its documentation is its README and its `--help`.** docs.rs renders no pages for a binary-only crate. The README carries what section 1 puts in the crate root: - what the tool is for, and its central use as a runnable command; - an overview of its commands; - why this tool; - related tools; - installation; - Minimum Rust version; - versioning. `--help` names every command and flag, and the README agrees with it. [judged]"
+      "text": "- **Its documentation is its README and its `--help`.** docs.rs renders no pages for a binary-only crate. The README carries what section 1 puts in the crate root: - what the tool is for, and its central use as a runnable command; - an overview of its commands; - why this tool; - related tools; - installation; - Minimum Rust version; - versioning. `--help` names every command and flag, and the README agrees with it. [judged]",
+      "text_sha256": "6b1bfdcd02375dab61098a3388d399f682f06f85b2bf3624ef04d195660af48e",
+      "scope": [
+        "usage",
+        "readme:commands"
+      ]
     },
     {
       "id": "9.2",
@@ -566,7 +695,11 @@
       "applies": "binary",
       "question": "",
       "checked": "",
-      "text": "- **Module docs still matter.** `//!` docs on `main.rs` and each module say what it does and why, for whoever maintains it. Section 2's rules apply to anything `pub` that another module relies on, with these changes: - `#![deny(missing_docs)]` checks nothing in a binary, because nothing is exported. Find undocumented items with `cargo clippy -- -W clippy::missing_docs_in_private_items`. - Doctests do not run in a binary target, so section 2's example rule does not apply. The README's example commands and the functional scenarios take their place. [judged]"
+      "text": "- **Module docs still matter.** `//!` docs on `main.rs` and each module say what it does and why, for whoever maintains it. Section 2's rules apply to anything `pub` that another module relies on, with these changes: - `#![deny(missing_docs)]` checks nothing in a binary, because nothing is exported. Find undocumented items with `cargo clippy -- -W clippy::missing_docs_in_private_items`. - Doctests do not run in a binary target, so section 2's example rule does not apply. The README's example commands and the functional scenarios take their place. [judged]",
+      "text_sha256": "5fbdd5009f148a9134d00939fddadefda9851a3e1b8daf7116a527fb59efb95c",
+      "scope": [
+        "each:sources"
+      ]
     },
     {
       "id": "9.3",
@@ -575,7 +708,12 @@
       "applies": "binary",
       "question": "",
       "checked": "",
-      "text": "- **Its versioned interface is what users depend on:** - commands and flags; - exit codes; - output meant for scripts; - the configuration files it reads. The README or a dedicated document names that interface. A change to it is recorded as `changed` or `removed`, like an API break. cargo-semver-checks does not apply, because there is no library API. [judged]"
+      "text": "- **Its versioned interface is what users depend on:** - commands and flags; - exit codes; - output meant for scripts; - the configuration files it reads. The README or a dedicated document names that interface. A change to it is recorded as `changed` or `removed`, like an API break. cargo-semver-checks does not apply, because there is no library API. [judged]",
+      "text_sha256": "72bf18612ced655e4fb551539145a00b9a755fe493e5dd99f4aa5a302e8875da",
+      "scope": [
+        "usage",
+        "readme:commands"
+      ]
     },
     {
       "id": "9.4",
@@ -584,7 +722,12 @@
       "applies": "binary",
       "question": "",
       "checked": "",
-      "text": "- **Its behaviour is tested end to end.** That means a functional suite (pubrules' Gherkin plugin) that runs the built binary as a user would, in addition to unit tests. [judged]"
+      "text": "- **Its behaviour is tested end to end.** That means a functional suite (pubrules' Gherkin plugin) that runs the built binary as a user would, in addition to unit tests. [judged]",
+      "text_sha256": "1e8f2936e7cb8f9cca9ea3b0872f39af40599ed3a42c75e29ff0ffba548001df",
+      "scope": [
+        "each:sources",
+        "each:features"
+      ]
     },
     {
       "id": "9.5",
@@ -593,7 +736,12 @@
       "applies": "binary",
       "question": "",
       "checked": "",
-      "text": "- **Its usage text is documentation.** The `--help` output, usually a string constant, is held to the same standard as the README. `--help` exits 0 and prints to stdout. [judged]"
+      "text": "- **Its usage text is documentation.** The `--help` output, usually a string constant, is held to the same standard as the README. `--help` exits 0 and prints to stdout. [judged]",
+      "text_sha256": "01236a89e574f18234282104fbe072a26d61fd6f299a5fb817113b603d076947",
+      "scope": [
+        "usage",
+        "readme:commands"
+      ]
     },
     {
       "id": "9.6",
@@ -602,7 +750,11 @@
       "applies": "binary",
       "question": "",
       "checked": "",
-      "text": "- **Metadata:** `documentation` points at the README in the repository. `[package.metadata.docs.rs]` is not needed, since docs.rs renders no pages for a binary. [judged]"
+      "text": "- **Metadata:** `documentation` points at the README in the repository. `[package.metadata.docs.rs]` is not needed, since docs.rs renders no pages for a binary. [judged]",
+      "text_sha256": "9328b518b03f4534f96e24c06dbe0336103f425a6a9453a3c84507a0aeb996d0",
+      "scope": [
+        "manifest:metadata"
+      ]
     },
     {
       "id": "9.7",
@@ -611,7 +763,12 @@
       "applies": "binary",
       "question": "",
       "checked": "",
-      "text": "- **`// covers:` comments** may name module-private items by their module path (`api::allowed`). `TESTING.md` and the doc-coverage guard are for libraries, and are not required of a binary. [judged]"
+      "text": "- **`// covers:` comments** may name module-private items by their module path (`api::allowed`). `TESTING.md` and the doc-coverage guard are for libraries, and are not required of a binary. [judged]",
+      "text_sha256": "eb462ebaa1c25054d361e00fe7127cfad8d5d45b8751c7753b7441e33cf970fe",
+      "scope": [
+        "each:sources",
+        "each:features"
+      ]
     },
     {
       "id": "9.8",
@@ -620,7 +777,12 @@
       "applies": "binary",
       "question": "",
       "checked": "",
-      "text": "- **Related tools** may include tools that are not Rust crates. Name the version or date checked, and how: their documentation, their source, or a run. [judged]"
+      "text": "- **Related tools** may include tools that are not Rust crates. Name the version or date checked, and how: their documentation, their source, or a run. [judged]",
+      "text_sha256": "1e7dea5f62a02feebee889e972d98a4aca988963d4452a5e8a1792c82b834ca6",
+      "scope": [
+        "readme:related",
+        "lock:related"
+      ]
     },
     {
       "id": "10.1",
@@ -629,7 +791,12 @@
       "applies": "every crate",
       "question": "",
       "checked": "",
-      "text": "- Plain, specific sentences. Say what something does and why. No marketing, no \"simply\" or \"just\", no claims nobody checked. - One idea per sentence. If a sentence needs a semicolon to carry two, split it. - Name things exactly: the type, the function, the RFC section. - Never describe something that is planned as done."
+      "text": "- Plain, specific sentences. Say what something does and why. No marketing, no \"simply\" or \"just\", no claims nobody checked. - One idea per sentence. If a sentence needs a semicolon to carry two, split it. - Name things exactly: the type, the function, the RFC section. - Never describe something that is planned as done.",
+      "text_sha256": "21ad1c6544cf2ecd95a74ee0d8deba405911c5ffe6f6ab2d0772ecc989179616",
+      "scope": [
+        "each:sources",
+        "each:docs"
+      ]
     }
   ]
 }
