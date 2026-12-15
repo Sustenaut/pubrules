@@ -1,0 +1,143 @@
+Feature: Advisory floors
+  A floors file lists the lowest safe version of a package, each floor with the
+  advisories that set it and the ranges they affect. `pubrules floors check`
+  fails on a locked copy inside an affected range; `pubrules floors apply`
+  raises such copies in the repository's own locks (crates by cargo update,
+  npm by an override scoped to the affected copies, Python by a constraints
+  file the lock resolves within) and copies the file in as floors.json, which
+  `sync --check` then reads. The floors below: npm minimatch from 11.0.10
+  (10.0.0 up to 11.0.10 affected), crates serde_json from 1.0.157 (all before
+  it) and pypi urllib3 from 2.6.0 (2.0.0 up to 2.6.0).
+
+  Background:
+    Given an empty repository
+    And the floors file "floors-in.json" with the three floors
+
+  # --- The file --------------------------------------------------------------------
+
+  Scenario: A sound floors file with nothing locked passes the check
+    When I run pubrules "floors" "check" "floors-in.json"
+    Then it succeeds
+
+  Scenario Outline: A floors file of the wrong shape: <fault>
+    Given the floors file holds '<block>'
+    When pubrules reads the floors file
+    Then one floors problem is "<problem>"
+
+    Examples:
+      | fault               | block | problem |
+      | not an object       | []    | it must be an object |
+      | another version     | {"version": 2, "floors": []} | its version must be 1, not 2 |
+      | no floors list      | {"version": 1} | "floors" must be a list |
+      | an unknown setting  | {"version": 1, "floors": [], "x": 1} | x is not a setting; it takes version and floors |
+      | another ecosystem   | {"version": 1, "floors": [{"ecosystem": "go", "package": "x", "min": "1.0.0", "added": "2026-12-15", "advisories": [{"id": "A", "affected": [{"fixed": "1.0.0"}]}]}]} | floor 1: ecosystem must be one of crates, npm, pypi, not "go" |
+      | no advisory         | {"version": 1, "floors": [{"ecosystem": "npm", "package": "x", "min": "1.0.0", "added": "2026-12-15", "advisories": []}]} | floor 1: advisories must list at least one advisory |
+      | min below a fix     | {"version": 1, "floors": [{"ecosystem": "npm", "package": "x", "min": "1.0.0", "added": "2026-12-15", "advisories": [{"id": "A", "affected": [{"fixed": "1.2.0"}]}]}]} | floor 1: min 1.0.0 is below a fixed version its advisories name |
+      | a bad range         | {"version": 1, "floors": [{"ecosystem": "npm", "package": "x", "min": "1.0.0", "added": "2026-12-15", "advisories": [{"id": "A", "affected": [{"from": "0"}]}]}]} | floor 1: A: a range is {"introduced": VERSION or "0", "fixed": VERSION} |
+      | no date             | {"version": 1, "floors": [{"ecosystem": "npm", "package": "x", "min": "1.0.0", "advisories": [{"id": "A", "affected": [{"fixed": "1.0.0"}]}]}]} | floor 1: added must be a date, YYYY-MM-DD |
+
+  Scenario: Two floors for one package, however PyPI spells it, are refused
+    Given the floors file has a second pypi floor for "URLLIB3"
+    When pubrules reads the floors file
+    Then one floors problem is "floor 4: pypi URLLIB3 has a floor already"
+
+  # --- The check -------------------------------------------------------------------
+
+  Scenario: A locked copy inside an affected range fails the check
+    Given the Python lock pins "urllib3" at "2.5.0"
+    When I run pubrules "floors" "check" "floors-in.json"
+    Then it fails
+    And stderr mentions "urllib3 2.5.0 in tests/requirements.lock is below the floor 2.6.0 (GHSA-urllib3)"
+
+  Scenario: A copy at the fix, or before an affected range, passes
+    Given the Python lock pins "urllib3" at "2.6.0"
+    And the npm lock has "minimatch" "3.1.2" at "node_modules/glob/node_modules/minimatch"
+    When I run pubrules "floors" "check" "floors-in.json"
+    Then it succeeds
+
+  Scenario: Each npm copy is judged on its own
+    Given the npm lock has "minimatch" "11.0.3" at "node_modules/minimatch"
+    And the npm lock has "minimatch" "3.1.2" at "node_modules/glob/node_modules/minimatch"
+    When I run pubrules "floors" "check" "floors-in.json"
+    Then it fails
+    And stderr mentions "minimatch 11.0.3 in package-lock.json at node_modules/minimatch is below the floor 11.0.10"
+    And stderr does not mention "3.1.2"
+
+  Scenario: The workspace's own crates are not judged, its dependencies are
+    Given Cargo.lock has the dependency "serde_json" "1.0.140" and the workspace crate "my-core"
+    When I run pubrules "floors" "check" "floors-in.json"
+    Then it fails
+    And stderr mentions "serde_json 1.0.140 in Cargo.lock is below the floor 1.0.157"
+
+  Scenario: sync --check reads the floors.json the nightly copied in
+    Given the floors file is copied in as "floors.json"
+    And the Python lock pins "urllib3" at "2.5.0"
+    When pubrules lists what sync --check finds about the floors
+    Then the floors problems are "urllib3 2.5.0 in tests/requirements.lock is below the floor 2.6.0 (GHSA-urllib3)"
+
+  Scenario: Without a floors.json sync --check finds nothing about floors
+    Given the Python lock pins "urllib3" at "2.5.0"
+    When pubrules lists what sync --check finds about the floors
+    Then there are no floors problems
+
+  # --- Raising them ----------------------------------------------------------------
+
+  Scenario: npm copies in the affected range get an override scoped to them
+    Given a package.json with the override "left-pad": "1.3.0"
+    And the npm lock has "minimatch" "11.0.3" at "node_modules/minimatch"
+    And npm stands in, moving "node_modules/minimatch" to "11.0.12"
+    When pubrules applies the floors
+    Then package.json overrides "minimatch@>=10.0.0 <11.0.10" with ">=11.0.10 <12.0.0"
+    And package.json overrides "left-pad" with "1.3.0"
+    And npm was run as "npm install --package-lock-only --ignore-scripts --no-audit --no-fund"
+    And the floors moved "minimatch 11.0.3 -> 11.0.12 at node_modules/minimatch (GHSA-minimatch)"
+
+  Scenario: An override of pubrules' own for a floor no copy needs any more goes
+    Given a package.json with the override "minimatch@>=10.0.0 <11.0.5": ">=11.0.5 <12.0.0"
+    And the npm lock has "minimatch" "11.0.12" at "node_modules/minimatch"
+    When pubrules applies the floors
+    Then package.json has no overrides
+
+  Scenario: Python floors become constraints the lock resolves within
+    Given the Python lock pins "urllib3" at "2.5.0"
+    And the lock stands in, moving "urllib3" to "2.6.2"
+    When pubrules applies the floors
+    Then the file "tests/constraints.txt" includes "urllib3>=2.6.0"
+    And the floors moved "urllib3 2.5.0 -> 2.6.2 in tests/requirements.lock (GHSA-urllib3)"
+
+  Scenario: A crate is updated by cargo, by the locked copy it names
+    Given Cargo.lock has the dependency "serde_json" "1.0.140" and the workspace crate "my-core"
+    And cargo stands in, moving "serde_json" to "1.0.158"
+    When pubrules applies the floors
+    Then cargo was run as "cargo update -p serde_json@1.0.140"
+    And the floors moved "serde_json 1.0.140 -> 1.0.158 in Cargo.lock (RUSTSEC-serde_json)"
+
+  Scenario: A crate Cargo.toml holds below the fix is left, saying so
+    Given Cargo.lock has the dependency "serde_json" "1.0.140" and the workspace crate "my-core"
+    And cargo stands in, moving nothing
+    When pubrules applies the floors
+    Then the floors left "serde_json 1.0.140 in Cargo.lock: needs a requirement change (Cargo.toml allows no version at or above 1.0.157)"
+
+  Scenario: A raised crate cargo vet does not cover is said to need an audit, and none is written
+    Given Cargo.lock has the dependency "serde_json" "1.0.140" and the workspace crate "my-core"
+    And the repository has supply-chain audits
+    And cargo stands in, moving "serde_json" to "1.0.158", with cargo vet missing "serde_json:1.0.158"
+    When pubrules applies the floors
+    Then the floors left "serde_json 1.0.158: needs a cargo vet audit (`cargo vet diff` or `cargo vet certify`; the nightly writes none)"
+    And the supply-chain audits are as they were
+
+  Scenario: apply copies the floors in, which the check then reads
+    When pubrules applies the floors
+    Then "floors.json" lists the same floors as "floors-in.json"
+
+  Scenario: A repository pinning a pubrules before floors is left alone
+    Given the repository pins pubrules "0.59.1"
+    When I run pubrules "floors" "apply" "floors-in.json"
+    Then it succeeds
+    And it prints "left: this repository pins pubrules 0.59.1, whose sync --check reads no floors.json"
+    And the file "floors.json" does not exist
+
+  Scenario: apply needs the floors file
+    When I run pubrules "floors" "apply"
+    Then it fails
+    And stderr mentions "floors apply takes the floors file"

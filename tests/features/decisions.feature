@@ -105,6 +105,27 @@ Feature: The decision log
     And it prints ".github/workflows/ci.yml: only versions and hashes change"
     And it prints "Cargo.lock: lockfile"
 
+  Scenario: What the advisory floors write needs no statement when a standing one covers version moves
+    Given a standing statement that covers "dependency-bumps"
+    And a file "package.json" holding "{"name": "site", "overrides": {"left-pad": "1.3.0"}}"
+    And the log is committed as the base
+    And the head commit applies advisory floors
+    When I run pubrules "decisions" "require-new" "base"
+    Then it succeeds
+    And it prints "floors.json: advisory floors"
+    And it prints "tests/constraints.txt: advisory floors"
+    And it prints "package.json: only the advisory floors' npm overrides change"
+
+  Scenario: A person's own npm override beside the floors' needs its own statement
+    Given a standing statement that covers "dependency-bumps"
+    And a file "package.json" holding "{"name": "site", "overrides": {"left-pad": "1.3.0"}}"
+    And the log is committed as the base
+    And the head commit applies advisory floors
+    And the head commit changes "package.json" from ""left-pad": "1.3.0"" to ""left-pad": "1.3.1""
+    When I run pubrules "decisions" "require-new" "base"
+    Then it fails
+    And stderr mentions "  package.json"
+
   Scenario: Version moves still need a statement when none covers them
     Given the log is committed as the base
     And the head commit moves the checkout pin from "5.1.0" to "7.0.1" and changes "Cargo.lock"

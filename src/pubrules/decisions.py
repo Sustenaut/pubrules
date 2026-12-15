@@ -403,6 +403,30 @@ def bump_row(text: str) -> bool:
             and row.get("category") in ROW_CATEGORIES and isinstance(row.get("change"), str))
 
 
+# What `pubrules floors apply` writes (floors.py): the floors, copied in, and the
+# constraints the Python lock resolves within.
+FLOOR_FILES = ("floors.json", "tests/constraints.txt")
+
+
+def floor_overrides_only(old: str, new: str, path: str) -> bool:
+    """A package.json whose only change is overrides pubrules' floors write."""
+    from .floors import ours
+
+    if path.rsplit("/", 1)[-1] != "package.json":
+        return False
+    try:
+        before, after = json.loads(old), json.loads(new)
+    except ValueError:
+        return False
+    if not isinstance(before, dict) or not isinstance(after, dict):
+        return False
+    a, b = before.pop("overrides", {}), after.pop("overrides", {})
+    if before != after or not isinstance(a, dict) or not isinstance(b, dict):
+        return False
+    changed = {k for k in set(a) | set(b) if a.get(k) != b.get(k)}
+    return bool(changed) and all(ours(k) for k in changed)
+
+
 def classify(repo: Path, base: str, paths: list[str]) -> tuple[dict[str, str], list[str]]:
     """Why each file is only a version move, and the files that are not, yet."""
     why: dict[str, str] = {}
@@ -416,6 +440,12 @@ def classify(repo: Path, base: str, paths: list[str]) -> tuple[dict[str, str], l
         old, new = at(repo, merge_base, path), at(repo, "HEAD", path)
         if old is None and new is not None and CHANGE_ROW.match(path) and bump_row(new):
             why[path] = "a change row for the release notes"
+            continue
+        if path in FLOOR_FILES:
+            why[path] = "advisory floors"
+            continue
+        if old is not None and new is not None and floor_overrides_only(old, new, path):
+            why[path] = "only the advisory floors' npm overrides change"
             continue
         if old is not None and new is not None and masked(old, path) == masked(new, path):
             why[path] = "only versions and hashes change"
