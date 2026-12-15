@@ -640,21 +640,94 @@ def switched(label: str, allow: list[str]) -> str:
             f"|| '{label}' }}}}")
 
 
-# A `runs-on:` naming one label literally, as a job's key or in a `with:`.
-LITERAL = re.compile(r"""\bruns-on\s*:\s*["']?(?P<label>[A-Za-z0-9][A-Za-z0-9_.-]*)["']?\s*(?=[,}#]|$)""")
+# A `runs-on` key, as a job's or in a `with:`, and the rest of its line.
+RUNS_ON_KEY = re.compile(r"""(?P<indent>^[ \t]*)?(?:.*?[{,][ \t]*)?\bruns-on["']?[ \t]*:[ \t]*(?P<rest>.*)$""")
 PINNED = re.compile(r"#\s*pinned\b")
-
-
 # GitHub's own runners' labels: a literal one of these is no runner of the owner's.
 GITHUB_LABEL = re.compile(r"(ubuntu|windows|macos)-[A-Za-z0-9_.-]+")
 
 
+def _uncommented(text: str) -> str:
+    """`text` without a trailing YAML comment (a # after a space, outside quotes)."""
+    quote = None
+    for i, c in enumerate(text):
+        if quote:
+            quote = None if c == quote else quote
+        elif c in "'\"":
+            quote = c
+        elif c == "#" and (i == 0 or text[i - 1] in " \t"):
+            return text[:i].rstrip()
+    return text.rstrip()
+
+
+def _flow(text: str, lines: list[str], at: int) -> str:
+    """A flow value ([...] or {...}) that starts `text`, with the lines after `at`
+    it runs on to, until its brackets close."""
+    depth, out, i = 0, [], at
+    while True:
+        for c in text:
+            out.append(c)
+            depth += c in "[{"
+            depth -= c in "]}"
+            if depth == 0:
+                return "".join(out)
+        i += 1
+        if i >= len(lines):
+            return "".join(out)
+        out.append(" ")
+        text = _uncommented(lines[i]).strip()
+
+
+def _runs_on_values(text: str) -> list[tuple[int, str, Any]]:
+    """Each `runs-on` in a workflow's text: its line, the line itself, and its value as
+    YAML reads it (a label, a list of them, a group mapping, an expression), in every
+    form a workflow writes it: scalar, flow list or mapping, block list or mapping."""
+    import yaml  # noqa: PLC0415
+    lines = text.splitlines()
+    out = []
+    for at, line in enumerate(lines):
+        m = RUNS_ON_KEY.match(line)
+        if not m or line.lstrip().startswith("#"):
+            continue
+        rest = _uncommented(m["rest"]).strip()
+        if not rest:  # a block value: the lines indented further
+            key = len(line) - len(line.lstrip())
+            block = []
+            for follow in lines[at + 1:]:
+                if follow.strip() and len(follow) - len(follow.lstrip()) <= key:
+                    break
+                block.append(follow)
+            snippet = "\n".join(block)
+        elif rest[0] in "[{":
+            snippet = _flow(rest, lines, at)
+        else:  # a scalar, maybe inside a one-line `with: { ... }`
+            snippet = re.split(r"[,}]", rest, maxsplit=1)[0] if "{" in line.split("runs-on")[0] else rest
+        try:
+            value = yaml.safe_load(snippet) if snippet.strip() else None
+        except yaml.YAMLError:
+            value = snippet.strip()
+        out.append((at + 1, line, value))
+    return out
+
+
+def _owners(value: Any) -> list[str]:
+    """The runners of the owner's a runs-on value names literally: its labels but
+    GitHub's, a runner group; nothing for an expression."""
+    if isinstance(value, str):
+        return [] if "${{" in value or GITHUB_LABEL.fullmatch(value) else [value]
+    if isinstance(value, list):
+        return [label for item in value for label in _owners(item)]
+    if isinstance(value, dict):
+        return ([f"group {value['group']}"] if "group" in value else []) + _owners(value.get("labels", []))
+    return []
+
+
 def literal_runners(root: Path, config: dict[str, Any], managed: set[str]) -> list[str]:
-    """Where a workflow pubrules does not write names a runner of the owner's (any label but
-    GitHub's) literally as its runs-on, so CI_RUNS_ON would leave it behind: each as a
-    problem that says what to write instead, the switch from that label (or from the ci
-    block's default, which then joins the labels allowed). `# pinned` on the line keeps one
-    there on purpose."""
+    """Where a workflow pubrules does not write names a runner of the owner's literally
+    as its runs-on (any label but GitHub's, a list with one, a runner group), in any
+    form, so CI_RUNS_ON would leave it behind: each as a problem that says what to write
+    instead, the switch from that label (with the ci block's labels allowed too). `# pinned`
+    on the runs-on line keeps one there on purpose."""
     ci = config.get("ci") or {}
     value = ci.get("runs-on") if isinstance(ci, dict) else None
     given = {"default": value} if isinstance(value, str) else (value if isinstance(value, dict) else {})
@@ -665,16 +738,14 @@ def literal_runners(root: Path, config: dict[str, Any], managed: set[str]) -> li
         rel = path.relative_to(root).as_posix()
         if rel in managed:
             continue
-        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            if PINNED.search(line):
+        for number, line, found in _runs_on_values(path.read_text(encoding="utf-8")):
+            named = _owners(found)
+            if not named or PINNED.search(line):
                 continue
-            for m in LITERAL.finditer(line):
-                label = m["label"]
-                if GITHUB_LABEL.fullmatch(label):
-                    continue
-                expression = switched(label, allowed({"default": label, **{str(i): v for i, v in enumerate(labels)}}))
-                out.append(f"{rel}:{number} runs on {label} literally, so {VARIABLE} cannot move it: "
-                           f"write `runs-on: {expression}`, or end the line with `# pinned` to keep it there")
+            label = next((n for n in named if not n.startswith("group ")), min(labels) if labels else "my-runners")
+            expression = switched(label, allowed({"default": label, **{str(i): v for i, v in enumerate(labels)}}))
+            out.append(f"{rel}:{number} runs on {', '.join(named)} literally, so {VARIABLE} cannot move it: "
+                       f"write `runs-on: {expression}`, or end the line with `# pinned` to keep it there")
     return out
 
 

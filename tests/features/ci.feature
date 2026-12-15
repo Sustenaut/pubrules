@@ -1222,6 +1222,44 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     And stderr mentions "contains(fromJSON('["their-runners","ubuntu-latest"]'), vars.CI_RUNS_ON) && vars.CI_RUNS_ON || 'their-runners'"
     And stderr does not mention "docs.yml"
 
+  Scenario Outline: A runner of the owner's fails the check in every form runs-on takes: <form>
+    Given a Node repository whose ci block is '{"runs-on": "my-runners"}'
+    And the repository's own workflow "deploy.yml" has the job "deploy" whose runs-on is written as:
+      """
+      <written>
+      """
+    When I run pubrules "sync"
+    And I run pubrules "sync" "--check"
+    Then it fails
+    And stderr mentions "deploy.yml:<line> runs on <named> literally"
+
+    Examples:
+      | form                    | written                                         | named                  | line |
+      | a flow list             | runs-on: [my-runners, linux]                    | my-runners, linux      | 4    |
+      | a flow group            | runs-on: { group: private }                     | group private          | 4    |
+      | a group with labels     | runs-on: { group: private, labels: [my-runners] } | group private, my-runners | 4    |
+      | a block list            | runs-on:\n      - my-runners\n      - linux        | my-runners, linux      | 4    |
+      | a block group           | runs-on:\n      group: private                   | group private          | 4    |
+      | a quoted label          | runs-on: "my-runners"                           | my-runners             | 4    |
+      | a reusable call's input | uses: o/r/.github/workflows/x.yml@v1\n    with: { runs-on: my-runners, other: x } | my-runners | 5    |
+
+  Scenario Outline: An expression or GitHub's runners pass the check: <form>
+    Given a Node repository whose ci block is '{"runs-on": "my-runners"}'
+    And the repository's own workflow "deploy.yml" has the job "deploy" whose runs-on is written as:
+      """
+      <written>
+      """
+    When I run pubrules "sync"
+    And I run pubrules "sync" "--check"
+    Then it succeeds
+
+    Examples:
+      | form              | written                                              |
+      | an expression     | runs-on: ${{ vars.CI_RUNS_ON \|\| 'my-runners' }}     |
+      | a GitHub list     | runs-on: [ubuntu-24.04]                              |
+      | a pinned group    | runs-on: { group: private } # pinned                 |
+      | a pinned block    | runs-on: # pinned\n      - my-runners                |
+
   Scenario: A literal label marked pinned stays, and passes the check
     Given a Node repository whose ci block is '{"runs-on": "my-runners"}'
     And the repository's own workflow "deploy.yml" runs on "my-runners # pinned"

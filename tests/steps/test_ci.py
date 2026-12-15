@@ -1362,6 +1362,15 @@ def own_workflow(repo, name, label):
                     "    steps:\n      - run: make deploy\n")
 
 
+@given(parsers.parse('the repository\'s own workflow "{name}" has the job "{job}" whose runs-on is written as:'))
+def own_workflow_written(repo, name, job, docstring):
+    path = repo / ".github" / "workflows" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    body = docstring.replace("\\n", "\n")
+    steps = "" if "uses:" in body else "    steps:\n      - run: make deploy\n"
+    path.write_text(f"on: {{ push: {{ branches: [main] }} }}\njobs:\n  {job}:\n    {body}\n{steps}")
+
+
 # The scan, and pubtest's data repository.
 
 @then("no workflow that runs in the merge queue scans there")
