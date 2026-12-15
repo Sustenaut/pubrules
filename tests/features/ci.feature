@@ -1211,6 +1211,17 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     Then it fails
     And stderr mentions "deploy.yml:4 runs on my-runners literally, so CI_RUNS_ON cannot move it"
 
+  Scenario: A runner of the owner's named literally fails the check without a runs-on too, and GitHub's pass
+    Given a Node repository whose ci block is '{}'
+    And the repository's own workflow "deploy.yml" runs on "their-runners"
+    And the repository's own workflow "docs.yml" runs on "ubuntu-24.04"
+    When I run pubrules "sync"
+    And I run pubrules "sync" "--check"
+    Then it fails
+    And stderr mentions "deploy.yml:4 runs on their-runners literally"
+    And stderr mentions "contains(fromJSON('["their-runners","ubuntu-latest"]'), vars.CI_RUNS_ON) && vars.CI_RUNS_ON || 'their-runners'"
+    And stderr does not mention "docs.yml"
+
   Scenario: A literal label marked pinned stays, and passes the check
     Given a Node repository whose ci block is '{"runs-on": "my-runners"}'
     And the repository's own workflow "deploy.yml" runs on "my-runners # pinned"

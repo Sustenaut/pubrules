@@ -83,8 +83,9 @@ names, they run there; any other value, or none, leaves them on the
 default. A job runs-on names itself stays where it is named. So an
 organization moves its repositories between its own runners and GitHub's
 by setting one variable, without a sync, and a mistyped one moves nothing.
-A workflow of the repository's own that names the default label literally
-as its `runs-on` fails `sync --check`: it takes the same expression
+A workflow of the repository's own that names a runner other than
+GitHub's (ubuntu-, windows-, macos-) literally as its `runs-on` fails
+`sync --check`: it takes the same expression from that label
 (`pubrules sync --check` prints it), or ends the line with `# pinned` to
 stay on that label.
 
@@ -644,17 +645,20 @@ LITERAL = re.compile(r"""\bruns-on\s*:\s*["']?(?P<label>[A-Za-z0-9][A-Za-z0-9_.-
 PINNED = re.compile(r"#\s*pinned\b")
 
 
+# GitHub's own runners' labels: a literal one of these is no runner of the owner's.
+GITHUB_LABEL = re.compile(r"(ubuntu|windows|macos)-[A-Za-z0-9_.-]+")
+
+
 def literal_runners(root: Path, config: dict[str, Any], managed: set[str]) -> list[str]:
-    """Where a workflow pubrules does not write runs on the ci block's
-    default label literally, so CI_RUNS_ON would leave it behind: each as
-    a problem that says what to write instead. `# pinned` on the line keeps
-    one there on purpose."""
+    """Where a workflow pubrules does not write names a runner of the owner's (any label but
+    GitHub's) literally as its runs-on, so CI_RUNS_ON would leave it behind: each as a
+    problem that says what to write instead, the switch from that label (or from the ci
+    block's default, which then joins the labels allowed). `# pinned` on the line keeps one
+    there on purpose."""
     ci = config.get("ci") or {}
     value = ci.get("runs-on") if isinstance(ci, dict) else None
-    label = value if isinstance(value, str) else (value.get("default") if isinstance(value, dict) else None)
-    expression = default_switch(config)
-    if not isinstance(label, str) or label == GITHUB_RUNNER or expression is None:
-        return []
+    given = {"default": value} if isinstance(value, str) else (value if isinstance(value, dict) else {})
+    labels = {v for v in given.values() if isinstance(v, str)}
     out = []
     folder = root / ".github" / "workflows"
     for path in sorted([*folder.glob("*.yml"), *folder.glob("*.yaml")]) if folder.is_dir() else []:
@@ -665,9 +669,12 @@ def literal_runners(root: Path, config: dict[str, Any], managed: set[str]) -> li
             if PINNED.search(line):
                 continue
             for m in LITERAL.finditer(line):
-                if m["label"] == label:
-                    out.append(f"{rel}:{number} runs on {label} literally, so {VARIABLE} cannot move it: "
-                               f"write `runs-on: {expression}`, or end the line with `# pinned` to keep it there")
+                label = m["label"]
+                if GITHUB_LABEL.fullmatch(label):
+                    continue
+                expression = switched(label, allowed({"default": label, **{str(i): v for i, v in enumerate(labels)}}))
+                out.append(f"{rel}:{number} runs on {label} literally, so {VARIABLE} cannot move it: "
+                           f"write `runs-on: {expression}`, or end the line with `# pinned` to keep it there")
     return out
 
 
