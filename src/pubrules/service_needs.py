@@ -124,9 +124,8 @@ def caller(config: dict[str, Any], owner: str, pin: str) -> str | None:
     if not isinstance(deploy, dict) or not isinstance(deploy.get("namespace"), str):
         return None
     given = config.get(BLOCK) or {}
-    ci = config.get("ci") or {}
-    runs_on = ci.get("runs-on")
-    label = runs_on if isinstance(runs_on, str) else (runs_on or {}).get("default")
+    from .ci import default_switch  # noqa: PLC0415
+    label = default_switch(config)
     inputs = {"unit": "${{ inputs.unit }}", "kind": "${{ inputs.action }}"}
     if "engine" in given:
         inputs["engine"] = given["engine"]

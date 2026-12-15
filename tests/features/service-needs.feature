@@ -28,7 +28,8 @@ Feature: A service's needs from GitHub Actions
     And pubrules.json's ci block runs on "my-runners"
     When I run pubrules "sync"
     Then it succeeds
-    And the file ".github/workflows/service-needs.yml" includes ""engine": "https://engine.example.eu", "timeout-minutes": 60, "runs-on": "my-runners""
+    And the file ".github/workflows/service-needs.yml" includes ""engine": "https://engine.example.eu", "timeout-minutes": 60, "runs-on": "${{ contains(fromJSON('"
+    And service-needs runs on CI_RUNS_ON where it allows "my-runners, ubuntu-latest", else on "my-runners"
     And the file ".github/workflows/service-needs.yml" includes "service-needs.claude-dispatch is true"
 
   Scenario: An edited caller fails the check

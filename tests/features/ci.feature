@@ -1173,6 +1173,51 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
       | Node     | {"gates": "my-runners"}         | runs-on names gates; it takes default     |
       | Rust     | {"test": "my-runners"}          | whose runners its os-matrix input gives   |
 
+  # CI_RUNS_ON, an organization's or the repository's variable, moves the jobs
+  # on runs-on's default when the run starts, among GitHub's runners and the
+  # labels runs-on names; a job runs-on names itself stays where it is.
+
+  Scenario: The plan lets CI_RUNS_ON move the jobs on the default, among the labels it allows
+    Given a Node repository whose ci block is '{"runs-on": {"default": "my-runners", "test": "my-runners", "review": "big-runners"}}'
+    When I run pubrules "sync"
+    Then it succeeds
+    And the plan lets CI_RUNS_ON move "tested", "audit" and "passed" among "big-runners, my-runners, ubuntu-latest"
+    And the plan does not let CI_RUNS_ON move "test" or "review"
+
+  Scenario: Without a default nothing follows CI_RUNS_ON
+    Given a Node repository whose ci block is '{"runs-on": {"test": "my-runners"}}'
+    When I run pubrules "sync"
+    Then it succeeds
+    And the plan lets CI_RUNS_ON move no job
+
+  Scenario Outline: CI_RUNS_ON puts a job on the default where its value is not one runs-on allows
+    Given a Node repository whose ci block is '{"runs-on": "my-runners"}'
+    When I run pubrules "sync"
+    And the "audit" job starts with CI_RUNS_ON "<value>"
+    Then the job runs on "<runner>"
+
+    Examples:
+      | value         | runner        |
+      | ubuntu-latest | ubuntu-latest |
+      | my-runners    | my-runners    |
+      | ubuntu-lastest| my-runners    |
+      |               | my-runners    |
+
+  Scenario: A workflow of the repository's own that names the default label literally fails the check
+    Given a Node repository whose ci block is '{"runs-on": "my-runners"}'
+    And the repository's own workflow "deploy.yml" runs on "my-runners"
+    When I run pubrules "sync"
+    And I run pubrules "sync" "--check"
+    Then it fails
+    And stderr mentions "deploy.yml:4 runs on my-runners literally, so CI_RUNS_ON cannot move it"
+
+  Scenario: A literal label marked pinned stays, and passes the check
+    Given a Node repository whose ci block is '{"runs-on": "my-runners"}'
+    And the repository's own workflow "deploy.yml" runs on "my-runners # pinned"
+    When I run pubrules "sync"
+    And I run pubrules "sync" "--check"
+    Then it succeeds
+
   Scenario: Every reusable workflow a job calls takes its runner as an input
     When I read the workflows and actions pubrules ships
     Then every job workflow pubrules calls, but Rust's test, takes runs-on, ubuntu-latest by default

@@ -684,8 +684,12 @@ def sync(root: Path, check: bool) -> int:
         gherkin_lines, gherkin_bad = gherkin(root, config)
         for problem in gherkin_bad:
             print(f"pubrules: {problem}", file=sys.stderr)
+        from .ci import literal_runners  # noqa: PLC0415
+        literal = literal_runners(root, config, {path for path, _ in wanted})
+        for problem in literal:
+            print(f"pubrules: {problem}", file=sys.stderr)
         if (stale or lock_stale or ruff_stale or replaced or actions or unignored or deploy_failed or unreported or renamed
-                or python_bad or gherkin_bad):
+                or python_bad or gherkin_bad or literal):
             return 1
         print(f"in step with pubrules {__version__}")
         for line in gherkin_lines:

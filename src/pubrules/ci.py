@@ -76,6 +76,18 @@ release workflow takes it from pubrel 0.7.0, which installs Rust on a
 runner without it; an older pubrel's runs on GitHub's runners. Without it
 every job runs on ubuntu-latest.
 
+The jobs on "default" (every job, for a single label) follow the GitHub
+variable CI_RUNS_ON when the run starts, an organization's or the
+repository's: when it holds "ubuntu-latest" or one of the labels runs-on
+names, they run there; any other value, or none, leaves them on the
+default. A job runs-on names itself stays where it is named. So an
+organization moves its repositories between its own runners and GitHub's
+by setting one variable, without a sync, and a mistyped one moves nothing.
+A workflow of the repository's own that names the default label literally
+as its `runs-on` fails `sync --check`: it takes the same expression
+(`pubrules sync --check` prints it), or ends the line with `# pinned` to
+stay on that label.
+
 With pubrules.json's `"pubtest": {"cassettes": true}`, every job that runs
 the suite (Node's test and browser, Python's functional and browser, Rust's
 functional, a service's or content repository's tests) checks out the
@@ -601,6 +613,85 @@ def runner(ci: dict[str, Any], name: str) -> str | None:
     return ci["runs-on"].get(name, ci["runs-on"].get("default"))
 
 
+# The GitHub variable that moves the jobs on runs-on's default, read when
+# the run starts: an organization's, or the repository's.
+VARIABLE = "CI_RUNS_ON"
+# The label a job falls back to without runs-on, and the one CI_RUNS_ON may
+# always name besides runs-on's own.
+GITHUB_RUNNER = "ubuntu-latest"
+
+
+def allowed(given: dict[str, str]) -> list[str]:
+    """The labels CI_RUNS_ON may name: GitHub's and those runs-on names."""
+    return sorted({GITHUB_RUNNER, *given.values()})
+
+
+def follows(given: dict[str, str], name: str) -> bool:
+    """Whether job `name` is on runs-on's default, so CI_RUNS_ON moves it."""
+    return name not in given and "default" in given
+
+
+def switched(label: str, allow: list[str]) -> str:
+    """The runs-on expression of a job on the default label `label`: the
+    CI_RUNS_ON variable where it names one of `allow`, else `label`."""
+    listed = json.dumps(allow, separators=(",", ":"))
+    return (f"${{{{ contains(fromJSON('{listed}'), vars.{VARIABLE}) && vars.{VARIABLE} "
+            f"|| '{label}' }}}}")
+
+
+# A `runs-on:` naming one label literally, as a job's key or in a `with:`.
+LITERAL = re.compile(r"""\bruns-on\s*:\s*["']?(?P<label>[A-Za-z0-9][A-Za-z0-9_.-]*)["']?\s*(?=[,}#]|$)""")
+PINNED = re.compile(r"#\s*pinned\b")
+
+
+def literal_runners(root: Path, config: dict[str, Any], managed: set[str]) -> list[str]:
+    """Where a workflow pubrules does not write runs on the ci block's
+    default label literally, so CI_RUNS_ON would leave it behind: each as
+    a problem that says what to write instead. `# pinned` on the line keeps
+    one there on purpose."""
+    ci = config.get("ci") or {}
+    value = ci.get("runs-on") if isinstance(ci, dict) else None
+    label = value if isinstance(value, str) else (value.get("default") if isinstance(value, dict) else None)
+    expression = default_switch(config)
+    if not isinstance(label, str) or label == GITHUB_RUNNER or expression is None:
+        return []
+    out = []
+    folder = root / ".github" / "workflows"
+    for path in sorted([*folder.glob("*.yml"), *folder.glob("*.yaml")]) if folder.is_dir() else []:
+        rel = path.relative_to(root).as_posix()
+        if rel in managed:
+            continue
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if PINNED.search(line):
+                continue
+            for m in LITERAL.finditer(line):
+                if m["label"] == label:
+                    out.append(f"{rel}:{number} runs on {label} literally, so {VARIABLE} cannot move it: "
+                               f"write `runs-on: {expression}`, or end the line with `# pinned` to keep it there")
+    return out
+
+
+def placed(ci: dict[str, Any], name: str) -> str | None:
+    """What job `name` of ci.yml itself runs on: its own label, the switch
+    of the default where it is on it, or None without runs-on."""
+    given = ci["runs-on"]
+    if follows(given, name):
+        return switched(given["default"], allowed(given))
+    return given.get(name)
+
+
+def default_switch(config: dict[str, Any]) -> str | None:
+    """The runs-on of a workflow on the ci block's default label, as the
+    managed workflows besides ci.yml (service-needs, make-public) write it:
+    the switch of that default, or None when runs-on names none."""
+    ci = config.get("ci") or {}
+    value = ci.get("runs-on")
+    given = {"default": value} if isinstance(value, str) else (value if isinstance(value, dict) else {})
+    if not isinstance(given.get("default"), str):
+        return None
+    return switched(given["default"], allowed({k: v for k, v in given.items() if isinstance(v, str)}))
+
+
 def tools(given: dict[str, Any]) -> list[dict[str, str]]:
     """The ci block's `tools`, checked; each is a crate, a git and a tag."""
     listed = given.get("tools", [])
@@ -744,9 +835,13 @@ def plan_of(ci: dict[str, Any]) -> dict[str, Any]:
                 if "required" in table[name].internal}
     runners = {name: label for name in ("tested", *ci["jobs"], "passed")
                if not (name in table and table[name].matrix) and (label := runner(ci, name))}
+    # The jobs on the default, which CI_RUNS_ON moves among `allow`.
+    moved = [name for name in runners if follows(ci["runs-on"], name)]
+    switch = {"jobs": moved, "allow": allowed(ci["runs-on"])} if moved else None
     return {"on": {github: on[event] for event in EVENTS if event in on for github in GITHUB[event]},
             **({"required": required} if required else {}),
-            **({"runs-on": runners} if runners else {})}
+            **({"runs-on": runners} if runners else {}),
+            **({"switch": switch} if switch else {})}
 
 
 def ci_inputs(ci: dict[str, Any]) -> dict[str, Any]:
@@ -851,7 +946,7 @@ def ci_workflow(ci: dict[str, Any]) -> str:
 def runs_with(ci: dict[str, Any], name: str) -> dict[str, str]:
     """The `runs-on` input of a job ci.yml calls, where the ci block gives
     it a runner; nothing else, so the job keeps its default."""
-    label = runner(ci, name)
+    label = placed(ci, name)
     return {"runs-on": label} if label else {}
 
 
@@ -873,7 +968,7 @@ def site_job(ci: dict[str, Any]) -> str:
             "  # would fail to deploy fails the pull request. It deploys nothing.\n"
             f"  site:\n    name: ci / site\n"
             "    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'\n"
-            f"    runs-on: {runner(ci, 'site') or 'ubuntu-latest'}\n    steps:\n"
+            f"    runs-on: {placed(ci, 'site') or GITHUB_RUNNER}\n    steps:\n"
             f"      - uses: {CHECKOUT}\n"
             + (f"      - run: {json.dumps(build)}\n" if build else "")
             + f"      - uses: {s['uses']}\n"
@@ -888,6 +983,15 @@ ENTRY_HEADER = ("# Written by `python -m pubrules.ci` from the job table in src/
                 "# and the inputs of the job workflows it calls. Do not edit: change those\n"
                 "# and run it again.\n")
 ON = "fromJSON(inputs.plan).on[github.event_name]"
+
+
+def entry_runner(name: str) -> str:
+    """The runs-on an entry gives job `name`: CI_RUNS_ON where the plan's
+    switch moves the job and allows the variable's value, else the label
+    the plan names, else ubuntu-latest."""
+    switch = "fromJSON(inputs.plan).switch"
+    return (f"${{{{ (contains({switch}.jobs, '{name}') && contains({switch}.allow, vars.{VARIABLE}) "
+            f"&& vars.{VARIABLE}) || fromJSON(inputs.plan).runs-on.{name} || '{GITHUB_RUNNER}' }}}}")
 
 
 def scalar(value: Any) -> str:
@@ -963,7 +1067,7 @@ def entry(kind: str, declared: dict[str, dict[str, dict[str, dict[str, Any]]]]) 
         "    uses: ./.github/workflows/job-tested.yml\n"
         "    with:\n"
         f"      workflow: {PATH}\n"
-        "      runs-on: ${{ fromJSON(inputs.plan).runs-on.tested || 'ubuntu-latest' }}\n"
+        f"      runs-on: {entry_runner('tested')}\n"
         "    permissions:\n      actions: read\n      contents: read\n")
     for name, job in table.items():
         on = f"{ON}.{name}"
@@ -990,7 +1094,7 @@ def entry(kind: str, declared: dict[str, dict[str, dict[str, dict[str, Any]]]]) 
             elif i == "coverage-run":
                 given[i] = f"${{{{ {on} == '{SCAN}' && needs.tested.outputs.run-id || '' }}}}"
         if not job.matrix:
-            given["runs-on"] = f"${{{{ fromJSON(inputs.plan).runs-on.{name} || 'ubuntu-latest' }}}}"
+            given["runs-on"] = entry_runner(name)
         if given:
             out.append("    with:\n" + "".join(f"      {k}: {v}\n" for k, v in given.items()))
         own_secrets = declared[job.workflow].get("secrets", {})
@@ -1013,7 +1117,7 @@ def entry(kind: str, declared: dict[str, dict[str, dict[str, dict[str, Any]]]]) 
         "  # waited for (`before`) succeeded or was skipped.\n"
         "  passed:\n    if: always()\n"
         f"    needs: [{', '.join(names)}]\n"
-        "    runs-on: ${{ fromJSON(inputs.plan).runs-on.passed || 'ubuntu-latest' }}\n"
+        f"    runs-on: {entry_runner('passed')}\n"
         "    permissions: {}\n"
         "    steps:\n"
         "      - run: |\n"

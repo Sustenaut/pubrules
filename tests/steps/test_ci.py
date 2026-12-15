@@ -1293,13 +1293,73 @@ def entries_runners(shipped):
     for kind, name in ci.ENTRY.items():
         data = yaml.safe_load(shipped["workflows"][name])
         for job_name, job in data["jobs"].items():
-            wanted = f"${{{{ fromJSON(inputs.plan).runs-on.{job_name} || 'ubuntu-latest' }}}}"
+            wanted = ci.entry_runner(job_name)
             if job_name == "passed":
                 assert job["runs-on"] == wanted, name
             elif job_name in ci.JOBS[kind] and ci.JOBS[kind][job_name].matrix:
                 assert "runs-on" not in job.get("with", {}), (name, job_name)
             else:
                 assert job["with"]["runs-on"] == wanted, (name, job_name)
+
+
+# CI_RUNS_ON: the switch the plan gives the entry.
+
+def _names(text):
+    return [n.strip().strip('"') for n in re.split(r",| and | or ", text) if n.strip()]
+
+
+@then(parsers.re(r'the plan lets CI_RUNS_ON move (?P<jobs>.+) among "(?P<allow>[^"]+)"'))
+def plan_switches(repo, jobs, allow):
+    switch = the_plan(calling(repo))["switch"]
+    for name in _names(jobs):
+        assert name in switch["jobs"], (name, switch)
+    assert switch["allow"] == [a.strip() for a in allow.split(",")], switch
+
+
+@then(parsers.re(r'the plan does not let CI_RUNS_ON move (?P<jobs>.+)$'))
+def plan_keeps(repo, jobs):
+    switch = the_plan(calling(repo))["switch"]
+    for name in _names(jobs):
+        assert name not in switch["jobs"], (name, switch)
+
+
+@then("the plan lets CI_RUNS_ON move no job")
+def plan_no_switch(repo):
+    assert "switch" not in the_plan(calling(repo))
+
+
+def _evaluate(expression, plan, variable):
+    """GitHub's reading of the entry's runs-on expression, for the forms it
+    takes: (contains(A, 'x') && contains(B, vars.V) && vars.V) || L || 'd'."""
+    m = re.fullmatch(r"\$\{\{ \(contains\(fromJSON\(inputs\.plan\)\.switch\.jobs, '(?P<job>[\w-]+)'\) "
+                     r"&& contains\(fromJSON\(inputs\.plan\)\.switch\.allow, vars\.CI_RUNS_ON\) "
+                     r"&& vars\.CI_RUNS_ON\) \|\| fromJSON\(inputs\.plan\)\.runs-on\.(?P<same>[\w-]+) "
+                     r"\|\| 'ubuntu-latest' \}\}", expression)
+    assert m and m["job"] == m["same"], expression
+    switch = plan.get("switch") or {}
+    if m["job"] in switch.get("jobs", []) and variable in switch.get("allow", []) and variable:
+        return variable
+    return plan.get("runs-on", {}).get(m["job"]) or "ubuntu-latest"
+
+
+@when(parsers.parse('the "{job}" job starts with CI_RUNS_ON "{value}"'), target_fixture="started")
+@when(parsers.parse('the "{job}" job starts with CI_RUNS_ON ""'), target_fixture="started")
+def job_starts(repo, job, value=""):
+    entry = yaml.safe_load((Path(ci.__file__).parents[2] / ".github" / "workflows" / entry_name(repo)).read_text())
+    return _evaluate(entry["jobs"][job]["with"]["runs-on"], the_plan(calling(repo)), value.strip())
+
+
+@then(parsers.parse('the job runs on "{runner}"'))
+def job_ran_on(started, runner):
+    assert started == runner, started
+
+
+@given(parsers.parse('the repository\'s own workflow "{name}" runs on "{label}"'))
+def own_workflow(repo, name, label):
+    path = repo / ".github" / "workflows" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"on: {{ push: {{ branches: [main] }} }}\njobs:\n  deploy:\n    runs-on: {label}\n"
+                    "    steps:\n      - run: make deploy\n")
 
 
 # The scan, and pubtest's data repository.
