@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "`pubrules audit prepare` carries a judged rule's verdict from the last release's accepted report when neither the rule's words nor what it depends on changed: standard.json gives each judged rule a `scope` and a `text_sha256`, the report ends in a scopes block with their hashes, a rule judged per file is marked again only for the files that changed, and a release that only moves dependencies carries every rule. `pubrules audit --check` refuses a report whose judged rules' scopes changed after the commit it audited, naming the rule and file; `audit prepare --rescope` records the tree once a person has judged the change."
-}
