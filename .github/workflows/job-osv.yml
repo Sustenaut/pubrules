@@ -29,7 +29,9 @@ jobs:
             git ls-files '*requirements.lock' | sed 's/^/--lockfile=requirements.txt:/'
             echo EOF
           } >> "$GITHUB_OUTPUT"
-          git ls-files '*Cargo.lock' '*package-lock.json' '*requirements.lock' | grep -q . \
+          # Listed whole before the test: `git ls-files | grep -q .` under pipefail fails when
+          # grep stops at the first line and git, still writing, dies of SIGPIPE.
+          [ -n "$(git ls-files '*Cargo.lock' '*package-lock.json' '*requirements.lock')" ] \
             && echo "found=true" >> "$GITHUB_OUTPUT" \
             || echo "::notice::No lockfile is committed, so OSV-Scanner has nothing to scan."
       - if: steps.locks.outputs.found == 'true'
