@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.59.0 is released as v0.59.0 from commit dfff4f2f07963a015fbb80b9bff51961fd0aa61b.",
+      "content": "pubrules 0.59.1 is released as v0.59.1 from commit 90ac38d028d40f82574b1847ee2be60f83e8e816.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.59.0",
+            "0.59.1",
             "pubrules --version",
-            "pubrules 0.59.0",
-            "v0.59.0",
-            "dfff4f2f07963a015fbb80b9bff51961fd0aa61b"
+            "pubrules 0.59.1",
+            "v0.59.1",
+            "90ac38d028d40f82574b1847ee2be60f83e8e816"
           ]
         ]
       },
-      "scope": "the published release v0.59.0 of pubrules",
+      "scope": "the published release v0.59.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "dfff4f2f07963a015fbb80b9bff51961fd0aa61b"
+          "revision": "90ac38d028d40f82574b1847ee2be60f83e8e816"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.59.0 was released on 2026-12-14 from commit dfff4f2f07963a015fbb80b9bff51961fd0aa61b with these changes.",
+      "content": "pubrules 0.59.1 was released on 2026-12-15 from commit 90ac38d028d40f82574b1847ee2be60f83e8e816 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,24 +57,24 @@
         ],
         "rows": [
           [
-            "changed",
-            "protect turns on the dependency graph and Dependabot alerts on private repositories too (they are free on every plan), and leaves an archived repository alone; secret scanning still only on public ones."
+            "added",
+            "The jobs on ci.runs-on's default follow the GitHub variable CI_RUNS_ON (an organization's or the repository's) when a run starts, where it names ubuntu-latest or a label runs-on names, so one variable moves a repository between its own runners and GitHub's without a sync; a job runs-on names itself stays put, and any other value leaves the default. The site check, service-needs, make-public and pubrel's release follow it too, and `sync --check` fails on a workflow of the repository's own that names a runner other than GitHub's literally (`# pinned` keeps one there)."
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.59.0 of pubrules",
+      "scope": "the published release v0.59.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "dfff4f2f07963a015fbb80b9bff51961fd0aa61b"
+          "revision": "90ac38d028d40f82574b1847ee2be60f83e8e816"
         }
       ]
     }
   },
-  "created": "2026-12-14T00:00:00Z",
+  "created": "2026-12-15T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
