@@ -8,6 +8,9 @@ Feature: A release's audit carries the verdicts nothing has changed under
   that changed. `pubrules audit --check` hashes the tree again, and refuses a
   report whose judged rules' scopes changed after the commit it audited.
 
+  Background:
+    Given crates.io has none of the crates the Related rows name
+
   Scenario: A release that only moves dependencies carries every judged rule
     Given the tool "demo-tool" released as "v0.1.0" with its audit accepted
     And since then only versions moved: its own, a workflow pin and a test lock

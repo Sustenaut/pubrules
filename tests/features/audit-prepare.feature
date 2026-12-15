@@ -5,6 +5,9 @@ Feature: pubrules audit prepare writes the audit with every machine-decidable ru
   and line, and each rule that needs judgement marked [needs review], so
   the report cannot pass the check until a person has judged them.
 
+  Background:
+    Given crates.io has none of the crates the Related rows name
+
   Scenario: The report's header names the release, the standard, and the commit audited
     Given the crate "library" released as "v0.1.0" and changed since, with pubrel giving "0.1.1"
     When I run pubrules "audit" "prepare" "--package" "demo" "--quick"

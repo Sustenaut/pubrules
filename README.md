@@ -739,7 +739,14 @@ machine can decide, and leaves the rest for a person:
   - public error enums that are not `#[non_exhaustive]`;
   - crate-root sections that are missing or out of order, and
     features, MSRV and versioning against `Cargo.toml` and `release.json`;
-  - each "Related crates" row's version against `Cargo.lock`;
+  - each "Related crates" (or tools) row's version against `Cargo.lock`,
+    and against the newest release crates.io has, asked through
+    integrations' `crates-io.publish` with no token. A newer release is
+    worth considering, with both versions and the day it was asked; it is
+    asked again each release, never carried. A row crates.io has no crate
+    for keeps its version for a person. When crates.io cannot be asked, or
+    refuses, the rule is left for review with why, never carried, and the
+    run still succeeds;
   - the README's sections, the `Cargo.toml` metadata, and unanchored
     `include` patterns;
   - each tool `SECURITY.md` names, against the workflows that run it and
@@ -774,7 +781,8 @@ is written over only with `--force`, since it may hold a review.
 judged rule a `scope`, what its verdict depends on, and a `text_sha256` of
 its words; `src/pubrules/standard.py` lists the parts a scope is made of and
 how each is normalised. Examples: §9.8 Related tools depends on the README's
-Related section and on whether each row's version still covers Cargo.lock;
+Related section and on whether each row's version still covers Cargo.lock,
+not on crates.io's newest releases, so a release there makes no report stale;
 §7.1 on `SECURITY.md`, the workflows, release.json's security checks and the
 dependencies' names; §9.1, §9.3 and §9.5 on the usage text in the sources
 (the `USAGE` or `HELP` constants, read without a build) and the README's

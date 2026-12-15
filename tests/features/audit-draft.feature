@@ -6,7 +6,8 @@ Feature: pubrules audit draft has Claude draft the rules left for review
   machine, so nothing reaches the network.
 
   Background:
-    Given the crate "library" released as "v0.1.0" and changed since, with pubrel giving "0.1.1"
+    Given crates.io has none of the crates the Related rows name
+    And the crate "library" released as "v0.1.0" and changed since, with pubrel giving "0.1.1"
     And the audit of "demo" has been prepared
     And a fake Claude API that drafts every rule it is sent
 
