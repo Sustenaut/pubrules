@@ -35,6 +35,11 @@ Feature: A command-line argument cannot reach outside the repository
     When pubrules records "Tidied" as a row in the category "tidied"
     Then it stops with "pubrel has no category 'tidied'"
 
+  Scenario: record's --category names a pubrel category or is refused
+    When I run pubrules "record" "--category" "tidied" "Tidied"
+    Then it fails
+    And stderr mentions "pubrel has no category 'tidied'"
+
   Scenario: A tool's version is the first x.y.z it prints
     When pubrules reads the version of "python3"
     Then it is three numbers

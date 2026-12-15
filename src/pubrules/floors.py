@@ -293,20 +293,43 @@ def next_major(version: str) -> str:
     return f"0.{numbers[1] + 1}.0" if numbers[0] == 0 else f"{numbers[0] + 1}.0.0"
 
 
-def npm_range(ranges: list[dict]) -> str:
+def major_of(version: str) -> str:
+    """The first release of `version`'s major (0.x: of its minor), as npm reads majors."""
+    numbers = key(version)[0]
+    return f"0.{numbers[1]}.0" if numbers[0] == 0 else f"{numbers[0]}.0.0"
+
+
+def npm_range(ranges: list[dict], since: str = "0") -> str:
+    """The ranges as npm comparators, cut to start no earlier than `since`."""
     parts = []
     for r in ranges:
         start = r.get("introduced", "0")
-        end = f"<{r['fixed']}" if "fixed" in r else f"<={r['last_affected']}"
+        if since != "0" and (start == "0" or key(start) < key(since)):
+            start = since
+        end_at = r["fixed"] if "fixed" in r else r["last_affected"]
+        if start != "0" and (key(end_at) < key(start) or ("fixed" in r and key(end_at) == key(start))):
+            continue
+        end = f"<{end_at}" if "fixed" in r else f"<={end_at}"
         parts.append(end if start == "0" else f">={start} {end}")
     return " || ".join(parts)
 
 
-def npm_override(floor: dict) -> tuple[str, str]:
-    """The overrides entry for a floor: only the affected copies move, to the
-    floor or later within its major."""
+def npm_override(floor: dict) -> tuple[str, str] | None:
+    """The overrides entry for a floor: only the affected copies of the floor's
+    own major move, to the floor or later within it. A copy of an older major is
+    never overridden across the major: nothing runs its dependent's tests against
+    the new contract, so the dependent must move (`across_major`). None when no
+    affected range reaches the floor's major."""
     ranges = [r for a in floor["advisories"] for r in a["affected"]]
-    return (f"{floor['package']}@{npm_range(ranges)}", f">={floor['min']} <{next_major(floor['min'])}")
+    reach = npm_range(ranges, major_of(floor["min"]))
+    if not reach:
+        return None
+    return (f"{floor['package']}@{reach}", f">={floor['min']} <{next_major(floor['min'])}")
+
+
+def across_major(b: Below) -> bool:
+    """Whether a copy below a floor is of an older major than the floor's."""
+    return key(b.copy.version) < key(major_of(b.floor["min"]))
 
 
 def ours(name: str, packages: set[str]) -> bool:
@@ -359,14 +382,21 @@ def raise_crates(root: Path, found: list[Below], out: list[str], left: list[str]
                                 f"(`cargo vet diff` or `cargo vet certify`; the nightly writes none)")
 
 
-def raise_npm(root: Path, floors: list[dict], found: list[Below], out: list[str]) -> None:
+def raise_npm(root: Path, floors: list[dict], found: list[Below], out: list[str],
+              left: list[str]) -> None:
     manifest = root / "package.json"
     if not manifest.is_file():
         return
+    for b in found:
+        if across_major(b):
+            left.append(f"{b.copy.package} {b.copy.version} at {b.copy.where}: needs a requirement change "
+                        f"(its fix is only in {major_of(b.floor['min'])} and later, a newer major; "
+                        f"the package that depends on it must move, since no override crosses a major)")
     config = json.loads(manifest.read_text(encoding="utf-8"))
     overrides = config.get("overrides", {})
-    wanted = dict(npm_override(f) for f in floors if f["ecosystem"] == "npm"
-                  and any(b.floor is f for b in found))
+    wanted = dict(e for f in floors if f["ecosystem"] == "npm"
+                  and any(b.floor is f and not across_major(b) for b in found)
+                  for e in [npm_override(f)] if e)
     # pubrules' own entries for floors no copy needs any more go; a person's stay.
     packages = npm_packages(root / FILE) | {f["package"] for f in floors if f["ecosystem"] == "npm"}
     kept = {k: v for k, v in overrides.items() if not (ours(k, packages) and k not in wanted)}
@@ -423,7 +453,7 @@ def apply(root: Path, path: Path) -> tuple[list[str], list[str]]:
     out: list[str] = []
     left: list[str] = []
     raise_crates(root, [b for b in found if b.copy.ecosystem == "crates"], out, left)
-    raise_npm(root, floors, [b for b in found if b.copy.ecosystem == "npm"], out)
+    raise_npm(root, floors, [b for b in found if b.copy.ecosystem == "npm"], out, left)
     raise_python(root, floors, [b for b in found if b.copy.ecosystem == "pypi"], out)
     for b in below(root, floors):
         line = f"{b.copy.package} {b.copy.version} in {b.copy.lock}"
