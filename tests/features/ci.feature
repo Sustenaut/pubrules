@@ -84,8 +84,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     When I run pubrules "sync"
     Then ci runs on "pull_request, merge_group, push, schedule, workflow_dispatch"
     And on "pull_request" ci runs the jobs "gates, test, functional, audit, osv, review, sonar, passed, release"
-    And on "merge_group" ci runs the jobs "gates, test, functional, msrv, fuzz, cross, audit, osv, passed, release"
-    And on "merge_group" every job runs whatever an earlier run passed
+    And on "merge_group" ci runs the jobs "tested, gates, test, functional, msrv, fuzz, cross, audit, osv, passed, release"
+    And on "merge_group" the jobs the pull request ran run only when no earlier run passed the commit's tree
+    And on "merge_group" the jobs "msrv, fuzz, cross" run whatever an earlier run passed
 
   Scenario: Without the queue event, a Rust crate's pull requests run the heavy jobs, in the queue too
     Given a Rust repository whose ci block is '{"events": ["pr", "main", "nightly"]}'
@@ -196,7 +197,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     When I run pubrules "sync"
     Then it succeeds
     And on "pull_request" ci runs the jobs "gates, test, functional, audit, osv, review, sonar, passed, release"
-    And on "merge_group" ci runs the jobs "gates, test, functional, msrv, fuzz, cross, audit, osv, passed, release"
+    And on "merge_group" ci runs the jobs "tested, gates, test, functional, msrv, fuzz, cross, audit, osv, passed, release"
     And on "push" ci runs the jobs "tested, gates, test, functional, msrv, fuzz, cross, audit, osv, sonar, passed, release"
     And on "schedule" ci runs the jobs "gates, test, functional, msrv, fuzz, cross, audit, osv, toolchains, sonar, passed"
     And on "pull_request" every job runs whatever an earlier run passed
@@ -214,12 +215,12 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     Given a Rust repository whose ci block is '{}'
     And pubrules.json excepts "RS-VER-02"
     When I run pubrules "sync"
-    Then on "merge_group" ci runs the jobs "gates, test, functional, fuzz, cross, audit, osv, passed, release"
+    Then on "merge_group" ci runs the jobs "tested, gates, test, functional, fuzz, cross, audit, osv, passed, release"
 
   Scenario: No cross-targets drops the cross job
     Given a Rust repository whose ci block is '{"with": {"cross-targets": "[]"}}'
     When I run pubrules "sync"
-    Then on "merge_group" ci runs the jobs "gates, test, functional, msrv, fuzz, audit, osv, passed, release"
+    Then on "merge_group" ci runs the jobs "tested, gates, test, functional, msrv, fuzz, audit, osv, passed, release"
 
   Scenario: pubrel's own CI calls its release workflow from the checkout
     Given a Rust repository whose ci block is '{"release": {"uses": "local"}}'
