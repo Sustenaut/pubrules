@@ -18,6 +18,15 @@
 # merged together, a commit pushed some other way) `tested` is "false",
 # and every job runs as it would without this.
 #
+# The same goes for a commit that differs from a tested tree on main only in
+# files no test reads (`nocode`, from the plan: audit reports, docs, the
+# changelog and its fragments). The diff from the merge base must list only
+# such files, none of them named by any file of the commit that is not
+# itself non-code (an include_str!, a test reading a doc), and the merge
+# base's tree must have a passing run whose coverage is still there. Then
+# `tested` is "true" and `run-id` names that run: the plan skips the tests
+# on it, and the scan, the gates and the release run as they always do.
+#
 # One job of the CI `pubrules sync` writes from the ci block of pubrules.json
 # (src/pubrules/ci.py). The caller grants it actions: read.
 name: job-tested
@@ -27,6 +36,7 @@ on:
     inputs:
       runs-on: { type: string, default: ubuntu-latest, description: "The runner label the job runs on, from pubrules.json's ci.runs-on: a self-hosted runner scale set, or GitHub's ubuntu-latest." }
       workflow: { type: string, default: .github/workflows/ci.yml, description: "The workflow whose earlier runs to look for, by its path." }
+      nocode: { type: string, default: '[]', description: "The globs of files no test reads, as JSON, from the plan: a commit that changes only these takes the tests of the merge base's run." }
     outputs:
       tested: { value: '${{ jobs.tested.outputs.tested }}', description: '"true" when an earlier run passed on this commit''s tree.' }
       run-id: { value: '${{ jobs.tested.outputs.run-id }}', description: "That run, when tested." }
@@ -38,36 +48,68 @@ jobs:
       tested: ${{ steps.earlier.outputs.tested }}
       run-id: ${{ steps.earlier.outputs.run-id }}
     steps:
+      - if: inputs.nocode != '[]'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - id: earlier
         run: |
           untested() { echo "$1: every job runs."; echo tested=false >> "$GITHUB_OUTPUT"; exit 0; }
-          [ "$EVENT" != pull_request ] || untested "A pull request's own run"
-          tree=$(gh api "repos/$REPO/git/commits/$SHA" --jq .tree.sha)
-          # The workflow's latest successful runs on pull requests and in the queue.
-          runs=$(gh api "repos/$REPO/actions/workflows/${WORKFLOW##*/}/runs?status=success&per_page=30" \
-            --jq ".workflow_runs[] | select((.event == \"pull_request\" or .event == \"merge_group\")
-                  and .id != $RUN_ID) | \"\(.id) \(.head_sha)\"")
-          while read -r run sha; do
-            [ -n "$run" ] || continue
-            [ "$(gh api "repos/$REPO/git/commits/$sha" --jq .tree.sha)" = "$tree" ] || continue
-            # A run that took its tests from another names it; that one ran them.
-            job=$(gh api "repos/$REPO/actions/runs/$run/jobs?per_page=100" \
-              --jq '[.jobs[] | select(.name == "ci / tested / tested" and .conclusion == "success")][0].id // empty')
-            if [ -n "$job" ]; then
-              from=$(gh api "repos/$REPO/check-runs/$job/annotations" --jq '.[].message' \
-                | sed -n 's/.*[Ii]n run \([0-9][0-9]*\).*/\1/p;T;q')
-              run=${from:-$run}
-            fi
-            # Its coverage must still be there: kept a day, then expired, then gone from the list.
-            live=$(gh api "repos/$REPO/actions/runs/$run/artifacts?per_page=100" \
-              --jq '[.artifacts[] | select(.name | startswith("coverage"))] as $c
-                    | if ($c | length) > 0 and all($c[]; .expired | not) then "yes" else "no" end')
-            [ "$live" = yes ] || continue
-            echo "::notice::This commit's tree was tested in run $run of $WORKFLOW, so this run tests nothing it tested: the scan reads its coverage."
-            { echo tested=true; echo "run-id=$run"; } >> "$GITHUB_OUTPUT"
-            exit 0
-          done <<< "$runs"
-          untested "No successful run of $WORKFLOW tested this commit's tree"
+          # The latest successful run of the workflow on a commit with tree $1 (in the events
+          # $2, a jq list) whose coverage is still there: says so and stops, or returns 1.
+          earlier() {
+            local runs run sha job from live
+            runs=$(gh api "repos/$REPO/actions/workflows/${WORKFLOW##*/}/runs?status=success&per_page=30" \
+              --jq ".workflow_runs[] | select(.event | IN($2)) | select(.id != $RUN_ID) | \"\(.id) \(.head_sha)\"")
+            while read -r run sha; do
+              [ -n "$run" ] || continue
+              [ "$(gh api "repos/$REPO/git/commits/$sha" --jq .tree.sha)" = "$1" ] || continue
+              # A run that took its tests from another names it; that one ran them.
+              job=$(gh api "repos/$REPO/actions/runs/$run/jobs?per_page=100" \
+                --jq '[.jobs[] | select(.name == "ci / tested / tested" and .conclusion == "success")][0].id // empty')
+              if [ -n "$job" ]; then
+                from=$(gh api "repos/$REPO/check-runs/$job/annotations" --jq '.[].message' \
+                  | sed -n 's/.*[Ii]n run \([0-9][0-9]*\).*/\1/p;T;q')
+                run=${from:-$run}
+              fi
+              # Its coverage must still be there: kept a day, then expired, then gone from the list.
+              live=$(gh api "repos/$REPO/actions/runs/$run/artifacts?per_page=100" \
+                --jq '[.artifacts[] | select(.name | startswith("coverage"))] as $c
+                      | if ($c | length) > 0 and all($c[]; .expired | not) then "yes" else "no" end')
+              [ "$live" = yes ] || continue
+              echo "::notice::$3 tested in run $run of $WORKFLOW, so this run tests nothing it tested: the scan reads its coverage."
+              { echo tested=true; echo "run-id=$run"; } >> "$GITHUB_OUTPUT"
+              exit 0
+            done <<< "$runs"
+            return 1
+          }
+          if [ "$EVENT" != pull_request ]; then
+            tree=$(gh api "repos/$REPO/git/commits/$SHA" --jq .tree.sha)
+            earlier "$tree" '"pull_request", "merge_group"' "This commit's tree was" || true
+          fi
+          # Only non-code files changed since a tree main tested.
+          globs=$(jq -r '.[]' <<< "$NOCODE")
+          [ -n "$globs" ] || untested "No successful run of $WORKFLOW tested this commit's tree"
+          main=$(gh api "repos/$REPO" --jq .default_branch)
+          base=$(gh api "repos/$REPO/compare/$main...$SHA" --jq .merge_base_commit.sha)
+          [ "$(gh api "repos/$REPO/compare/$main...$SHA" --jq '.files | length')" -lt 300 ] \
+            || untested "The change lists 300 files or more"
+          files=$(gh api "repos/$REPO/compare/$main...$SHA" --jq '.files[] | .filename, (.previous_filename // empty)')
+          [ -n "$files" ] || untested "No file changed since main"
+          nocode() { local g; for g in $globs; do [[ $1 == $g ]] && return 0; done; return 1; }
+          patterns=()
+          while read -r f; do
+            nocode "$f" || untested "$f is not a non-code file"
+            patterns+=(-e "$f")
+            [[ $f != */* ]] || patterns+=(-e "${f%/*}/")
+          done <<< "$files"
+          excludes=(); for g in $globs; do excludes+=(":(exclude,glob)$g"); done
+          if git grep -qF "${patterns[@]}" -- . "${excludes[@]}"; then
+            untested "A file of the commit names a changed non-code file"
+          fi
+          earlier "$(gh api "repos/$REPO/git/commits/$base" --jq .tree.sha)" '"push", "pull_request", "merge_group"' \
+            "This commit differs only in non-code files from a tree that was" || true
+          untested "No successful run of $WORKFLOW tested this commit's tree or the merge base's"
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -75,3 +117,4 @@ jobs:
           EVENT: ${{ github.event_name }}
           RUN_ID: ${{ github.run_id }}
           WORKFLOW: ${{ inputs.workflow }}
+          NOCODE: ${{ inputs.nocode }}

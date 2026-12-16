@@ -12,9 +12,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     When I run pubrules "sync"
     Then it succeeds
     And ci runs on "pull_request, merge_group, push"
-    And on "pull_request" ci runs the jobs "test, audit, osv, review, sonar, passed, release"
+    And on "pull_request" ci runs the jobs "tested, test, audit, osv, review, sonar, passed, release"
     And on "push" ci runs the jobs "tested, test, audit, osv, sonar, passed, release"
-    And on "pull_request" every job runs whatever an earlier run passed
+    And on "pull_request" ci asks whether only non-code files changed since a tested tree, and skips every job but the scan and the release if so
 
   Scenario Outline: Main skips the tests the merge queue already passed on its commit
     Given a <language> repository whose ci block is '{}'
@@ -45,6 +45,26 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
       | Python   |
       | service  |
 
+  Scenario Outline: job-tested takes the tests of the merge base's run for a commit that changes only non-code files
+    Given GitHub holds <runs>
+    And the plan names the non-code files
+    And the commit "queue" changes <changes> since "base"
+    And the commit holds a file that mentions "<mentioned>"
+    When job-tested runs on a <event> of commit "queue"
+    Then it says tested "<tested>", run "<run>"
+
+    Examples:
+      | runs                                                                | changes                       | mentioned     | event        | tested | run |
+      | a push run 11 of commit "base" with tree "B"                        | "audit/pubrel-0.9.5.md"       | nothing.txt   | pull_request | true   | 11  |
+      | a push run 11 of commit "base" with tree "B"                        | "docs/guide.md", "CHANGELOG.md" | nothing.txt | merge_group  | true   | 11  |
+      | a push run 11 of commit "base" with tree "B"                        | "audit/x.md", "src/lib.rs"    | nothing.txt   | pull_request | false  |     |
+      | a push run 11 of commit "base" with tree "B"                        | "README.md"                   | nothing.txt   | pull_request | false  |     |
+      | a push run 11 of commit "base" with tree "B"                        | "docs/guide.md"               | docs/guide.md | pull_request | false  |     |
+      | a push run 11 of commit "base" with tree "B"                        | "docs/guide.md"               | docs/         | pull_request | false  |     |
+      | a push run 11 of commit "base" with tree "B", its artifacts expired | "docs/guide.md"               | nothing.txt   | pull_request | false  |     |
+      | a push run 11 of commit "other" with tree "O"                       | "docs/guide.md"               | nothing.txt   | pull_request | false  |     |
+      | a push run 11 of commit "base" with tree "B", its artifacts gone    | "docs/guide.md"               | nothing.txt   | pull_request | false  |     |
+
   Scenario Outline: job-tested finds the run that tested this commit's tree
     Given GitHub holds <runs>
     When job-tested runs on a <event> of commit "<commit>"
@@ -63,7 +83,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
   Scenario: Main runs a job the merge queue does not, whatever the queue passed
     Given a Node repository whose ci block is '{"jobs": {"osv": {"events": ["main"]}}}'
     When I run pubrules "sync"
-    Then on "pull_request" ci runs the jobs "test, audit, review, sonar, passed, release"
+    Then on "pull_request" ci runs the jobs "tested, test, audit, review, sonar, passed, release"
     And on "push" the "osv" job runs whatever an earlier run passed
 
   Scenario: Without a pull request event there is no queue run, and main tests everything
@@ -83,7 +103,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     Given a Rust repository whose ci block is '{}'
     When I run pubrules "sync"
     Then ci runs on "pull_request, merge_group, push, schedule, workflow_dispatch"
-    And on "pull_request" ci runs the jobs "gates, test, functional, audit, osv, review, sonar, passed, release"
+    And on "pull_request" ci runs the jobs "tested, gates, test, functional, audit, osv, review, sonar, passed, release"
     And on "merge_group" ci runs the jobs "gates, test, functional, msrv, fuzz, cross, audit, osv, passed, release"
     And on "merge_group" every job runs whatever an earlier run passed
 
@@ -91,7 +111,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     Given a Rust repository whose ci block is '{"events": ["pr", "main", "nightly"]}'
     When I run pubrules "sync"
     Then ci runs on "pull_request, merge_group, push, schedule, workflow_dispatch"
-    And on "pull_request" ci runs the jobs "gates, test, functional, msrv, fuzz, cross, audit, osv, review, sonar, passed, release"
+    And on "pull_request" ci runs the jobs "tested, gates, test, functional, msrv, fuzz, cross, audit, osv, review, sonar, passed, release"
     And on "merge_group" ci runs the jobs "tested, gates, test, functional, msrv, fuzz, cross, audit, osv, review, passed, release"
     And on "push" ci first asks whether an earlier run of ci.yml passed the commit's tree
 
@@ -128,12 +148,12 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     Given a Python repository whose ci block is '{"release": false}'
     When I run pubrules "sync"
     Then it succeeds
-    And on "pull_request" ci runs the jobs "functional, audit, osv, review, sonar, passed"
+    And on "pull_request" ci runs the jobs "tested, functional, audit, osv, review, sonar, passed"
 
   Scenario: A browser test adds the browser job, and the scan waits for its coverage
     Given a Node repository whose ci block is '{"with": {"browser-test": "npm run test:browser", "coverage-report": "coverage/"}}'
     When I run pubrules "sync"
-    Then on "pull_request" ci runs the jobs "test, browser, audit, osv, review, sonar, passed, release"
+    Then on "pull_request" ci runs the jobs "tested, test, browser, audit, osv, review, sonar, passed, release"
     And the entry's "sonar" job needs "tested, test, browser"
     And ci gives the entry "browser-test" "npm run test:browser"
     And ci gives the entry "coverage-report" "coverage/"
@@ -195,11 +215,11 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     Given a Rust repository whose ci block is '{}'
     When I run pubrules "sync"
     Then it succeeds
-    And on "pull_request" ci runs the jobs "gates, test, functional, audit, osv, review, sonar, passed, release"
+    And on "pull_request" ci runs the jobs "tested, gates, test, functional, audit, osv, review, sonar, passed, release"
     And on "merge_group" ci runs the jobs "gates, test, functional, msrv, fuzz, cross, audit, osv, passed, release"
     And on "push" ci runs the jobs "tested, gates, test, functional, msrv, fuzz, cross, audit, osv, sonar, passed, release"
     And on "schedule" ci runs the jobs "gates, test, functional, msrv, fuzz, cross, audit, osv, toolchains, sonar, passed"
-    And on "pull_request" every job runs whatever an earlier run passed
+    And on "pull_request" ci asks whether only non-code files changed since a tested tree, and skips every job but the scan and the release if so
     And on "push" every job but tested and the scan runs only when no earlier run passed the commit's tree
     And the plan gives the "gates" job the targets "fmt-check lint doc doc-coverage-check publish-check"
     And the plan gives the "audit" job the targets "deny vet"
@@ -231,7 +251,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     Given a service repository whose ci block is '{"with": {"terraform-dir": ".", "test": "make test"}}'
     When I run pubrules "sync"
     Then it succeeds
-    And on "pull_request" ci runs the jobs "checks, terraform, tests, sonar, passed"
+    And on "pull_request" ci runs the jobs "tested, checks, terraform, tests, sonar, passed"
     And ci has no release
     And ci gives the entry "terraform-dir" "."
 
@@ -278,7 +298,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     And a file "pyproject.toml" holding "tool.ruff.extend = 'pubrules-ruff.toml'"
     When I run pubrules "sync"
     Then it succeeds
-    And on "pull_request" ci runs the jobs "checks, tests, lint, sonar, passed"
+    And on "pull_request" ci runs the jobs "tested, checks, tests, lint, sonar, passed"
     And ci gives the entry "lint" "make lint"
     And ci gives the entry "setup" "make venv"
 
@@ -292,18 +312,18 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     And a file "pyproject.toml" holding "tool = {ruff = {extend = 'pubrules-ruff.toml'}, coverage = {run = {patch = ['subprocess'], parallel = true}}}"
     When I run pubrules "sync"
     Then it succeeds
-    And on "pull_request" ci runs the jobs "functional, lint, audit, osv, review, sonar, passed"
+    And on "pull_request" ci runs the jobs "tested, functional, lint, audit, osv, review, sonar, passed"
     And ci gives the entry "lint" "make lint"
 
   Scenario: Without a lint command there is no lint job
     Given a service repository whose ci block is '{"with": {"test": "make functional"}}'
     When I run pubrules "sync"
-    Then on "pull_request" ci runs the jobs "checks, tests, sonar, passed"
+    Then on "pull_request" ci runs the jobs "tested, checks, tests, sonar, passed"
 
   Scenario: The jobs block narrows a job's events or drops it
     Given a Node repository whose ci block is '{"jobs": {"review": false, "sonar": {"events": ["main"]}}}'
     When I run pubrules "sync"
-    Then on "pull_request" ci runs the jobs "test, audit, osv, passed, release"
+    Then on "pull_request" ci runs the jobs "tested, test, audit, osv, passed, release"
     And on "push" ci runs the jobs "tested, test, audit, osv, sonar, passed, release"
 
   Scenario Outline: The release workflow gets the release app's id from pubrel 0.6.1, its client id from 0.9.0

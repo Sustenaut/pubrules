@@ -46,10 +46,11 @@ jobs:
       plan: |
         {
           "on": {
-            "pull_request": {"functional": "run", "audit": "run", "osv": "run", "review": "run", "sonar": "run"},
+            "pull_request": {"tested": "run", "functional": "untested", "audit": "untested", "osv": "untested", "review": "untested", "sonar": "scan"},
             "merge_group": {"tested": "run", "functional": "untested", "audit": "untested", "osv": "untested"},
             "push": {"tested": "run", "functional": "untested", "audit": "untested", "osv": "untested", "sonar": "scan"}
-          }
+          },
+          "nocode": ["audit/**", "docs/**", "CHANGELOG.md", "corpus/publets/*/unreleased/*.json"]
         }
       sync-check: false
       # The suite replays GitHub from pubrules's own -data repository, which pubtest
