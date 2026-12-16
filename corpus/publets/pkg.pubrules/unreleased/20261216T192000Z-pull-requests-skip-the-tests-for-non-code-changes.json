@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "A pull request that changes only non-code files (`audit/**`, `docs/**`, `CHANGELOG.md` and the `corpus/publets/*/unreleased/*.json` change fragments) skips every job that builds, tests or audits code, and still runs the scan, a service's managed-file checks and the release. `job-tested` takes the tests of a passing run on the merge base's tree, only when the diff from main lists nothing but those paths, no other file of the commit names a changed path (an `include_str!`, a test reading a doc), and that run's coverage is still there; otherwise every job runs as before. Content repositories skip nothing. Run `pubrules sync` to rewrite ci.yml's plan."
-}
