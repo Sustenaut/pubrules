@@ -908,6 +908,14 @@ def plan_of(ci: dict[str, Any]) -> dict[str, Any]:
     # same tree, and never the scan, which SonarQube Cloud refuses there.
     if "pr" in events and "queue" not in events:
         on["queue"] = {"tested": RUN, **{name: UNTESTED for name in on["pr"] if name not in NOT_QUEUED}}
+    # With a queue event of its own, the queue's run skips what the pull
+    # request's run passed on the same tree (the merge commit of a branch
+    # that was up to date has the very tree the pull request tested), and
+    # still runs what the pull request skipped: the heavy jobs.
+    if "pr" in events and "queue" in events:
+        queue = {name: UNTESTED if name in on["pr"] and name not in NOT_QUEUED else RUN
+                 for name in on["queue"]}
+        on["queue"] = {"tested": RUN, **queue} if UNTESTED in queue.values() else queue
     # Main skips what the queue's run passed on the very commit main moved
     # to, and scans either way.
     if "main" in events and "pr" in events:

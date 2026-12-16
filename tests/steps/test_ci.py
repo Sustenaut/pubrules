@@ -1013,6 +1013,23 @@ def job_runs_whatever(repo, event, job):
     assert on(repo, event)[job] == ci.RUN
 
 
+@then(parsers.parse('on "{event}" the jobs the pull request ran run only when no earlier run passed the commit\'s tree'))
+def runs_untested_as_pr(repo, event):
+    planned = on(repo, event)
+    assert planned["tested"] == ci.RUN
+    shared = [name for name in on(repo, "pull_request") if name in planned]
+    assert "test" in shared and "functional" in shared and "gates" in shared
+    for name in shared:
+        assert planned[name] == ci.UNTESTED, (name, planned)
+
+
+@then(parsers.parse('on "{event}" the jobs "{names}" run whatever an earlier run passed'))
+def jobs_run_whatever(repo, event, names):
+    planned = on(repo, event)
+    for name in names.split(", "):
+        assert planned[name] == ci.RUN, (name, planned)
+
+
 @then(parsers.parse('on "{event}" ci first asks whether an earlier run of ci.yml passed the commit\'s tree'))
 def asks_tested(repo, parsed_entry, event):
     first, how = next(iter(on(repo, event).items()))
