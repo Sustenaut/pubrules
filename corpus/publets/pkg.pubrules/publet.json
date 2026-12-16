@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.61.1 is released as v0.61.1 from commit 0c86e794889aa6513197f7cbbce17cb8e011ac03.",
+      "content": "pubrules 0.62.0 is released as v0.62.0 from commit ac1e362c8c5b9345256df15a59fc1c926ccf2b8d.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.61.1",
+            "0.62.0",
             "pubrules --version",
-            "pubrules 0.61.1",
-            "v0.61.1",
-            "0c86e794889aa6513197f7cbbce17cb8e011ac03"
+            "pubrules 0.62.0",
+            "v0.62.0",
+            "ac1e362c8c5b9345256df15a59fc1c926ccf2b8d"
           ]
         ]
       },
-      "scope": "the published release v0.61.1 of pubrules",
+      "scope": "the published release v0.62.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "0c86e794889aa6513197f7cbbce17cb8e011ac03"
+          "revision": "ac1e362c8c5b9345256df15a59fc1c926ccf2b8d"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.61.1 was released on 2026-12-16 from commit 0c86e794889aa6513197f7cbbce17cb8e011ac03 with these changes.",
+      "content": "pubrules 0.62.0 was released on 2026-12-16 from commit ac1e362c8c5b9345256df15a59fc1c926ccf2b8d with these changes.",
       "data": {
         "columns": [
           {
@@ -57,19 +57,23 @@
         ],
         "rows": [
           [
+            "changed",
+            "`pubrules floors apply` and `floors check` read every `package-lock.json` in the repository outside `node_modules` that has a `package.json` beside it, not only the root one (a lock alone is a test fixture and is not read): a package in a subdirectory (such as `clients/js`) gets its scoped overrides written and its npm run in that directory, and the report names the copy by its directory."
+          ],
+          [
             "fixed",
-            "The audit scope for `tests` and `testdata` hashes the files git does not ignore: tracked, or untracked but not ignored. A checkout that had run the tests holds ignored caches such as `tests/.pytest_cache`, so a report prepared there read as stale (\"tests changed\") in the fresh worktree `pubrel prepare` checks it in."
+            "The nightly records its commit as `changed`, not `internal`, when it moves a run-time requirement in `pyproject.toml` (dependencies or optional dependencies), `Cargo.toml` (dependencies, build dependencies, workspace dependencies or per-target ones) or `package.json` (dependencies, peer or optional). A raised requirement is something a package's users install, so `pubrel prepare` now has a release to cut; before, a library whose only change was a pubint pin move released nothing."
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.61.1 of pubrules",
+      "scope": "the published release v0.62.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "0c86e794889aa6513197f7cbbce17cb8e011ac03"
+          "revision": "ac1e362c8c5b9345256df15a59fc1c926ccf2b8d"
         }
       ]
     }

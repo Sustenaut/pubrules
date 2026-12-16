@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "The nightly records its commit as `changed`, not `internal`, when it moves a run-time requirement in `pyproject.toml` (dependencies or optional dependencies), `Cargo.toml` (dependencies, build dependencies, workspace dependencies or per-target ones) or `package.json` (dependencies, peer or optional). A raised requirement is something a package's users install, so `pubrel prepare` now has a release to cut; before, a library whose only change was a pubint pin move released nothing."
-}
