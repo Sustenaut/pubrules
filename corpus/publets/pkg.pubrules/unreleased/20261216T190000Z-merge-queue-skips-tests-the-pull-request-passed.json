@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "A Rust crate's merge queue run asks whether an earlier run passed the merge commit's tree and skips the jobs the pull request already ran (gates, test, functional, audit, osv) when one did, as a Node or Python repository's queue run does. A queue commit with the tree the pull request tested no longer compiles and tests it a second time; the heavy jobs the pull request skips (msrv, fuzz, cross) still run in the queue, and every job runs again when main moved underneath. Run `pubrules sync` to rewrite ci.yml's plan."
-}
