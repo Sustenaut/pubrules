@@ -606,3 +606,21 @@ Feature: The nightly keeps every pub* repository current, through a pull request
       | wheel                                                                                    | found      |
       | https://github.com/Sustenaut/pubrules/releases/download/v0.45.0/pubrules-0.45.0-py3-none-any.whl | ["0.45.0"] |
       | https://github.com/Sustenaut/pubkit/releases/download/v0.41.1/pubkit-0.41.1-py3-none-any.whl     | []         |
+
+  Scenario: A nightly commit that raises a run-time requirement is recorded as changed
+    Given a git repository whose pyproject.toml requires "pubint==0.27.4"
+    And a pubrel that asks for a row for the package "demo", outside it
+    When its pyproject.toml comes to require "pubint==0.27.5" and the nightly commits it
+    Then pubrel add was run with the category "changed"
+
+  Scenario: A nightly commit that moves only test requirements is recorded as internal
+    Given a git repository whose pyproject.toml requires "pubint==0.27.4"
+    And a pubrel that asks for a row for the package "demo", outside it
+    When its pyproject.toml comes to want "pytest==9.1.0" for its tests and the nightly commits it
+    Then pubrel add was run with the category "internal"
+
+  Scenario: A nightly commit that raises a Cargo workspace requirement is recorded as changed
+    Given a git repository whose Cargo.toml has the workspace requirement serde_json "1.0.150"
+    And a pubrel that asks for a row for the package "demo", outside it
+    When its Cargo.toml comes to have the workspace requirement serde_json "1.0.157" and the nightly commits it
+    Then pubrel add was run with the category "changed"

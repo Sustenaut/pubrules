@@ -53,6 +53,7 @@ import os
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 from integrations.calls import Caller, Unavailable
@@ -1054,16 +1055,58 @@ def git(root: Path, *args: str) -> str:
                           check=True).stdout
 
 
+# The manifests whose run-time requirements a package's users install.
+MANIFESTS = ("pyproject.toml", "Cargo.toml", "package.json")
+
+
+def requirements(name: str, text: str) -> object:
+    """What the manifest `name` requires at run time, comparable between commits:
+    not its dev or test dependencies, which no user installs."""
+    if name == "package.json":
+        data = json.loads(text)
+        return [data.get(k) for k in ("dependencies", "peerDependencies", "optionalDependencies")]
+    data = tomllib.loads(text)
+    if name == "pyproject.toml":
+        project = data.get("project", {})
+        return [project.get("dependencies"), project.get("optional-dependencies")]
+    targets = {name: {k: t.get(k) for k in ("dependencies", "build-dependencies")}
+               for name, t in data.get("target", {}).items()}
+    return [data.get("dependencies"), data.get("build-dependencies"),
+            data.get("workspace", {}).get("dependencies"), targets]
+
+
+def requirements_moved(root: Path) -> bool:
+    """Whether the last commit changed what a manifest requires at run time: a
+    raised requirement is something a package's users see, so its row is
+    `changed`, and pubrel prepare has something to release."""
+    names = subprocess.run(["git", "diff", "--name-only", "HEAD~1", "HEAD"], cwd=root,
+                           capture_output=True, text=True, check=False).stdout.split()
+    for path in names:
+        name = Path(path).name
+        if name not in MANIFESTS or not (root / path).is_file():
+            continue
+        old = subprocess.run(["git", "show", f"HEAD~1:{path}"], cwd=root, capture_output=True,
+                             text=True, check=False)
+        if old.returncode:
+            continue
+        try:
+            if requirements(name, old.stdout) != requirements(name, (root / path).read_text(encoding="utf-8")):
+                return True
+        except (ValueError, tomllib.TOMLDecodeError):
+            continue
+    return False
+
+
 def commit(root: Path, title: str, lines: list[str]) -> bool:
-    """Commit everything changed as `title`, with `lines` as its body and an
-    internal pubrel row for each package that needs one. False when nothing
-    changed."""
+    """Commit everything changed as `title`, with `lines` as its body and a
+    pubrel row for each package that needs one: `changed` when the commit
+    moves a run-time requirement, else `internal`. False when nothing changed."""
     if not git(root, "status", "--porcelain"):
         return False
     who = ["-c", "user.name=pubrules nightly", "-c", "user.email=noreply@github.com"]
     git(root, "add", "-A")
     git(root, *who, "commit", "-q", "-m", title, "-m", "\n".join(lines))
-    if record(root, title):
+    if record(root, title, "changed" if requirements_moved(root) else "internal"):
         git(root, "add", "-A")
         git(root, *who, "commit", "-q", "--amend", "--no-edit")
     return True

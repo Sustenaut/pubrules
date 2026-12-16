@@ -267,3 +267,46 @@ def audits_kept(repo, state):
 @then(parsers.parse('"{path}" lists the same floors as "{source}"'))
 def same_floors(repo, path, source):
     assert json.loads((repo / path).read_text())["floors"] == json.loads((repo / source).read_text())["floors"]
+
+
+# --- npm packages in subdirectories -----------------------------------------------
+
+
+@given(parsers.parse('the npm package "{package}" locks "{name}" "{version}" at "{where}"'))
+def package_copy(repo, package, name, version, where):
+    write(repo / package / "package-lock.json", json.dumps(
+        {"name": "client", "lockfileVersion": 3, "packages": {"": {"name": "client"}, where: {"version": version}}},
+        indent=2))
+    write(repo / package / "package.json", json.dumps({"name": "client"}, indent=2) + "\n")
+
+
+@given(parsers.parse('a lock alone at "{package}" has "{name}" "{version}" at "{where}"'))
+def lock_alone(repo, package, name, version, where):
+    write(repo / package / "package-lock.json", json.dumps(
+        {"name": "fixture", "lockfileVersion": 3, "packages": {"": {"name": "fixture"}, where: {"version": version}}},
+        indent=2))
+
+
+@given(parsers.parse('npm stands in for "{package}", moving "{where}" to "{version}"'))
+def package_npm_stands_in(repo, monkeypatch, state, package, where, version):
+    def act(cwd, argv):
+        state["cwd"] = cwd
+        lock = json.loads((repo / package / "package-lock.json").read_text())
+        lock["packages"][where]["version"] = version
+        (repo / package / "package-lock.json").write_text(json.dumps(lock))
+    stand_in(monkeypatch, state, act)
+
+
+@when("pubrules checks the floors", target_fixture="found")
+def checks(repo, floors_path):
+    return [b.line() for b in floors.below(repo, floors.read(floors_path))]
+
+
+@then(parsers.parse('"{manifest}" overrides "{name}" with "{value}"'))
+def package_overrides(repo, manifest, name, value):
+    assert json.loads((repo / manifest).read_text()).get("overrides", {}).get(name) == value
+
+
+@then(parsers.parse('npm ran in "{package}"'))
+def npm_ran_in(repo, state, package):
+    assert state["cwd"] == repo / package, state

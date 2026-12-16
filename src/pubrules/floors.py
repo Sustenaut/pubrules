@@ -16,7 +16,8 @@ a `floors.json` is present) then fails on any locked copy still inside one.
 pubrules knows nothing of where the file comes from.
 
 Ecosystems: `crates` (Cargo.lock and fuzz/Cargo.lock), `npm`
-(package-lock.json) and `pypi` (tests/requirements.lock).
+(package-lock.json, at the root and in any subdirectory outside node_modules)
+and `pypi` (tests/requirements.lock).
 
 - crates: `cargo update -p NAME@OLD`, then `--precise MIN` when that is not
   enough; when Cargo.toml's requirement excludes the fix, the copy is left
@@ -37,6 +38,7 @@ text after them) sorts below the release.
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -207,16 +209,34 @@ def cargo_copies(root: Path) -> list[Copy]:
     return out
 
 
+def npm_locks(root: Path) -> list[Path]:
+    """Each npm package's lock, from the repository's root: the root's own and any
+    in a subdirectory (a JavaScript client beside a Python package), never one
+    inside node_modules, and only one with a package.json beside it: a lock
+    alone is a test fixture, not a package anyone installs."""
+    found = []
+    for here, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d != "node_modules" and not d.startswith("."))
+        if NPM_LOCK.name in files and "package.json" in files:
+            found.append((Path(here) / NPM_LOCK.name).relative_to(root))
+    return sorted(found, key=lambda p: (len(p.parts), p.as_posix()))
+
+
 def npm_copies(root: Path) -> list[Copy]:
-    path = root / NPM_LOCK
-    if not path.is_file():
-        return []
     out = []
-    for where, p in json.loads(path.read_text(encoding="utf-8")).get("packages", {}).items():
-        if "node_modules/" in where and "version" in p and not p.get("link"):
-            name = where.rsplit("node_modules/", 1)[1]
-            out.append(Copy("npm", name, p["version"], NPM_LOCK.as_posix(), where))
+    for lock in npm_locks(root):
+        for where, p in json.loads((root / lock).read_text(encoding="utf-8")).get("packages", {}).items():
+            if "node_modules/" in where and "version" in p and not p.get("link"):
+                name = where.rsplit("node_modules/", 1)[1]
+                out.append(Copy("npm", name, p["version"], lock.as_posix(), where))
     return out
+
+
+def npm_at(c: Copy) -> str:
+    """Where a copy sits, as a report names it: its node_modules path, under its
+    package's directory when that is not the root."""
+    parent = Path(c.lock).parent.as_posix()
+    return c.where if parent == "." else f"{parent}/{c.where}"
 
 
 def python_copies(root: Path) -> list[Copy]:
@@ -384,21 +404,30 @@ def raise_crates(root: Path, found: list[Below], out: list[str], left: list[str]
 
 def raise_npm(root: Path, floors: list[dict], found: list[Below], out: list[str],
               left: list[str]) -> None:
-    manifest = root / "package.json"
-    if not manifest.is_file():
-        return
     for b in found:
         if across_major(b):
-            left.append(f"{b.copy.package} {b.copy.version} at {b.copy.where}: needs a requirement change "
+            left.append(f"{b.copy.package} {b.copy.version} at {npm_at(b.copy)}: needs a requirement change "
                         f"(its fix is only in {major_of(b.floor['min'])} and later, a newer major; "
                         f"the package that depends on it must move, since no override crosses a major)")
+    # pubrules' own entries for floors no copy needs any more go; a person's stay.
+    packages = npm_packages(root / FILE) | {f["package"] for f in floors if f["ecosystem"] == "npm"}
+    for lock in npm_locks(root):
+        here = [b for b in found if b.copy.lock == lock.as_posix()]
+        raise_npm_package(root, lock, floors, here, packages, out)
+
+
+def raise_npm_package(root: Path, lock: Path, floors: list[dict], found: list[Below],
+                      packages: set[str], out: list[str]) -> None:
+    """The overrides one npm package needs, in its package.json beside `lock`."""
+    package = root / lock.parent
+    manifest = package / "package.json"
+    if not manifest.is_file():
+        return
     config = json.loads(manifest.read_text(encoding="utf-8"))
     overrides = config.get("overrides", {})
     wanted = dict(e for f in floors if f["ecosystem"] == "npm"
                   and any(b.floor is f and not across_major(b) for b in found)
                   for e in [npm_override(f)] if e)
-    # pubrules' own entries for floors no copy needs any more go; a person's stay.
-    packages = npm_packages(root / FILE) | {f["package"] for f in floors if f["ecosystem"] == "npm"}
     kept = {k: v for k, v in overrides.items() if not (ours(k, packages) and k not in wanted)}
     kept.update(wanted)
     if kept == overrides:
@@ -408,12 +437,12 @@ def raise_npm(root: Path, floors: list[dict], found: list[Below], out: list[str]
     else:
         config.pop("overrides", None)
     manifest.write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    run(root, "npm", "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund")
-    moved = {c.where: c.version for c in npm_copies(root)}
+    run(package, "npm", "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund")
+    moved = {c.where: c.version for c in npm_copies(root) if c.lock == lock.as_posix()}
     for b in found:
         new = moved.get(b.copy.where)
         if new and new != b.copy.version:
-            out.append(f"{b.copy.package} {b.copy.version} -> {new} at {b.copy.where} "
+            out.append(f"{b.copy.package} {b.copy.version} -> {new} at {npm_at(b.copy)} "
                        f"({', '.join(b.advisories)})")
 
 

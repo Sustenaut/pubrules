@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "`pubrules floors apply` and `floors check` read every `package-lock.json` in the repository outside `node_modules` that has a `package.json` beside it, not only the root one (a lock alone is a test fixture and is not read): a package in a subdirectory (such as `clients/js`) gets its scoped overrides written and its npm run in that directory, and the report names the copy by its directory."
+}
