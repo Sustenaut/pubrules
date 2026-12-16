@@ -74,6 +74,19 @@ def read(path: Path | None) -> str:
         return sha(path.read_bytes().hex())
 
 
+def kept_files(pkg, directory: Path) -> set[Path]:
+    """Every file under a directory that git would not ignore: tracked, or
+    untracked but not ignored. A checkout that ran the tests holds caches
+    (`.pytest_cache`) that a fresh worktree lacks; they are not the tests,
+    and a scope that hashed them would call the report stale there. Outside
+    a git repository, every file."""
+    listed = git(pkg.root, "ls-files", "-z", "--cached", "--others", "--exclude-standard",
+                 "--", str(directory))
+    if listed.returncode:
+        return {p for p in directory.rglob("*") if p.is_file()}
+    return {p for p in (pkg.root / n for n in listed.stdout.split("\0") if n) if p.is_file()}
+
+
 def files_text(pkg, paths) -> str:
     """Several files as one text, each under its path."""
     return "\n".join(f"== {pkg.rel(p)} ==\n{read(p)}" for p in sorted(paths))
@@ -222,13 +235,13 @@ def part(pkg, name: str) -> str:
     if name == "lock:related":
         return json.dumps(lock_related(pkg), sort_keys=True)
     if name == "tests":
-        tests = sorted({p for d in {pkg.dir / "tests", pkg.root / "tests"} if d.is_dir()
-                        for p in d.rglob("*") if p.is_file() and not NOT_TESTS.search(p.name)
-                        and "__pycache__" not in p.parts})
+        tests = sorted(p for d in {pkg.dir / "tests", pkg.root / "tests"} if d.is_dir()
+                       for p in kept_files(pkg, d) if not NOT_TESTS.search(p.name)
+                       and "__pycache__" not in p.parts)
         return files_text(pkg, tests)
     if name == "testdata":
-        data = sorted({p for d in {pkg.dir / "testdata", pkg.root / "testdata"} if d.is_dir()
-                       for p in d.rglob("*") if p.is_file()})
+        data = sorted(p for d in {pkg.dir / "testdata", pkg.root / "testdata"} if d.is_dir()
+                      for p in kept_files(pkg, d))
         return files_text(pkg, data)
     if name == "fuzz":
         fuzz = sorted(p for d in ("fuzz_targets", "src") for p in (pkg.root / "fuzz" / d).rglob("*.rs"))
