@@ -134,6 +134,11 @@ Feature: Advisory floors
     When pubrules checks the floors
     Then there are no floors problems
 
+  Scenario: A lock with no package.json beside it is a fixture, not a package
+    Given a lock alone at "tests/fixtures" has "minimatch" "11.0.3" at "node_modules/minimatch"
+    When pubrules checks the floors
+    Then there are no floors problems
+
   Scenario: An override of pubrules' own for a floor no copy needs any more goes
     Given a package.json with the override "minimatch@>=10.0.0 <11.0.5": ">=11.0.5 <12.0.0"
     And the npm lock has "minimatch" "11.0.12" at "node_modules/minimatch"

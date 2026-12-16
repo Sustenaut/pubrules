@@ -618,3 +618,9 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     And a pubrel that asks for a row for the package "demo", outside it
     When its pyproject.toml comes to want "pytest==9.1.0" for its tests and the nightly commits it
     Then pubrel add was run with the category "internal"
+
+  Scenario: A nightly commit that raises a Cargo workspace requirement is recorded as changed
+    Given a git repository whose Cargo.toml has the workspace requirement serde_json "1.0.150"
+    And a pubrel that asks for a row for the package "demo", outside it
+    When its Cargo.toml comes to have the workspace requirement serde_json "1.0.157" and the nightly commits it
+    Then pubrel add was run with the category "changed"

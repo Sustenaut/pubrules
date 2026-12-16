@@ -212,11 +212,12 @@ def cargo_copies(root: Path) -> list[Copy]:
 def npm_locks(root: Path) -> list[Path]:
     """Each npm package's lock, from the repository's root: the root's own and any
     in a subdirectory (a JavaScript client beside a Python package), never one
-    inside node_modules."""
+    inside node_modules, and only one with a package.json beside it: a lock
+    alone is a test fixture, not a package anyone installs."""
     found = []
     for here, dirs, files in os.walk(root):
         dirs[:] = sorted(d for d in dirs if d != "node_modules" and not d.startswith("."))
-        if NPM_LOCK.name in files:
+        if NPM_LOCK.name in files and "package.json" in files:
             found.append((Path(here) / NPM_LOCK.name).relative_to(root))
     return sorted(found, key=lambda p: (len(p.parts), p.as_posix()))
 

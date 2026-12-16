@@ -1069,7 +1069,10 @@ def requirements(name: str, text: str) -> object:
     if name == "pyproject.toml":
         project = data.get("project", {})
         return [project.get("dependencies"), project.get("optional-dependencies")]
-    return [data.get("dependencies"), data.get("build-dependencies")]
+    targets = {name: {k: t.get(k) for k in ("dependencies", "build-dependencies")}
+               for name, t in data.get("target", {}).items()}
+    return [data.get("dependencies"), data.get("build-dependencies"),
+            data.get("workspace", {}).get("dependencies"), targets]
 
 
 def requirements_moved(root: Path) -> bool:

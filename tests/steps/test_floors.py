@@ -280,6 +280,13 @@ def package_copy(repo, package, name, version, where):
     write(repo / package / "package.json", json.dumps({"name": "client"}, indent=2) + "\n")
 
 
+@given(parsers.parse('a lock alone at "{package}" has "{name}" "{version}" at "{where}"'))
+def lock_alone(repo, package, name, version, where):
+    write(repo / package / "package-lock.json", json.dumps(
+        {"name": "fixture", "lockfileVersion": 3, "packages": {"": {"name": "fixture"}, where: {"version": version}}},
+        indent=2))
+
+
 @given(parsers.parse('npm stands in for "{package}", moving "{where}" to "{version}"'))
 def package_npm_stands_in(repo, monkeypatch, state, package, where, version):
     def act(cwd, argv):

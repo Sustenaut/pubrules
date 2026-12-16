@@ -583,3 +583,21 @@ def dev_requirement_moves(repo, wants):
 def pubrel_category(tmp_path, category):
     calls = (tmp_path / "pubrel-calls").read_text().splitlines()
     assert calls == [f"add --package demo {category} Nightly"], calls
+
+
+CARGO = '[workspace]\nmembers = []\n\n[workspace.dependencies]\n{name} = "{version}"\n'
+
+
+@given(parsers.parse('a git repository whose Cargo.toml has the workspace requirement {name} '
+                     '"{version}"'))
+def cargo_repository(repo, name, version):
+    (repo / "Cargo.toml").write_text(CARGO.format(name=name, version=version))
+    for argv in (["init", "-q"], ["add", "-A"], [*WHO, "commit", "-q", "-m", "start"]):
+        subprocess.run(["git", *argv], cwd=repo, check=True)
+
+
+@when(parsers.parse('its Cargo.toml comes to have the workspace requirement {name} "{version}" '
+                    'and the nightly commits it'))
+def workspace_requirement_moves(repo, name, version):
+    (repo / "Cargo.toml").write_text(CARGO.format(name=name, version=version))
+    assert nightly.commit(repo, "Nightly", [])
