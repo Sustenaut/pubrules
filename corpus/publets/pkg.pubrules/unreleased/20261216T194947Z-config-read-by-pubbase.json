@@ -1,4 +1,4 @@
 {
   "category": "changed",
-  "change": "pubrules reads `pubrules.json` through pubbase 0.2's `files` item, and names secrets' environment variables through its `env` item (requires `pubbase>=0.2,<0.3`). A `pubrules.json` that is not JSON, that holds `NaN` or an infinity, or that holds an array or another value instead of an object now stops with `pubrules: …` naming the problem, where before it stopped with a traceback or, for `NaN`, was read."
+  "change": "pubrules reads `pubrules.json` through pubbase 0.1.1's `files` item, and names secrets' environment variables through its `env` item (requires `pubbase>=0.1.1,<0.2`). A `pubrules.json` that is not JSON, that holds `NaN` or an infinity, or that holds an array or another value instead of an object now stops with `pubrules: …` naming the problem, where before it stopped with a traceback or, for `NaN`, was read."
 }
