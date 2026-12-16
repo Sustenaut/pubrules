@@ -1,1 +1,0 @@
-{"category": "changed", "change": "`pubrules floors apply` never overrides an npm copy across a major: a copy of an older major than the floor's is left as \"needs a requirement change\" (its dependent must move), and the override covers only the affected copies of the floor's own major; `pubrules record` takes `--category` (the nightly's security pass records `security` rows)."}

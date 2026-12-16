@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.60.0 is released as v0.60.0 from commit 279967211cb33214022b395e6f18df3fa88beb55.",
+      "content": "pubrules 0.61.0 is released as v0.61.0 from commit b4cfa6f50ba46d48f2c0ed5cadbaafc369117581.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.60.0",
+            "0.61.0",
             "pubrules --version",
-            "pubrules 0.60.0",
-            "v0.60.0",
-            "279967211cb33214022b395e6f18df3fa88beb55"
+            "pubrules 0.61.0",
+            "v0.61.0",
+            "b4cfa6f50ba46d48f2c0ed5cadbaafc369117581"
           ]
         ]
       },
-      "scope": "the published release v0.60.0 of pubrules",
+      "scope": "the published release v0.61.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "279967211cb33214022b395e6f18df3fa88beb55"
+          "revision": "b4cfa6f50ba46d48f2c0ed5cadbaafc369117581"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.60.0 was released on 2026-12-15 from commit 279967211cb33214022b395e6f18df3fa88beb55 with these changes.",
+      "content": "pubrules 0.61.0 was released on 2026-12-16 from commit b4cfa6f50ba46d48f2c0ed5cadbaafc369117581 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,48 +57,32 @@
         ],
         "rows": [
           [
-            "changed",
-            "pubrules takes confined paths, canonical JSON and its blocks' version_of and upgrade from pubbase 0.1 (tier 0), its own copies gone; what they say and refuse is unchanged."
-          ],
-          [
-            "fixed",
-            "Upgrading a block whose step gives back no object, or no higher integer version, stops there and leaves the block for the check to report, where it looped forever."
-          ],
-          [
             "added",
-            "`pubrules audit prepare` carries a judged rule's verdict from the last release's accepted report when neither the rule's words nor what it depends on changed: standard.json gives each judged rule a `scope` and a `text_sha256`, the report ends in a scopes block with their hashes, a rule judged per file is marked again only for the files that changed, and a release that only moves dependencies carries every rule. `pubrules audit --check` refuses a report whose judged rules' scopes changed after the commit it audited, naming the rule and file; `audit prepare --rescope` records the tree once a person has judged the change."
-          ],
-          [
-            "fixed",
-            "`pubrules audit prepare` counts a tool's undocumented private items again: it passed `-p` and `--message-format` after `--`, so clippy refused the run and the report said 0 (pubrel 0.9.3 has 53); and it takes the last release from the tags the audited commit descends from."
-          ],
-          [
-            "added",
-            "`pubrules audit prepare` compares a tool's usage text with the last release (commands and flags added and removed, each looked for in the README; a removal with no `removed` or `changed` row blocks), and lists each parse-like entry point with whether a fuzz target reaches it, leaving for review only the ones new since the last release."
+            "`pubrules audit prepare` asks crates.io (integrations' `crates-io.publish`, pubint 0.27.5 or later) for the newest release of each Related crates or tools row: a newer one than the row gives is worth considering, with both versions and the day it was asked, and asked again each release rather than carried. When crates.io cannot be asked, §1.6 or §9.8 is left for review with why, and the run still succeeds."
           ],
           [
             "changed",
-            "`pubrules audit --check` compares the words of each rule a report judged with the standard's, from its scopes block, instead of the whole standard's sha256: a change to the standard in other rules no longer refuses an accepted report, and one to a rule it judged names that rule. A report with no scopes block still needs the current standard."
+            "`pubrules floors apply` never overrides an npm copy across a major: a copy of an older major than the floor's is left as \"needs a requirement change\" (its dependent must move), and the override covers only the affected copies of the floor's own major; `pubrules record` takes `--category` (the nightly's security pass records `security` rows)."
           ],
           [
-            "added",
-            "`pubrules floors check [FILE]` fails on a locked copy (Cargo.lock, package-lock.json, tests/requirements.lock) inside a range an advisory floor names, and `pubrules floors apply FILE` raises them: crates by `cargo update -p NAME@OLD` (then --precise), npm by an override scoped to the affected copies, Python by tests/constraints.txt, which `pubrules lock` now resolves within; it never writes supply-chain audits, and says which copies need a requirement change or a cargo vet audit. apply copies the floors in as floors.json, which `sync --check` reads, and leaves a repository pinning a pubrules before 0.60.0 alone. The decisions guard counts floors.json, tests/constraints.txt and the floors' npm overrides as version moves."
+            "fixed",
+            "The wheel workflow's \"already attached\" check and the OSV job's \"any lockfile\" check read their command's output whole before testing it. Piped into `grep -q` under `pipefail`, a match could read as none when grep stopped early and the writer died of SIGPIPE: the wheel job would try to upload an attached wheel again, and the OSV job could skip its scan with \"No lockfile is committed\"."
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.60.0 of pubrules",
+      "scope": "the published release v0.61.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "279967211cb33214022b395e6f18df3fa88beb55"
+          "revision": "b4cfa6f50ba46d48f2c0ed5cadbaafc369117581"
         }
       ]
     }
   },
-  "created": "2026-12-15T00:00:00Z",
+  "created": "2026-12-16T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
