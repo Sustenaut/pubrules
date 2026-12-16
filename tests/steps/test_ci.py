@@ -1017,7 +1017,7 @@ def job_runs_whatever(repo, event, job):
 def runs_untested_as_pr(repo, event):
     planned = on(repo, event)
     assert planned["tested"] == ci.RUN
-    shared = [name for name in on(repo, "pull_request") if name in planned]
+    shared = [name for name in on(repo, "pull_request") if name in planned and name != "tested"]
     assert "test" in shared and "functional" in shared and "gates" in shared
     for name in shared:
         assert planned[name] == ci.UNTESTED, (name, planned)
