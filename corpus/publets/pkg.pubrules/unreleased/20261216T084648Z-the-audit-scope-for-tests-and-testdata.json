@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "The audit scope for `tests` and `testdata` hashes the files git does not ignore: tracked, or untracked but not ignored. A checkout that had run the tests holds ignored caches such as `tests/.pytest_cache`, so a report prepared there read as stale (\"tests changed\") in the fresh worktree `pubrel prepare` checks it in."
-}
