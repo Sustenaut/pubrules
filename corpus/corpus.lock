@@ -3,8 +3,8 @@
   "corpus": {
     "domain": "pub:sha2-256:in4ep6bxkmo2pfus7ugocibigqnpc27ld5pxylscd3gxffn6gl4q",
     "generation": {
-      "cid": "pub:sha2-256:57bbcad5pro7uwr23keubqi4m4nnltyxuo5jggdhbbbnsrr2xqea",
-      "index": 119
+      "cid": "pub:sha2-256:wwno2qdyhhsuhuiydidnyd75f3srelpjqydp3nqamzr4v552yewq",
+      "index": 120
     },
     "imports": {},
     "key": "pub:sha2-256:ks7g2ycpdnhjdtsn3sfoiqoh2tazwtiwr2emxut3ugourttnnbka",
@@ -18,8 +18,8 @@
     ]
   },
   "publets": [
-    {"slug": "pkg.pubrules", "kind": "doc", "tag": "PKG-PUBRLZ-11-2026", "source": "publets/pkg.pubrules", "cid": "pub:sha2-256:rk4oyfta37vv3cflwwviwglh7kzekbc7l73ocgsoqadyrr2wgxda", "genesis": "pub:sha2-256:t3qh7yksriibaz5hp7sr7zy3m7pt7dfnord3ssv7myzgttuwxwuq", "deps": ["pkg.pubrules#identity", "pkg.pubrules#release"]},
-    {"slug": "pkg.pubrules#identity", "kind": "claim", "source": "publets/pkg.pubrules", "cid": "pub:sha2-256:ew5ubrimilmgoey4py4hi65a2juagsi3w4c7msrqmqack3nrxksa", "genesis": "pub:sha2-256:ymxkdj7f6qfwx76kq6h7dkh34rj2w2djbldpzbq5fm7u6wwtg35q", "deps": []},
-    {"slug": "pkg.pubrules#release", "kind": "claim", "source": "publets/pkg.pubrules", "cid": "pub:sha2-256:56ivqty2fo3ma5pdvpmvznvnipalt7z6gpzhr5obf4fqmedpjwva", "genesis": "pub:sha2-256:cfwviqjxqsb5fgdgfdgat2qjaz4mmwsxp4vk4w6cgkkooo6xdfwq", "deps": ["pkg.pubrules#identity"]}
+    {"slug": "pkg.pubrules", "kind": "doc", "tag": "PKG-PUBRLZ-11-2026", "source": "publets/pkg.pubrules", "cid": "pub:sha2-256:3jb4kcdy2qgudt45xy3sx4sy7ezvq2dzcaw4tet5c24s274xbioa", "genesis": "pub:sha2-256:t3qh7yksriibaz5hp7sr7zy3m7pt7dfnord3ssv7myzgttuwxwuq", "deps": ["pkg.pubrules#identity", "pkg.pubrules#release"]},
+    {"slug": "pkg.pubrules#identity", "kind": "claim", "source": "publets/pkg.pubrules", "cid": "pub:sha2-256:qozu3osyhjj7cs32nlx7sl6o4h6kz5ucuplmtwwwi7n6awh6d4za", "genesis": "pub:sha2-256:ymxkdj7f6qfwx76kq6h7dkh34rj2w2djbldpzbq5fm7u6wwtg35q", "deps": []},
+    {"slug": "pkg.pubrules#release", "kind": "claim", "source": "publets/pkg.pubrules", "cid": "pub:sha2-256:53rq6pwwk2how2dtid4fstlraadpuua5qvuqyk3yspgbaez6xgha", "genesis": "pub:sha2-256:cfwviqjxqsb5fgdgfdgat2qjaz4mmwsxp4vk4w6cgkkooo6xdfwq", "deps": ["pkg.pubrules#identity"]}
   ]
 }

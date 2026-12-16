@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.63.0 is released as v0.63.0 from commit 0435ed5e8c1aa2bb68dc1be1590f0f8fda6eb36a.",
+      "content": "pubrules 0.64.0 is released as v0.64.0 from commit 3588ea163c29eebac742ab06127eef9e21fe14b6.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.63.0",
+            "0.64.0",
             "pubrules --version",
-            "pubrules 0.63.0",
-            "v0.63.0",
-            "0435ed5e8c1aa2bb68dc1be1590f0f8fda6eb36a"
+            "pubrules 0.64.0",
+            "v0.64.0",
+            "3588ea163c29eebac742ab06127eef9e21fe14b6"
           ]
         ]
       },
-      "scope": "the published release v0.63.0 of pubrules",
+      "scope": "the published release v0.64.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "0435ed5e8c1aa2bb68dc1be1590f0f8fda6eb36a"
+          "revision": "3588ea163c29eebac742ab06127eef9e21fe14b6"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.63.0 was released on 2026-12-16 from commit 0435ed5e8c1aa2bb68dc1be1590f0f8fda6eb36a with these changes.",
+      "content": "pubrules 0.64.0 was released on 2026-12-16 from commit 3588ea163c29eebac742ab06127eef9e21fe14b6 with these changes.",
       "data": {
         "columns": [
           {
@@ -58,22 +58,18 @@
         "rows": [
           [
             "changed",
-            "A Rust crate's merge queue run asks whether an earlier run passed the merge commit's tree and skips the jobs the pull request already ran (gates, test, functional, audit, osv) when one did, as a Node or Python repository's queue run does. A queue commit with the tree the pull request tested no longer compiles and tests it a second time; the heavy jobs the pull request skips (msrv, fuzz, cross) still run in the queue, and every job runs again when main moved underneath. Run `pubrules sync` to rewrite ci.yml's plan."
-          ],
-          [
-            "changed",
-            "A pull request that changes only non-code files (`audit/**`, `docs/**`, `CHANGELOG.md` and the `corpus/publets/*/unreleased/*.json` change fragments) skips every job that builds, tests or audits code, and still runs the scan, a service's managed-file checks and the release. `job-tested` takes the tests of a passing run on the merge base's tree, only when the diff from main lists nothing but those paths, no other file of the commit names a changed path (an `include_str!`, a test reading a doc), and that run's coverage is still there; otherwise every job runs as before. Content repositories skip nothing. Run `pubrules sync` to rewrite ci.yml's plan."
+            "pubrules reads `pubrules.json` through pubbase 0.1.1's `files` item, and names secrets' environment variables through its `env` item (requires `pubbase>=0.1.1,<0.2`). A `pubrules.json` that is not JSON, that holds `NaN` or an infinity, or that holds an array or another value instead of an object now stops with `pubrules: …` naming the problem, where before it stopped with a traceback or, for `NaN`, was read."
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.63.0 of pubrules",
+      "scope": "the published release v0.64.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "0435ed5e8c1aa2bb68dc1be1590f0f8fda6eb36a"
+          "revision": "3588ea163c29eebac742ab06127eef9e21fe14b6"
         }
       ]
     }
