@@ -290,10 +290,10 @@ def github_holds(runs):
     """The answers job-tested's script gets: this commit ("queue") has tree T."""
     answers = {"/git/commits/queue": {"tree": {"sha": "T"}}, "/runs": {"workflow_runs": []}}
     listed = answers["/runs"]["workflow_runs"]
-    for m in re.finditer(r'(pull request|queue) run (\d+) of commit "(\w+)"(?: with tree "(\w)")?', runs):
+    for m in re.finditer(r'(pull request|queue|push) run (\d+) of commit "(\w+)"(?: with tree "(\w)")?', runs):
         kind, run, commit, tree = m.groups()
         listed.append({"id": int(run), "head_sha": commit,
-                       "event": "pull_request" if kind == "pull request" else "merge_group"})
+                       "event": {"pull request": "pull_request", "queue": "merge_group", "push": "push"}[kind]})
         if tree:
             answers[f"/git/commits/{commit}"] = {"tree": {"sha": tree}}
         jobs = [{"id": 900 + int(run), "name": "ci / tested / tested", "conclusion": "success"}]
@@ -311,20 +311,52 @@ def github_holds(runs):
     return answers
 
 
+@given("the plan names the non-code files", target_fixture="github")
+def plan_names_nocode(github):
+    github["_nocode"] = json.dumps(list(ci.NOCODE))
+    return github
+
+
+@given(parsers.parse('the commit "{commit}" changes {files} since "{base}"'), target_fixture="github")
+def commit_changes(github, commit, files, base):
+    names = [n for n in re.findall(r'[^",\s]+', files)]
+    github["repos/Sustenaut/example"] = {"default_branch": "main"}
+    github[f"/compare/main...{commit}"] = {"merge_base_commit": {"sha": base},
+                                          "files": [{"filename": n} for n in names]}
+    github.setdefault(f"/git/commits/{base}", {"tree": {"sha": "B"}})
+    return github
+
+
+@given(parsers.parse('the commit holds a file that mentions "{text}"'), target_fixture="github")
+def commit_mentions(github, text):
+    github["_code"] = {"src/reader.rs": f'include_str!("../{text}");\n'}
+    return github
+
+
 @when(parsers.parse('job-tested runs on a {event} of commit "{commit}"'), target_fixture="tested")
 def run_job_tested(tmp_path, github, event, commit):
     data, _ = declared("job-tested.yml")
-    (step,) = data["jobs"]["tested"]["steps"]
+    (step,) = [s for s in data["jobs"]["tested"]["steps"] if s.get("id") == "earlier"]
+    work = tmp_path / "work"
+    work.mkdir()
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.org"]
+    subprocess.run([*git, "init", "-q"], cwd=work, check=True)
+    for path, text in {"src/lib.rs": "fn main() {}\n", **github.get("_code", {})}.items():
+        (work / path).parent.mkdir(parents=True, exist_ok=True)
+        (work / path).write_text(text)
+    subprocess.run([*git, "add", "-A"], cwd=work, check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "x"], cwd=work, check=True)
     (tmp_path / "bin").mkdir()
     (tmp_path / "bin" / "gh").write_text(GH)
     (tmp_path / "bin" / "gh").chmod(0o755)
     (tmp_path / "answers.json").write_text(json.dumps(github))
     out = tmp_path / "output"
     done = subprocess.run(["bash", "-eo", "pipefail", "-c", step["run"]], capture_output=True, text=True, check=False,
-                          env={**os.environ, "PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}",
+                          cwd=work, env={**os.environ, "PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}",
                                "ANSWERS": str(tmp_path / "answers.json"), "GITHUB_OUTPUT": str(out),
                                "REPO": "Sustenaut/example", "SHA": commit, "EVENT": event, "RUN_ID": "99",
-                               "WORKFLOW": ".github/workflows/ci.yml"})
+                               "WORKFLOW": ".github/workflows/ci.yml",
+                               "NOCODE": github.get("_nocode", "[]")})
     assert done.returncode == 0, done.stderr
     return dict(line.split("=", 1) for line in out.read_text().splitlines())
 
@@ -963,6 +995,19 @@ def runs_whatever(repo, event):
     assert "tested" not in planned
 
 
+@then(parsers.parse('on "pull_request" ci asks whether only non-code files changed since a tested tree, and skips every job '
+                    'but the scan and the release if so'))
+def asks_nocode(repo, parsed_entry):
+    planned = on(repo, "pull_request")
+    assert next(iter(planned.items())) == ("tested", ci.RUN)
+    for name, how in planned.items():
+        if name not in ("tested", "sonar", "checks"):
+            assert how == ci.UNTESTED, (name, planned)
+    assert the_plan(calling(repo))["nocode"] == list(ci.NOCODE)
+    tested = the_entry(repo, parsed_entry)["jobs"]["tested"]
+    assert tested["with"]["nocode"] == "${{ toJSON(fromJSON(inputs.plan).nocode || fromJSON('[]')) }}"
+
+
 @then(parsers.parse('on "{event}" the "{job}" job runs whatever an earlier run passed'))
 def job_runs_whatever(repo, event, job):
     assert on(repo, event)[job] == ci.RUN
@@ -972,7 +1017,7 @@ def job_runs_whatever(repo, event, job):
 def runs_untested_as_pr(repo, event):
     planned = on(repo, event)
     assert planned["tested"] == ci.RUN
-    shared = [name for name in on(repo, "pull_request") if name in planned]
+    shared = [name for name in on(repo, "pull_request") if name in planned and name != "tested"]
     assert "test" in shared and "functional" in shared and "gates" in shared
     for name in shared:
         assert planned[name] == ci.UNTESTED, (name, planned)
@@ -1021,7 +1066,7 @@ def never_scans_queued(repo):
 
 @then(parsers.parse('on "pull_request" ci scans'))
 def scans_pull_requests(repo):
-    assert on(repo, "pull_request").get("sonar") == ci.RUN
+    assert on(repo, "pull_request").get("sonar") in (ci.RUN, ci.SCAN)
 
 
 @then("the release runs after ci passed, on pull requests, in the merge queue and on main")
@@ -1273,7 +1318,7 @@ def own_shortcut(own):
 @then("it scans on pull requests and pushes to main, never in the merge queue")
 def own_scan(own):
     plan = the_plan(own["jobs"]["ci"])
-    assert plan["on"]["pull_request"]["sonar"] == ci.RUN
+    assert plan["on"]["pull_request"]["sonar"] == ci.SCAN
     assert plan["on"]["push"]["sonar"] == ci.SCAN
     assert "sonar" not in plan["on"]["merge_group"]
 
