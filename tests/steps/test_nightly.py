@@ -536,3 +536,50 @@ def recompiles(pubtest_ctx, source):
 def pins_in_lock(pubtest_ctx, wheel):
     from pubrules.freshness import PIN  # noqa: PLC0415
     pubtest_ctx.attempt(lambda: PIN.findall(f"pubrules @ {wheel}\n"))
+
+
+# A row's category follows what the commit moves: a run-time requirement is
+# something a package's users install, so pubrel prepare must see it.
+
+PYPROJECT = '[project]\nname = "demo"\ndependencies = ["{requires}"]\n{extra}'
+WHO = ["-c", "user.name=t", "-c", "user.email=t@t"]
+
+
+@given(parsers.parse('a git repository whose pyproject.toml requires "{requires}"'))
+def pyproject_repository(repo, requires):
+    (repo / "pyproject.toml").write_text(PYPROJECT.format(requires=requires, extra=""))
+    for argv in (["init", "-q"], ["add", "-A"], [*WHO, "commit", "-q", "-m", "start"]):
+        subprocess.run(["git", *argv], cwd=repo, check=True)
+
+
+@given(parsers.parse('a pubrel that asks for a row for the package "{package}", outside it'))
+def pubrel_outside(repo, tmp_path, monkeypatch, package):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    script = bin_dir / "pubrel"
+    script.write_text(
+        "#!/bin/sh\n"
+        f'if [ "$1" = check ]; then echo "run \\`pubrel add --package {package} CATEGORY"; exit 1; fi\n'
+        f'echo "$@" >> "{tmp_path}/pubrel-calls"\n')
+    script.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+
+
+@when(parsers.parse('its pyproject.toml comes to require "{requires}" and the nightly commits it'))
+def requirement_moves(repo, requires):
+    (repo / "pyproject.toml").write_text(PYPROJECT.format(requires=requires, extra=""))
+    assert nightly.commit(repo, "Nightly", [])
+
+
+@when(parsers.parse('its pyproject.toml comes to want "{wants}" for its tests and the nightly '
+                    'commits it'))
+def dev_requirement_moves(repo, wants):
+    text = (repo / "pyproject.toml").read_text()
+    (repo / "pyproject.toml").write_text(text + f'\n[dependency-groups]\ntest = ["{wants}"]\n')
+    assert nightly.commit(repo, "Nightly", [])
+
+
+@then(parsers.parse('pubrel add was run with the category "{category}"'))
+def pubrel_category(tmp_path, category):
+    calls = (tmp_path / "pubrel-calls").read_text().splitlines()
+    assert calls == [f"add --package demo {category} Nightly"], calls

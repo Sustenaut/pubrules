@@ -116,6 +116,24 @@ Feature: Advisory floors
     And the floors moved "minimatch 11.0.3 -> 11.0.12 at node_modules/minimatch (GHSA-minimatch)"
     And the floors left "minimatch 10.2.0 at node_modules/glob/node_modules/minimatch: needs a requirement change (its fix is only in 11.0.0 and later, a newer major; the package that depends on it must move, since no override crosses a major)"
 
+  Scenario: An npm package in a subdirectory gets its own scoped override
+    Given the npm package "clients/js" locks "minimatch" "11.0.3" at "node_modules/minimatch"
+    And npm stands in for "clients/js", moving "node_modules/minimatch" to "11.0.12"
+    When pubrules applies the floors
+    Then "clients/js/package.json" overrides "minimatch@>=11.0.0 <11.0.10" with ">=11.0.10 <12.0.0"
+    And npm ran in "clients/js"
+    And the floors moved "minimatch 11.0.3 -> 11.0.12 at clients/js/node_modules/minimatch (GHSA-minimatch)"
+
+  Scenario: A subdirectory's npm copy below a floor fails the check
+    Given the npm package "clients/js" locks "minimatch" "11.0.3" at "node_modules/minimatch"
+    When pubrules checks the floors
+    Then one floors problem is "minimatch 11.0.3 in clients/js/package-lock.json at node_modules/minimatch is below the floor 11.0.10 (GHSA-minimatch)"
+
+  Scenario: A lock inside node_modules is not a package of the repository's
+    Given the npm package "node_modules/dep" locks "minimatch" "11.0.3" at "node_modules/minimatch"
+    When pubrules checks the floors
+    Then there are no floors problems
+
   Scenario: An override of pubrules' own for a floor no copy needs any more goes
     Given a package.json with the override "minimatch@>=10.0.0 <11.0.5": ">=11.0.5 <12.0.0"
     And the npm lock has "minimatch" "11.0.12" at "node_modules/minimatch"
