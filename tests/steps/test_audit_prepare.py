@@ -533,8 +533,19 @@ def readme_commands(repo):
 
 
 @when(parsers.parse('a new source file "{name}" is added'))
+@when(parsers.parse('a new test file "{name}" is added'))
 def new_source(repo, name):
+    (repo / name).parent.mkdir(parents=True, exist_ok=True)
     (repo / name).write_text("//! More.\n")
+
+
+@when(parsers.parse('the test run leaves "{name}", which git ignores'))
+def ignored_file(repo, name):
+    ignore = repo / ".gitignore"
+    ignore.write_text(ignore.read_text() + "tests/.pytest_cache/\n" if ignore.is_file()
+                      else "tests/.pytest_cache/\n")
+    (repo / name).parent.mkdir(parents=True, exist_ok=True)
+    (repo / name).write_text("cache\n")
 
 
 @given(parsers.parse('the audit of "{package}" "{version}" has been prepared and accepted'))

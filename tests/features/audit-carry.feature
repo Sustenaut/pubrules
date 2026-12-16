@@ -76,6 +76,15 @@ Feature: A release's audit carries the verdicts nothing has changed under
       | "src/words.rs" changes again             | §9.2 Module docs still matter: src/words.rs changed         |
       | the README's Commands section changes    | §9.1 Its documentation is its README and its `--help`: readme:commands changed |
       | a new source file "src/more.rs" is added | §10.1 Writing: src/more.rs added                            |
+      | a new test file "tests/oracle.rs" is added | §3.3 Oracles: tests changed                               |
+
+  Scenario: A file git ignores under tests/ is not part of the tests
+    Given the tool "demo-tool" released as "v0.1.0" with its audit accepted
+    And since then "src/words.rs" changed
+    And the audit of "demo-tool" "0.1.1" has been prepared and accepted
+    When the test run leaves "tests/.pytest_cache/v/cache/lastfailed", which git ignores
+    And I run pubrules "audit" "--check" "demo-tool" "0.1.1"
+    Then it succeeds
 
   Scenario: Once a person has judged the change, rescoping records the tree as audited
     Given the tool "demo-tool" released as "v0.1.0" with its audit accepted
