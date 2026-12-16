@@ -57,6 +57,8 @@ import urllib.request
 from importlib import resources
 from pathlib import Path
 
+import pubbase
+
 from . import __version__
 
 KINDS = ("rust", "utility", "service", "content")
@@ -229,10 +231,12 @@ def python_problems(root: Path) -> list[str]:
 
 
 def read_config(root: Path) -> dict[str, str]:
-    path = root / CONFIG
-    if not path.exists():
+    try:
+        config = pubbase.json_object(root / CONFIG)
+    except pubbase.Missing:
         sys.exit(f"pubrules: no {CONFIG} here; run `pubrules init --kind={'|'.join(KINDS)}` first")
-    config = json.loads(path.read_text(encoding="utf-8"))
+    except pubbase.Refused as error:
+        sys.exit(f"pubrules: {error}")
     if config.get("kind") in RENAMED_KINDS:
         sys.exit(f"pubrules: the kind \"{config['kind']}\" is now \"{RENAMED_KINDS[config['kind']]}\" "
                  f"(pubrules 0.10.0); change it in {CONFIG}")
