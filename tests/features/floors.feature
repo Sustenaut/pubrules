@@ -145,6 +145,13 @@ Feature: Advisory floors
     When pubrules applies the floors
     Then package.json has no overrides
 
+  Scenario: An override of pubrules' own for a floor still in force stays when it holds every copy up
+    Given a package.json with the override "minimatch@>=11.0.0 <11.0.10": ">=11.0.10 <12.0.0"
+    And the npm lock has "minimatch" "11.0.12" at "node_modules/minimatch"
+    When pubrules applies the floors
+    Then package.json overrides "minimatch@>=11.0.0 <11.0.10" with ">=11.0.10 <12.0.0"
+    And npm was not run
+
   Scenario: A person's range-keyed override for a package no floor names stays
     Given a package.json with the override "other@<2.0.0": "1.5.0"
     And the npm lock has "minimatch" "11.0.12" at "node_modules/minimatch"
