@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "The label-release plan comment shows each change's text: it read a `text` field, while `pubrel ready --json` names it `change`, so every row printed only its category"
+}
