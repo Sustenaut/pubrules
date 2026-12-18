@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.64.0 is released as v0.64.0 from commit 3588ea163c29eebac742ab06127eef9e21fe14b6.",
+      "content": "pubrules 0.64.1 is released as v0.64.1 from commit a191727d15c3560fc31d5733d5f8a07ea30362d5.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.64.0",
+            "0.64.1",
             "pubrules --version",
-            "pubrules 0.64.0",
-            "v0.64.0",
-            "3588ea163c29eebac742ab06127eef9e21fe14b6"
+            "pubrules 0.64.1",
+            "v0.64.1",
+            "a191727d15c3560fc31d5733d5f8a07ea30362d5"
           ]
         ]
       },
-      "scope": "the published release v0.64.0 of pubrules",
+      "scope": "the published release v0.64.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "3588ea163c29eebac742ab06127eef9e21fe14b6"
+          "revision": "a191727d15c3560fc31d5733d5f8a07ea30362d5"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.64.0 was released on 2026-12-16 from commit 3588ea163c29eebac742ab06127eef9e21fe14b6 with these changes.",
+      "content": "pubrules 0.64.1 was released on 2026-12-18 from commit a191727d15c3560fc31d5733d5f8a07ea30362d5 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,24 +57,24 @@
         ],
         "rows": [
           [
-            "changed",
-            "pubrules reads `pubrules.json` through pubbase 0.1.1's `files` item, and names secrets' environment variables through its `env` item (requires `pubbase>=0.1.1,<0.2`). A `pubrules.json` that is not JSON, that holds `NaN` or an infinity, or that holds an array or another value instead of an object now stops with `pubrules: …` naming the problem, where before it stopped with a traceback or, for `NaN`, was read."
+            "fixed",
+            "`floors apply` keeps its own npm override while the floor is still in the floors file, even when no copy is below it: the override is what holds the copies up. Before, the nightly's security pass dropped it, npm went back to the affected version, and the pull request undid the floor"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.64.0 of pubrules",
+      "scope": "the published release v0.64.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "3588ea163c29eebac742ab06127eef9e21fe14b6"
+          "revision": "a191727d15c3560fc31d5733d5f8a07ea30362d5"
         }
       ]
     }
   },
-  "created": "2026-12-16T00:00:00Z",
+  "created": "2026-12-18T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
