@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "The release workflow's `check` job runs pubrel 0.10.0 by default, the pubrel the convergence engine's release image now carries, so the plan a label comments is the plan the cut recomputes"
-}

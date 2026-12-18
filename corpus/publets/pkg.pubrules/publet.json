@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.64.2 is released as v0.64.2 from commit 9cb8f4297fe16eb406269495feb16e53021fc97d.",
+      "content": "pubrules 0.65.0 is released as v0.65.0 from commit 22ce7f5e5bd8a3ed31cba21cc78062b5349ad914.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.64.2",
+            "0.65.0",
             "pubrules --version",
-            "pubrules 0.64.2",
-            "v0.64.2",
-            "9cb8f4297fe16eb406269495feb16e53021fc97d"
+            "pubrules 0.65.0",
+            "v0.65.0",
+            "22ce7f5e5bd8a3ed31cba21cc78062b5349ad914"
           ]
         ]
       },
-      "scope": "the published release v0.64.2 of pubrules",
+      "scope": "the published release v0.65.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "9cb8f4297fe16eb406269495feb16e53021fc97d"
+          "revision": "22ce7f5e5bd8a3ed31cba21cc78062b5349ad914"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.64.2 was released on 2026-12-18 from commit 9cb8f4297fe16eb406269495feb16e53021fc97d with these changes.",
+      "content": "pubrules 0.65.0 was released on 2026-12-18 from commit 22ce7f5e5bd8a3ed31cba21cc78062b5349ad914 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,23 +57,19 @@
         ],
         "rows": [
           [
-            "internal",
-            "Move GitHub Actions to their latest releases"
-          ],
-          [
-            "added",
-            "Label-triggered releases: `ci.release.label: true` adds a `label-release` job to ci.yml that calls pubrules' new reusable release workflow, pinned by tag, on a push to main. Its `check` job finds the merged pull request's one `release-<package>` label, runs `pubrel ready --json` and comments the plan or each reason it is not ready. Its `approve` job waits in the environment `release-<package>` for a member of package-release-squad, then asks the convergence engine to cut the release (`pubrules label-release`) and comments how it ended"
+            "changed",
+            "The release workflow's `check` job runs pubrel 0.10.0 by default, the pubrel the convergence engine's release image now carries, so the plan a label comments is the plan the cut recomputes"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.64.2 of pubrules",
+      "scope": "the published release v0.65.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "9cb8f4297fe16eb406269495feb16e53021fc97d"
+          "revision": "22ce7f5e5bd8a3ed31cba21cc78062b5349ad914"
         }
       ]
     }
