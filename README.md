@@ -668,6 +668,43 @@ the Rust crate standard's are:
 
 `sync --check` lists each open exception, and fails on one past its date.
 
+## Releases from a label
+
+A package whose repository sets `"release": {"label": true}` in pubrules.json's ci block is
+released from a pull request label. Label a pull request `release-<package>`, with a package
+named in release.json, and merge it. On the push to main, after `ci` and `release` pass,
+ci.yml's `label-release` job calls pubrules' reusable `release.yml`. It pins that workflow
+by this pubrules' tag, never by a commit. The convergence engine takes a release only from
+that workflow at a tag, and checks for itself that the tag's commit is on pubrules' main.
+
+The workflow has two jobs:
+
+1. **check.** It finds the pull request the commit merged and its `release-*` label. With
+   none, nothing happens. It refuses, with a comment on the pull request, when there are
+   two labels or the label names no package. Otherwise it installs pubrel, cargo-deny and
+   cargo-vet at the versions the engine's release image carries, then runs
+   `pubrel ready --json` on the merge commit. It comments either the plan (each package's
+   version from and to, its rows, the plan's SHA-256 and the pubrel that made it) or each
+   `not ready:` reason. It holds no secret.
+2. **approve.** It runs in the environment `release-<package>`. GitHub holds it there until
+   a member of the team package-release-squad approves it on the run's page. A Claude
+   session never approves one. The job then asks the engine,
+   `POST /releases {"package", "plan_sha256"}`, with the run's OIDC token, and polls
+   `GET /releases/ID` every 15 seconds. The engine checks the approver, signs with their
+   key in a cut Job of its own, and merges the release pull request. The job comments how
+   it ended:
+
+| The release | The job |
+| --- | --- |
+| released | succeeds, naming the approver and the release pull request |
+| verified (an engine that cuts nothing yet) | succeeds, saying so |
+| refused or failed | fails, with the engine's reason |
+| still being cut when `timeout-minutes` (60) is up | succeeds, saying so: the engine goes on |
+
+The engine takes only a run's first attempt, so a re-run cannot ask again. To ask again,
+label a new pull request. A release of several packages at once is still prepared on a
+laptop with `pubrel prepare`.
+
 ## A release cites a current audit
 
 The judged rules need a reader, so a release needs a report by the

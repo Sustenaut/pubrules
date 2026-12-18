@@ -69,6 +69,7 @@ jobs:
               pkg:githubactions/Sustenaut/pubrules/.github/workflows/content-ci.yml,
               pkg:githubactions/Sustenaut/pubrules/.github/workflows/node-ci.yml,
               pkg:githubactions/Sustenaut/pubrules/.github/workflows/python-ci.yml,
+              pkg:githubactions/Sustenaut/pubrules/.github/workflows/release.yml,
               pkg:githubactions/Sustenaut/pubrules/.github/workflows/rust-ci.yml,
               pkg:githubactions/Sustenaut/pubrules/.github/workflows/service-ci.yml,
               pkg:githubactions/Sustenaut/pubrules/actions/cache,

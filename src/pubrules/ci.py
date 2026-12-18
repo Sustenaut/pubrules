@@ -61,6 +61,13 @@ test, the tests job, which runs the checks its own tooling makes; it has
 no scan. `{"uses": "local"}` calls the repository's own
 .github/workflows/release.yml instead, as pubrel does, so a change to its
 release workflow is tested before it ships.
+`release.label: true` adds the label-release job: on a push to main, after
+`ci` and `release` passed, it calls pubrules' own release workflow at this
+pubrules' tag (never a commit: the convergence engine takes a release only
+from that workflow at a tag, and checks the tag's commit itself). A merged
+pull request labelled `release-<package>` is checked with `pubrel ready`, and
+cut by the engine once a member of package-release-squad approves the
+environment `release-<package>` (label_release.py).
 
 `tools` lists what a Rust repository's functional suite drives: each crate
 is installed from its git repository at its tag, by `cargo install --locked`,
@@ -511,8 +518,11 @@ def settings(config: dict[str, Any], root: Path) -> dict[str, Any] | None:
     if release is True:
         release = {}
     if release is not False:
-        if not isinstance(release, dict) or set(release) - {"pubrel", "with", "uses"}:
+        if not isinstance(release, dict) or set(release) - {"pubrel", "with", "uses", "label"}:
             stop('release must be true, false or {"pubrel": "0.5.4", "with": {...}}')
+        label = release.get("label", False)
+        if not isinstance(label, bool):
+            stop("release.label must be true or false")
         extra = release.get("with", {})
         if not isinstance(extra, dict):
             stop("release.with must be an object of the release workflow's inputs")
@@ -521,12 +531,12 @@ def settings(config: dict[str, Any], root: Path) -> dict[str, Any] | None:
             if release["uses"] != "local" or "pubrel" in release:
                 stop('release.uses can only be "local", the repository\'s own '
                      '.github/workflows/release.yml, and then names no pubrel')
-            release = {"local": True, "with": extra}
+            release = {"local": True, "with": extra, "label": label}
         else:
             pubrel = release["pubrel"] if "pubrel" in release else pinned_pubrel(config, root)
             if not isinstance(pubrel, str) or not pubrel[:1].isdigit():
                 stop('release.pubrel must be a version, such as "0.5.4"')
-            release = {"pubrel": pubrel, "with": {**RELEASE_WITH.get(language, {}), **extra}}
+            release = {"pubrel": pubrel, "with": {**RELEASE_WITH.get(language, {}), **extra}, "label": label}
     return {"language": language, "events": [e for e in EVENTS if e in events], "cron": cron,
             "with": inputs, "jobs": jobs, "release": release, "layout": layout(language, root),
             "site": site(config, root), "tools": listed, "runs-on": runners,
@@ -1040,7 +1050,32 @@ def ci_workflow(ci: dict[str, Any]) -> str:
                 f"    with: {flow({'pubrel-version': f'v{pubrel}', **release['with'], **release_runner(ci, pubrel)})}\n"
                 + release_secrets(pubrel)
                 + "    permissions:\n      contents: write\n")
+        if release.get("label") and "main" in events:
+            out.append(label_release_job(ci))
     return "".join(out)
+
+
+# The caller pins pubrules' release workflow by its tag, never by commit: the convergence
+# engine takes a release only from a job whose job_workflow_ref is @refs/tags/v*, and checks
+# itself that the tag names job_workflow_sha, on pubrules' main. The nightly moves the tag
+# with every other pubrules pin (LABEL_RELEASE_PIN).
+LABEL_RELEASE = ".github/workflows/release.yml"
+
+
+def label_release_job(ci: dict[str, Any]) -> str:
+    """The label-release job: on a push to main, after `ci` and `release` passed, pubrules'
+    release workflow at this pubrules' tag checks the merged pull request's release label,
+    and asks the engine to cut it once the squad approves (label_release.py)."""
+    given = runs_with(ci, "label-release")
+    return ("\n  # A merged pull request labelled release-<package>: its release, checked, and cut by\n"
+            "  # the convergence engine once a member of package-release-squad approves it.\n"
+            "  # Pinned by tag, which the engine checks (src/pubrules/ci.py, LABEL_RELEASE).\n"
+            "  label-release:\n    needs: [ci, release]\n"
+            "    if: ${{ !cancelled() && needs.ci.result == 'success' && needs.release.result == 'success'"
+            " && github.event_name == 'push' && github.ref == 'refs/heads/main' }}\n"
+            f"    uses: {ci['owner']}/pubrules/{LABEL_RELEASE}@v{__version__}\n"
+            + (f"    with: {flow(given)}\n" if given else "")
+            + "    permissions:\n      contents: read\n      id-token: write\n      pull-requests: write\n")
 
 
 def runs_with(ci: dict[str, Any], name: str) -> dict[str, str]:

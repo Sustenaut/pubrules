@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "Label-triggered releases: `ci.release.label: true` adds a `label-release` job to ci.yml that calls pubrules' new reusable release workflow, pinned by tag, on a push to main. Its `check` job finds the merged pull request's one `release-<package>` label, runs `pubrel ready --json` and comments the plan or each reason it is not ready. Its `approve` job waits in the environment `release-<package>` for a member of package-release-squad, then asks the convergence engine to cut the release (`pubrules label-release`) and comments how it ended"
+}

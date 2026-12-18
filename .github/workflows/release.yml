@@ -1,0 +1,146 @@
+# Label-triggered releases (src/pubrules/label_release.py, `pubrules label-release`).
+#
+# A pull request labelled `release-<package>` merges into main. The generated ci.yml
+# calls this workflow after CI passes on the merge commit:
+#
+#   label-release:
+#     uses: (this workflow, at the tag of the pubrules release that wrote ci.yml)
+#
+# The caller pins a tag here, not a commit. The convergence engine takes a release only
+# from a job of this workflow whose job_workflow_ref is `@refs/tags/v*`. It then checks
+# that the tag names job_workflow_sha and that this commit is on pubrules' main.
+#
+# check: finds the merged pull request and its one release label, then runs
+#   `pubrel ready --json` on the merge commit. It comments the plan on the pull request,
+#   or each reason it is not ready, and holds no secret.
+# approve: runs in the environment `release-<package>`, which only the team
+#   package-release-squad approves. It holds no secret either. Once a member approves,
+#   it asks the engine with the run's OIDC token. The engine checks the approver and
+#   signs with the approver's key in a cut Job of its own. The job then comments how
+#   the release ended.
+#
+# A run asks once: the engine refuses a re-run (run_attempt above 1). To ask again,
+# label a new pull request.
+name: release
+
+on:
+  workflow_call:
+    inputs:
+      pubrel-version: { type: string, default: 0.9.6, description: "The pubrel `ready` runs with: the one the engine's release image carries, so the plan approved is the plan cut." }
+      cargo-deny-version: { type: string, default: 0.22.3, description: "As the release image pins it." }
+      cargo-vet-version: { type: string, default: 0.10.5, description: "As the release image pins it." }
+      engine: { type: string, default: 'https://convergence.sustenaut.eu', description: "The convergence engine's address, which is also the OIDC token's audience." }
+      timeout-minutes: { type: number, default: 60, description: "How long approve waits for the engine once approved, at most 340; past it the job ends green, and the engine goes on." }
+      runs-on: { type: string, default: ubuntu-latest, description: "The runner label the jobs run on, from pubrules.json's ci.runs-on." }
+      python-version: { type: string, default: '3.14' }
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ${{ inputs.runs-on }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      pull-requests: write
+    outputs:
+      pr: ${{ steps.label.outputs.pr }}
+      package: ${{ steps.label.outputs.package }}
+      plan_sha256: ${{ steps.plan.outputs.plan_sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: '${{ inputs.python-version }}' }
+      - name: pubrules, as the repository locks it
+        run: make venv
+      - name: the merged pull request's release label
+        id: label
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" > "$RUNNER_TEMP/pulls.json"
+          .venv/bin/pubrules label-release label --pulls "$RUNNER_TEMP/pulls.json" --comment "$RUNNER_TEMP/comment.md"
+        env: { GH_TOKEN: '${{ github.token }}' }
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.label.outputs.package != ''
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          path: |
+            ~/.cargo/bin/pubrel
+            ~/.cargo/bin/cargo-deny
+            ~/.cargo/bin/cargo-vet
+          key: release-tools-${{ inputs.pubrel-version }}-${{ inputs.cargo-deny-version }}-${{ inputs.cargo-vet-version }}-${{ runner.os }}
+      - name: pubrel, cargo-deny and cargo-vet, as the release image has them
+        if: steps.label.outputs.package != ''
+        run: |
+          command -v pubrel >/dev/null && pubrel --version | grep -qx "pubrel $PUBREL" \
+            || cargo install --locked pubrel --version "$PUBREL"
+          command -v cargo-deny >/dev/null && cargo deny --version | grep -q " ${DENY}$" \
+            || cargo install --locked cargo-deny --version "$DENY"
+          command -v cargo-vet >/dev/null && cargo vet --version | grep -q " ${VET}$" \
+            || cargo install --locked cargo-vet --version "$VET"
+        env:
+          PUBREL: ${{ inputs.pubrel-version }}
+          DENY: ${{ inputs.cargo-deny-version }}
+          VET: ${{ inputs.cargo-vet-version }}
+      - name: what the release would be
+        id: plan
+        if: steps.label.outputs.package != ''
+        run: |
+          # Not ready exits non-zero; the plan stage reads why from the report.
+          pubrel ready --json > "$RUNNER_TEMP/ready.json" || true
+          .venv/bin/pubrules label-release plan --ready "$RUNNER_TEMP/ready.json" --package "$PACKAGE" \
+            --pubrel "$(pubrel --version)" --comment "$RUNNER_TEMP/comment.md"
+        env: { PACKAGE: '${{ steps.label.outputs.package }}' }
+      - name: say so on the pull request
+        if: always() && steps.label.outputs.pr != ''
+        run: |
+          if [ -s "$RUNNER_TEMP/comment.md" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F "body=@$RUNNER_TEMP/comment.md" --silent
+          fi
+        env: { GH_TOKEN: '${{ github.token }}', PR: '${{ steps.label.outputs.pr }}' }
+
+  approve:
+    name: approve
+    needs: check
+    if: needs.check.outputs.package != '' && needs.check.outputs.plan_sha256 != ''
+    runs-on: ${{ inputs.runs-on }}
+    # GitHub holds the job here until a member of package-release-squad approves.
+    environment: release-${{ needs.check.outputs.package }}
+    # The wait's own limit is timeout-minutes (at most 340); the job's leaves room for the setup.
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: '${{ inputs.python-version }}' }
+      - name: pubrules, as the repository locks it
+        run: |
+          python3 -m venv .pubrules
+          # Tried three times, then from the wheel mirror: a release download can time out.
+          tests/install-lock .pubrules/bin/pip
+      - name: the engine cuts the release
+        run: >-
+          .pubrules/bin/pubrules label-release ask --package "$PACKAGE" --plan "$PLAN" --engine "$ENGINE"
+          --minutes "$MINUTES" --comment "$RUNNER_TEMP/comment.md"
+        env:
+          PACKAGE: ${{ needs.check.outputs.package }}
+          PLAN: ${{ needs.check.outputs.plan_sha256 }}
+          ENGINE: ${{ inputs.engine }}
+          MINUTES: ${{ inputs.timeout-minutes }}
+      - name: say so on the pull request
+        if: always() && needs.check.outputs.pr != ''
+        run: |
+          if [ -s "$RUNNER_TEMP/comment.md" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F "body=@$RUNNER_TEMP/comment.md" --silent
+          fi
+        env: { GH_TOKEN: '${{ github.token }}', PR: '${{ needs.check.outputs.pr }}' }
