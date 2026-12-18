@@ -43,6 +43,7 @@
       "plugin": "github.actions-oidc",
       "paths": [
         ".github/workflows/content-ci.yml",
+        ".github/workflows/release.yml",
         ".github/workflows/service-needs.yml",
         ".github/workflows/wheel.yml",
         "src/pubrules/ci.py",
@@ -68,6 +69,14 @@
         ".github/workflows/rust-ci.yml",
         ".github/workflows/service-ci.yml",
         "src/pubrules/ci.py"
+      ],
+      "mode": "required"
+    },
+    {
+      "plugin": "github.edit-pr",
+      "paths": [
+        ".github/workflows/release.yml",
+        "src/pubrules/label_release.py"
       ],
       "mode": "required"
     },

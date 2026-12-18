@@ -1051,6 +1051,10 @@ def main(argv: list[str] | None = None) -> int:
         # Its own parser too: the service-needs workflow's step (service_needs.py).
         from .service_needs import main as service_needs  # noqa: PLC0415
         return service_needs(given[1:])
+    if given[:1] == ["label-release"]:
+        # Its own parser too: the steps of pubrules' release workflow (label_release.py).
+        from .label_release import main as label_release  # noqa: PLC0415
+        return label_release(given[1:])
     if given[:1] in (["secrets"], *([c] for c in MOVED)):
         # Moved to pubsec: say where, whatever the arguments.
         print(f"pubrules: this is now ./pubsec {' '.join(given[1:] if given[0] == 'secrets' else given)}; "
@@ -1064,6 +1068,9 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("service-needs", help="in the service-needs workflow: ask the convergence engine to check "
                                               "a unit's needs, or fulfil them once a person approves, and wait for "
                                               "the end (pubrules service-needs --help)")
+    commands.add_parser("label-release", help="in pubrules' release workflow: a merged pull request's release "
+                                              "label, its plan, and the engine's cut once the squad approves it "
+                                              "(pubrules label-release --help)")
     for moved in ("secrets", *MOVED):
         commands.add_parser(moved, help="deprecated: now ./pubsec, with the same arguments")
     p = commands.add_parser("init", help="write the shared files into this repository")

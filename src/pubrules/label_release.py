@@ -1,0 +1,291 @@
+"""Label-triggered releases: a pull request labelled `release-<package>` merges, and
+pubrules' release workflow (.github/workflows/release.yml) checks the release, waits for a
+member of the squad to approve it in GitHub, and asks the convergence engine to cut it.
+
+    pubrules label-release label --pulls FILE [--release-json release.json] [--comment FILE]
+    pubrules label-release plan  --ready FILE --package P [--comment FILE]
+    pubrules label-release ask   --package P --plan SHA256 [--engine URL] [--minutes 60] [--comment FILE]
+
+The workflow makes the GitHub calls itself (`gh api`, with the job's own token) and hands
+this command what GitHub said, so each stage is a function of files and answers:
+
+- `label` reads the pull requests GitHub lists for the merge commit
+  (`GET /repos/R/commits/SHA/pulls`) and the `release-*` labels of the one merged into
+  main. None: nothing to release, the step output `package` is empty. More than one, or one
+  naming no package of release.json: refused, with a comment for the pull request.
+- `plan` reads what `pubrel ready --json` printed on the merge commit. Ready, with the
+  package in its plan: the step outputs `plan_sha256` and the comment says what is to be
+  released and who may approve it. Not ready, or nothing of the package to release: refused,
+  with each reason in the comment.
+- `ask` runs in the job GitHub holds for the environment `release-<package>` until a member
+  of the squad approves it. It asks the engine (`POST /releases`, with the run's OIDC token
+  for the engine's address as audience, asked afresh for every call and masked) and polls
+  `GET /releases/ID` every 15 seconds until the release ends or the time is up:
+  `released` (the release pull request merged) and `verified` (an engine that cuts nothing
+  yet) succeed; `refused` and `failed` fail, with the engine's reason.
+
+Every refusal and end writes the comment file (when one is named), which the workflow posts
+on the pull request, and the job summary. Nothing printed holds an email.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import urllib.parse
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from .service_needs import (
+    ENGINE,
+    EVERY,
+    Http,
+    Refused,
+    Unanswered,
+    actions_token,
+    clean,
+    retried,
+    said,
+    send,
+)
+
+LABEL = re.compile(r"release-(?P<package>[A-Za-z0-9][A-Za-z0-9._-]*)")
+SQUAD = "package-release-squad"
+WAITING = ("verifying", "cutting", "merging")
+ENDS = {"released": 0, "verified": 0, "refused": 1, "failed": 1}
+SAID = {"verifying": "the engine is verifying the approval",
+        "verified": "verified: this engine cuts no releases yet",
+        "cutting": "the engine is cutting the release",
+        "merging": "the release pull request is open, waiting for its checks to merge it",
+        "released": "released",
+        "refused": "refused",
+        "failed": "failed"}
+TOP = "### Release"
+
+
+def packages(release_json: dict[str, Any]) -> list[str]:
+    """The names of the packages a release.json describes, as pubrel reads it: its
+    `packages` list, or the file itself as one package."""
+    listed = release_json.get("packages")
+    entries = listed if isinstance(listed, list) else [release_json]
+    return [e["name"] for e in entries if isinstance(e, dict) and isinstance(e.get("name"), str)]
+
+
+def merged_pull(pulls: Any, sha: str) -> dict[str, Any] | None:
+    """The pull request the commit `sha` merged: the one GitHub lists for it whose merge
+    commit it is, else the only merged one listed."""
+    merged = [p for p in pulls or [] if isinstance(p, dict) and p.get("merged_at")]
+    exact = [p for p in merged if p.get("merge_commit_sha") == sha]
+    if exact:
+        return exact[0]
+    return merged[0] if len(merged) == 1 else None
+
+
+def label(pulls: Any, sha: str, release_json: dict[str, Any]) -> tuple[int, dict[str, str], str]:
+    """The pull request's release label: (exit code, step outputs, comment). Outputs `pr` and
+    `package`; an empty `package` when there is nothing to release."""
+    pull = merged_pull(pulls, sha)
+    if pull is None:
+        return 0, {"pr": "", "package": ""}, ""
+    number = str(pull.get("number", ""))
+    names = sorted({str(l.get("name")) for l in pull.get("labels") or [] if isinstance(l, dict)
+                    and LABEL.fullmatch(str(l.get("name", "")))})
+    if not names:
+        return 0, {"pr": number, "package": ""}, ""
+    if len(names) > 1:
+        return 1, {"pr": number, "package": ""}, (
+            f"{TOP}: not released\n\nThis pull request has {len(names)} release labels "
+            f"({', '.join(f'`{clean(n)}`' for n in names)}). A merge releases one package: keep one label "
+            "and release the others from pull requests of their own.\n")
+    package = LABEL.fullmatch(names[0])["package"]
+    known = packages(release_json)
+    if package not in known:
+        return 1, {"pr": number, "package": ""}, (
+            f"{TOP}: not released\n\n`{clean(names[0])}` names no package of release.json "
+            f"(it lists {', '.join(f'`{clean(k)}`' for k in known) or 'none'}).\n")
+    return 0, {"pr": number, "package": package}, ""
+
+
+def plan(ready: Any, package: str, owner: str = "", pubrel: str = "") -> tuple[int, dict[str, str], str]:
+    """What `pubrel ready --json` said, for the package the label names: (exit code, step
+    outputs, comment). Outputs `plan_sha256` when it is ready."""
+    if not isinstance(ready, dict):
+        return 1, {}, f"{TOP} of {clean(package)}: not ready\n\n`pubrel ready` printed no report.\n"
+    failures = [f for f in ready.get("failures") or [] if isinstance(f, dict)]
+    planned = [p for p in ready.get("packages") or [] if isinstance(p, dict)]
+    mine = next((p for p in planned if p.get("name") == package), None)
+    sha = str(ready.get("plan_sha256") or "")
+    if failures or not ready.get("ready"):
+        lines = "".join(f"- not ready: {said(f.get('reason', ''))}"
+                        + (f"\n  ```\n  {said(f.get('detail', ''))}\n  ```" if f.get("detail") else "") + "\n"
+                        for f in failures) or "- not ready\n"
+        return 1, {}, f"{TOP} of {clean(package)}: not ready\n\n{lines}"
+    if mine is None:
+        return 1, {}, (f"{TOP} of {clean(package)}: not ready\n\n- not ready: nothing of {clean(package)} "
+                       "to release (no change recorded since its last release)\n")
+    if not re.fullmatch(r"[0-9a-f]{64}", sha):
+        return 1, {}, f"{TOP} of {clean(package)}: not ready\n\n`pubrel ready` printed no plan SHA-256.\n"
+    rows = "".join(f"- {clean(r.get('category', ''))}: {said(r.get('text', ''))}\n"
+                   for r in mine.get("rows") or [] if isinstance(r, dict))
+    others = [clean(p.get("name", "")) for p in planned if p is not mine]
+    squad = f"@{owner}/{SQUAD}" if owner else f"the team {SQUAD}"
+    return 0, {"plan_sha256": sha}, (
+        f"{TOP} of {clean(package)} {clean(mine.get('from', ''))} \u2192 {clean(mine.get('to', ''))}: "
+        "waiting for approval\n\n"
+        f"{rows}\n"
+        + (f"The plan also holds {', '.join(others)}, which this label does not release.\n\n" if others else "")
+        + f"Plan SHA-256: `{sha}`" + (f", from {clean(pubrel)}" if pubrel else "") + "\n\n"
+        f"A member of {squad} approves the environment `release-{clean(package)}` on this release's run. "
+        "The release is then signed with the approver's key. A release of several packages at once "
+        "is still prepared on a laptop with `pubrel prepare`.\n")
+
+
+def ask(http: Http, engine: str, package: str, plan_sha256: str, minutes: float) -> tuple[int, str]:
+    """Ask the engine to cut the approved release, and follow it until it ends or the time is
+    up: (exit code, comment)."""
+    engine = engine.rstrip("/")
+    deadline = http.clock() + minutes * 60
+    body = {"package": package, "plan_sha256": plan_sha256}
+    try:
+        answer = retried(http, deadline, lambda: call(http, engine, "POST", "/releases", body))
+    except Refused as e:
+        http.out(f"label-release: {e}")
+        return 1, f"{TOP} of {clean(package)}: not cut\n\n{str(e)[0].upper()}{str(e)[1:]}.\n"
+    if answer is None:
+        return 1, f"{TOP} of {clean(package)}: not cut\n\nThe engine did not answer.\n"
+    release = clean(answer.get("id", ""))
+    http.out(f"label-release: asked the engine to cut {package}: release {release}")
+    http.output("release", release)
+    seen: list[str] = []
+    while True:
+        state = str(answer.get("state", ""))
+        if state not in seen:
+            seen.append(state)
+            http.out(f"label-release: {SAID.get(state, clean(state))}")
+        if state in ENDS:
+            return ended(package, answer)
+        if http.clock() + EVERY > deadline:
+            # The engine cuts the release whether or not the run still waits.
+            http.out(f"::notice title=Still {clean(state)}::the run stopped waiting; the engine goes on")
+            return 0, (f"{TOP} of {clean(package)}: still {SAID.get(state, clean(state))}\n\n"
+                       f"The run stopped waiting; the engine goes on with release {release}.\n")
+        http.sleep(EVERY)
+        try:
+            later = retried(http, deadline,
+                            lambda: call(http, engine, "GET", f"/releases/{urllib.parse.quote(release)}"))
+        except Refused as e:
+            http.out(f"label-release: {e}")
+            return 1, f"{TOP} of {clean(package)}: unknown\n\nThe engine stopped answering this run: {e}.\n"
+        if later is not None:
+            answer = later
+
+
+def ended(package: str, answer: dict[str, Any]) -> tuple[int, str]:
+    state = str(answer["state"])
+    approver = clean(answer.get("approver", ""))
+    by = f", approved by @{approver}" if approver and re.fullmatch(r"[A-Za-z0-9-]+", approver) else ""
+    pr = answer.get("pr")
+    repo = clean(answer.get("repository", ""))
+    link = (f" in https://github.com/{repo}/pull/{pr}" if isinstance(pr, int) and pr > 0
+            and re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+", repo) else "")
+    if state == "released":
+        return 0, f"{TOP} of {clean(package)}: released{by}{link}.\n"
+    if state == "verified":
+        note = said(answer.get("note", ""))
+        return 0, f"{TOP} of {clean(package)}: verified{by}, not cut.\n\n{note}\n"
+    reason = said(answer.get("reason", ""))
+    return 1, f"{TOP} of {clean(package)}: {state}{by}{link}\n\nThe engine's reason: {reason or 'none given'}.\n"
+
+
+def call(http: Http, engine: str, method: str, path: str, body: dict | None = None) -> dict[str, Any]:
+    """One call to the engine, as the run: its JSON answer, or Unanswered or Refused."""
+    headers = {"Authorization": f"Bearer {http.token(engine)}", "Accept": "application/json"}
+    data = json.dumps(body).encode() if body is not None else None
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    try:
+        status, raw = http.send(method, engine + path, headers, data)
+    except OSError as e:
+        raise Unanswered(f"no answer ({type(e).__name__})") from None
+    if status >= 500:
+        raise Unanswered(f"the engine answered {status}")
+    try:
+        answer = json.loads(raw or b"{}")
+    except ValueError:
+        answer = {}
+    if status >= 400:
+        reason = answer.get("refused") if isinstance(answer, dict) else None
+        raise Refused(f"the engine refused the release ({status}{', ' + clean(reason) if reason else ''})")
+    if not isinstance(answer, dict) or not isinstance(answer.get("state"), str):
+        raise Unanswered("the engine's answer is not a release")
+    return answer
+
+
+def _read_json(path: str) -> Any:
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def main(argv: list[str], env: dict[str, str] | None = None,
+         http: Http | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="pubrules label-release", description=__doc__.split("\n")[0])
+    stages = parser.add_subparsers(dest="stage", required=True)
+    one = stages.add_parser("label", help="the merged pull request's release label")
+    one.add_argument("--pulls", required=True, help="GitHub's pull requests of the commit, as JSON")
+    one.add_argument("--sha", default="", help="the merge commit (GITHUB_SHA)")
+    one.add_argument("--release-json", default="release.json")
+    two = stages.add_parser("plan", help="what `pubrel ready --json` said")
+    two.add_argument("--ready", required=True)
+    two.add_argument("--package", required=True)
+    two.add_argument("--pubrel", default="", help="the pubrel that printed it, as `pubrel --version` says")
+    three = stages.add_parser("ask", help="ask the engine to cut the approved release, and wait")
+    three.add_argument("--package", required=True)
+    three.add_argument("--plan", required=True, help="the plan's SHA-256 the check job printed")
+    three.add_argument("--engine", default=ENGINE)
+    three.add_argument("--minutes", type=float, default=60.0)
+    for each in (one, two, three):
+        each.add_argument("--comment", default="", help="write the pull request's comment here")
+    args = parser.parse_args(argv)
+    env = dict(os.environ) if env is None else env
+
+    def appender(path: str | None) -> Callable[[str], None]:
+        def write(text: str) -> None:
+            if path:
+                with open(path, "a", encoding="utf-8") as f:
+                    f.write(text + "\n")
+        return write
+    summary, output = appender(env.get("GITHUB_STEP_SUMMARY")), appender(env.get("GITHUB_OUTPUT"))
+
+    if args.stage == "label":
+        release_json = _read_json(args.release_json)
+        if not isinstance(release_json, dict):
+            print(f"label-release: no {args.release_json} to read the packages from")
+            return 1
+        code, outputs, comment = label(_read_json(args.pulls), args.sha or env.get("GITHUB_SHA", ""), release_json)
+    elif args.stage == "plan":
+        code, outputs, comment = plan(_read_json(args.ready), args.package,
+                                      env.get("GITHUB_REPOSITORY_OWNER", ""), args.pubrel)
+    else:
+        if http is None:  # pragma: no cover - the network
+            http = Http(send=send, token=actions_token(env))
+        http.output = lambda name, value: output(f"{name}={value}")
+        code, comment = ask(http, args.engine, args.package, args.plan, args.minutes)
+        outputs = {}
+    for name, value in outputs.items():
+        output(f"{name}={value}")
+    if comment:
+        print(comment)
+        summary(comment)
+        if args.comment:
+            Path(args.comment).write_text(comment, encoding="utf-8")
+    return code
+
+
+if __name__ == "__main__":  # pragma: no cover
+    sys.exit(main(sys.argv[1:]))

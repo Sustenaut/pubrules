@@ -64,10 +64,14 @@ def bump(root: Path) -> int:
     from .gherkin import grandfather  # noqa: PLC0415
     for line in grandfather(root, *(before or (None, None))):
         print(line)
+    from .ci import LABEL_RELEASE  # noqa: PLC0415
     commit, calls = release_commit(), owner_of(root)
     for path in sorted((root / ".github" / "workflows").glob("*.y*ml")):
         text = path.read_text(encoding="utf-8")
-        new = repin(PUBRULES_PIN, text, calls, __version__, commit)
+        # The label-release caller stays on its tag, which the engine checks (ci.LABEL_RELEASE).
+        new = repin(PUBRULES_PIN, text, calls, __version__, commit,
+                    keep=lambda m: m["name"] == LABEL_RELEASE
+                    and not m["commit"])
         if new != text:
             path.write_text(new, encoding="utf-8")
             print(f"updated  {path.relative_to(root)} (pubrules@{ref(__version__, commit)})")

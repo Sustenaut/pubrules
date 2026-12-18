@@ -37,6 +37,7 @@
     ".github/workflows/job-service-tests.yml",
     ".github/workflows/job-doc-links.yml",
     ".github/workflows/job-make-public.yml",
+    ".github/workflows/release.yml",
     "plugins/",
     ".claude-plugin/",
     "actions/"
