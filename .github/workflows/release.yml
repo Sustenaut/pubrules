@@ -26,7 +26,7 @@ name: release
 on:
   workflow_call:
     inputs:
-      pubrel-version: { type: string, default: 0.9.6, description: "The pubrel `ready` runs with: the one the engine's release image carries, so the plan approved is the plan cut." }
+      pubrel-version: { type: string, default: 0.10.0, description: "The pubrel `ready` runs with: the one the engine's release image carries, so the plan approved is the plan cut." }
       cargo-deny-version: { type: string, default: 0.22.3, description: "As the release image pins it." }
       cargo-vet-version: { type: string, default: 0.10.5, description: "As the release image pins it." }
       engine: { type: string, default: 'https://convergence.sustenaut.eu', description: "The convergence engine's address, which is also the OIDC token's audience." }
