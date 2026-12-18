@@ -37,9 +37,9 @@ import re
 import sys
 import urllib.parse
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
+from .paths import confined
 from .service_needs import (
     ENGINE,
     EVERY,
@@ -225,9 +225,10 @@ def call(http: Http, engine: str, method: str, path: str, body: dict | None = No
     return answer
 
 
-def _read_json(path: str) -> Any:
+def _read_json(path: str, what: str) -> Any:
+    """The JSON of `path`, which must lie in the working or a temporary directory, or None."""
     try:
-        return json.loads(Path(path).read_text(encoding="utf-8"))
+        return json.loads(confined(path, what).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
 
@@ -263,13 +264,13 @@ def main(argv: list[str], env: dict[str, str] | None = None,
     summary, output = appender(env.get("GITHUB_STEP_SUMMARY")), appender(env.get("GITHUB_OUTPUT"))
 
     if args.stage == "label":
-        release_json = _read_json(args.release_json)
+        release_json = _read_json(args.release_json, "the --release-json file")
         if not isinstance(release_json, dict):
             print(f"label-release: no {args.release_json} to read the packages from")
             return 1
-        code, outputs, comment = label(_read_json(args.pulls), args.sha or env.get("GITHUB_SHA", ""), release_json)
+        code, outputs, comment = label(_read_json(args.pulls, "the --pulls file"), args.sha or env.get("GITHUB_SHA", ""), release_json)
     elif args.stage == "plan":
-        code, outputs, comment = plan(_read_json(args.ready), args.package,
+        code, outputs, comment = plan(_read_json(args.ready, "the --ready file"), args.package,
                                       env.get("GITHUB_REPOSITORY_OWNER", ""), args.pubrel)
     else:
         if http is None:  # pragma: no cover - the network
@@ -283,7 +284,7 @@ def main(argv: list[str], env: dict[str, str] | None = None,
         print(comment)
         summary(comment)
         if args.comment:
-            Path(args.comment).write_text(comment, encoding="utf-8")
+            confined(args.comment, "the --comment file").write_text(comment, encoding="utf-8")
     return code
 
 

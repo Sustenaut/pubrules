@@ -106,6 +106,11 @@ Feature: Label-triggered releases
     Then the plan stage fails with no plan
     And the comment includes "nothing of pubrel to release"
 
+  Scenario: A ready report with no plan SHA-256 is not ready
+    When the plan stage reads a ready report with no plan SHA-256
+    Then the plan stage fails with no plan
+    And the comment includes "`pubrel ready` printed no plan SHA-256"
+
   Scenario: No report at all is not ready
     When the plan stage reads no report
     Then the plan stage fails with no plan
@@ -151,9 +156,60 @@ Feature: Label-triggered releases
     Then the run ends with 0
     And the comment includes "released"
 
+  Scenario: A 503 and an answer that is no release are asked again
+    Given the engine answers the release with 503, then garbage, then "released"
+    When the run asks the engine to cut pubrel
+    Then the run ends with 0
+    And the comment includes "released"
+
+  Scenario: An engine that never answers fails the run, saying so
+    Given the engine answers the release with no answer every time
+    When the run asks the engine to cut pubrel, waiting 1 minute
+    Then the run ends with 1
+    And the comment includes "The engine did not answer."
+
+  Scenario: The engine refusing the poll ends the run, saying so
+    Given the engine answers the release with "cutting", then 403
+    When the run asks the engine to cut pubrel
+    Then the run ends with 1
+    And the comment includes "The engine stopped answering this run: the engine refused the release (403, not-your-release)."
+
   Scenario: Out of time while the release is still merging, the run ends green: the engine goes on
     Given the engine answers the release with "merging" every time
     When the run asks the engine to cut pubrel, waiting 1 minute
     Then the run ends with 0
     And the comment includes "still the release pull request is open"
     And the comment includes "the engine goes on with release"
+
+  # --- the command, as the workflow's steps run it ---------------------------------------
+
+  Scenario: The label step writes its outputs and the comment file, and the summary
+    Given GitHub lists a merged pull request 7 labelled "release-pubrel, release-pubsign" in a file
+    When the workflow runs pubrules "label-release" "label" with that file
+    Then the command ends with 1
+    And the step outputs are "pr=7, package="
+    And the comment file and the summary both start "### Release: not released"
+
+  Scenario: The label step without release.json stops, saying so
+    Given GitHub lists a merged pull request 7 labelled "release-pubrel" in a file
+    And there is no release.json
+    When the workflow runs pubrules "label-release" "label" with that file
+    Then the command ends with 1
+    And it printed "label-release: no release.json to read the packages from"
+
+  Scenario: The plan step writes the plan's SHA-256 as its output
+    Given pubrel ready's report for pubrel 0.9.6 -> 0.9.7 in a file
+    When the workflow runs pubrules "label-release" "plan" with that file
+    Then the command ends with 0
+    And the step outputs are "plan_sha256=abababababababababababababababababababababababababababababababab"
+
+  Scenario: The ask step writes the release's id as its output, and the comment file
+    Given the engine answers the release with "released"
+    When the workflow runs pubrules "label-release" "ask" for pubrel
+    Then the command ends with 0
+    And the step outputs are "release=20261218T130000Z-ab12"
+    And the comment file and the summary both start "### Release of pubrel: released"
+
+  Scenario: A file outside the working and temporary directories is refused
+    When the workflow runs pubrules "label-release" "label" with the file "/etc/hostname"
+    Then it stops, naming "the --pulls file"

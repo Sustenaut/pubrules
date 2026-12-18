@@ -30,7 +30,7 @@ on:
       cargo-deny-version: { type: string, default: 0.22.3, description: "As the release image pins it." }
       cargo-vet-version: { type: string, default: 0.10.5, description: "As the release image pins it." }
       engine: { type: string, default: 'https://convergence.sustenaut.eu', description: "The convergence engine's address, which is also the OIDC token's audience." }
-      timeout-minutes: { type: number, default: 60, description: "How long approve waits for the engine once approved; past it the job ends green, and the engine goes on." }
+      timeout-minutes: { type: number, default: 60, description: "How long approve waits for the engine once approved, at most 340; past it the job ends green, and the engine goes on." }
       runs-on: { type: string, default: ubuntu-latest, description: "The runner label the jobs run on, from pubrules.json's ci.runs-on." }
       python-version: { type: string, default: '3.14' }
 
@@ -93,8 +93,8 @@ jobs:
         id: plan
         if: steps.label.outputs.package != ''
         run: |
-          status=0
-          pubrel ready --json > "$RUNNER_TEMP/ready.json" || status=$?
+          # Not ready exits non-zero; the plan stage reads why from the report.
+          pubrel ready --json > "$RUNNER_TEMP/ready.json" || true
           .venv/bin/pubrules label-release plan --ready "$RUNNER_TEMP/ready.json" --package "$PACKAGE" \
             --pubrel "$(pubrel --version)" --comment "$RUNNER_TEMP/comment.md"
         env: { PACKAGE: '${{ steps.label.outputs.package }}' }
@@ -113,7 +113,8 @@ jobs:
     runs-on: ${{ inputs.runs-on }}
     # GitHub holds the job here until a member of package-release-squad approves.
     environment: release-${{ needs.check.outputs.package }}
-    timeout-minutes: 90
+    # The wait's own limit is timeout-minutes (at most 340); the job's leaves room for the setup.
+    timeout-minutes: 360
     permissions:
       contents: read
       id-token: write

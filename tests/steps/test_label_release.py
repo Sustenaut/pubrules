@@ -5,6 +5,7 @@ fake engine on a fake clock."""
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 
@@ -115,6 +116,13 @@ def plan_not_ready(staged, reason, detail):
     staged["found"] = lr.plan(report, "pubrel", "Sustenaut")
 
 
+@when("the plan stage reads a ready report with no plan SHA-256")
+def plan_no_sha(staged):
+    report = _report("pubrel", "0.9.6", "0.9.7")
+    report["plan_sha256"] = None
+    staged["found"] = lr.plan(report, "pubrel", "Sustenaut")
+
+
 @when("the plan stage reads no report")
 def plan_nothing(staged):
     staged["found"] = lr.plan(None, "pubrel", "Sustenaut")
@@ -164,6 +172,10 @@ class Engine:
         answer = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
         if answer == "no answer":
             raise ConnectionRefusedError("refused")
+        if answer == "garbage":
+            return 200, b"<html>"
+        if isinstance(answer, int):
+            return answer, json.dumps({"refused": "not-your-release"}).encode()
         return (201 if method == "POST" else 200), json.dumps(answer).encode()
 
 
@@ -198,8 +210,10 @@ def _release(state: str, reason: str = "") -> dict:
 
 def _answer(text: str):
     text = text.strip()
-    if text == "no answer":
+    if text in ("no answer", "garbage"):
         return text
+    if text.isdigit():
+        return int(text)
     if " saying " in text:
         state, why = text.split(" saying ")
         return _release(state.strip('"'), why.strip('"'))
@@ -242,3 +256,91 @@ def run_printed(poll, said):
     wanted = [f"label-release: {s}" for s in re.findall(r'"([^"]+)"', said)]
     printed = [line for line in poll.lines if line in wanted]
     assert printed == wanted, poll.lines
+
+
+# --- the command ----------------------------------------------------------------------
+
+
+@pytest.fixture
+def step(tmp_path, monkeypatch):
+    """A workflow step's directory and files: the checkout (the working directory), the
+    step's output, summary and comment files, and what the command printed."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "release.json").write_text(json.dumps(RELEASE_JSON))
+    return {"dir": tmp_path, "printed": [], "code": None,
+            "env": {"GITHUB_OUTPUT": str(tmp_path / "output"), "GITHUB_STEP_SUMMARY": str(tmp_path / "summary"),
+                    "GITHUB_SHA": SHA, "GITHUB_REPOSITORY_OWNER": "Sustenaut"}}
+
+
+@given(parsers.parse('GitHub lists a merged pull request {number:d} labelled "{labels}" in a file'))
+def pulls_file(step, number, labels):
+    (step["dir"] / "input.json").write_text(json.dumps([_pull(number, labels, SHA)]))
+
+
+@given("there is no release.json")
+def no_release_json(step):
+    (step["dir"] / "release.json").unlink()
+
+
+@given(parsers.parse("pubrel ready's report for {name} {old} -> {new} in a file"))
+def ready_file(step, name, old, new):
+    (step["dir"] / "input.json").write_text(json.dumps(_report(name, old, new)))
+
+
+@when(parsers.parse('the workflow runs pubrules "label-release" "{stage}" with that file'))
+def runs_with_file(step, capsys, stage):
+    from pubrules.cli import main as cli
+    flag = {"label": "--pulls", "plan": "--ready"}[stage]
+    argv = ["label-release", stage, flag, "input.json", "--comment", "comment.md"]
+    if stage == "plan":
+        argv += ["--package", "pubrel", "--pubrel", "pubrel 0.9.6"]
+    old = dict(os.environ)
+    os.environ.update(step["env"])
+    try:
+        step["code"] = cli(argv)  # through pubrules' own command line, as the workflow runs it
+    finally:
+        os.environ.clear()
+        os.environ.update(old)
+    step["printed"] = capsys.readouterr().out.splitlines()
+
+
+@when(parsers.parse('the workflow runs pubrules "label-release" "label" with the file "{path}"'))
+def runs_with_outside(step, path):
+    try:
+        lr.main(["label", "--pulls", path], env=step["env"])
+    except SystemExit as stop:
+        step["stopped"] = str(stop.code)
+
+
+@when('the workflow runs pubrules "label-release" "ask" for pubrel')
+def runs_ask(step, poll, capsys):
+    step["code"] = lr.main(["ask", "--package", "pubrel", "--plan", PLAN, "--engine", "https://convergence.example",
+                            "--comment", "comment.md"], env=step["env"], http=poll.http())
+    step["printed"] = capsys.readouterr().out.splitlines()
+
+
+@then(parsers.parse("the command ends with {code:d}"))
+def command_ends(step, code):
+    assert step["code"] == code, (step["code"], step["printed"])
+
+
+@then(parsers.parse('the step outputs are "{outputs}"'))
+def step_outputs(step, outputs):
+    written = (step["dir"] / "output").read_text().splitlines()
+    assert written == [o.strip() for o in outputs.split(", ")], written
+
+
+@then(parsers.parse('the comment file and the summary both start "{text}"'))
+def comment_and_summary(step, text):
+    assert (step["dir"] / "comment.md").read_text().startswith(text)
+    assert (step["dir"] / "summary").read_text().startswith(text)
+
+
+@then(parsers.parse('it printed "{line}"'))
+def it_printed(step, line):
+    assert line in step["printed"], step["printed"]
+
+
+@then(parsers.parse('it stops, naming "{what}"'))
+def it_stops(step, what):
+    assert what in step.get("stopped", ""), step
