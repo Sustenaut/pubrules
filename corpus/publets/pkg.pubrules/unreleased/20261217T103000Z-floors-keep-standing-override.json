@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "`floors apply` keeps its own npm override while the floor is still in the floors file, even when no copy is below it: the override is what holds the copies up. Before, the nightly's security pass dropped it, npm went back to the affected version, and the pull request undid the floor"
+}

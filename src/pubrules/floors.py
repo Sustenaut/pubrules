@@ -428,7 +428,12 @@ def raise_npm_package(root: Path, lock: Path, floors: list[dict], found: list[Be
     wanted = dict(e for f in floors if f["ecosystem"] == "npm"
                   and any(b.floor is f and not across_major(b) for b in found)
                   for e in [npm_override(f)] if e)
-    kept = {k: v for k, v in overrides.items() if not (ours(k, packages) and k not in wanted)}
+    # The override a floor still in force would write stays though no copy is below
+    # it now: it is what holds the copies up. It goes when the floor leaves the file.
+    standing = dict(e for f in floors if f["ecosystem"] == "npm" for e in [npm_override(f)] if e)
+    kept = {k: v for k, v in overrides.items()
+            if not (ours(k, packages) and k not in wanted and k not in standing)}
+    kept.update({k: standing[k] for k in kept if k in standing})
     kept.update(wanted)
     if kept == overrides:
         return
