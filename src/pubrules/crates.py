@@ -134,6 +134,7 @@ jobs:
       contents: write
     outputs:
       tag: ${{{{ steps.tag.outputs.tag }}}}
+      toolchain: ${{{{ steps.toolchain.outputs.version }}}}
       upload: ${{{{ steps.attach.outputs.upload }}}}
     steps:
       - name: The release's tag
@@ -164,9 +165,13 @@ jobs:
         with:
           persist-credentials: false
           ref: refs/tags/${{{{ steps.tag.outputs.tag }}}}
+      # The publish job installs this same version, so cargo packages the same bytes there.
       - name: The stable toolchain
+        id: toolchain
         shell: bash
-        run: rustup update stable --no-self-update && rustup default stable
+        run: |
+          rustup update stable --no-self-update && rustup default stable
+          echo "version=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
       - name: The crates to publish, dependencies first
         shell: bash
         env:
@@ -185,10 +190,14 @@ jobs:
           TAG: ${{{{ steps.tag.outputs.tag }}}}
         run: |
           {HELD}
+          # Every crate packaged at once: a crate depending on another of them that
+          # crates.io lacks yet is verified against the packaged one (cargo's overlay).
+          args=()
+          while read -r name version; do args+=(-p "$name"); done < "$RUNNER_TEMP/crates.txt"
+          cargo package --locked "${{args[@]}}"
           attached="$(gh release view "$TAG" --json assets --jq '.assets[].name')"
           upload=false
           while read -r name version; do
-            cargo package --locked -p "$name"
             file="$name-$version.crate"
             grep -qxF "$file" <<<"$attached" || gh release upload "$TAG" "target/package/$file"
             held "$name" "$version" || upload=true
@@ -214,9 +223,11 @@ jobs:
         with:
           persist-credentials: false
           ref: refs/tags/${{{{ needs.package.outputs.tag }}}}
-      - name: The stable toolchain
+      - name: The toolchain the package job used
         shell: bash
-        run: rustup update stable --no-self-update && rustup default stable
+        env:
+          TOOLCHAIN: ${{{{ needs.package.outputs.toolchain }}}}
+        run: rustup toolchain install "$TOOLCHAIN" --profile minimal --no-self-update && rustup default "$TOOLCHAIN"
       - name: The crates to publish, dependencies first
         shell: bash
         env:

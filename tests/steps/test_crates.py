@@ -110,6 +110,23 @@ def public_only(repo):
     assert steps.index(guard) < next(i for i, s in enumerate(steps) if str(s.get("uses", "")).startswith("actions/checkout@"))
 
 
+@then("crates.yml's package job runs cargo package once, with every listed crate, before attaching any")
+def package_once(repo):
+    step = next(s for s in workflow(repo)["jobs"]["package"]["steps"] if s.get("id") == "attach")
+    run = step["run"]
+    assert run.count("cargo package") == 1 and 'cargo package --locked "${args[@]}"' in run, run
+    assert 'args+=(-p "$name")' in run and run.index("cargo package") < run.index("gh release upload"), run
+
+
+@then("crates.yml's crates-io job installs the toolchain the package job used")
+def same_toolchain(repo):
+    jobs = workflow(repo)["jobs"]
+    assert jobs["package"]["outputs"]["toolchain"] == "${{ steps.toolchain.outputs.version }}"
+    step = next(s for s in jobs["crates-io"]["steps"] if "TOOLCHAIN" in (s.get("env") or {}))
+    assert step["env"]["TOOLCHAIN"] == "${{ needs.package.outputs.toolchain }}" and 'rustup default "$TOOLCHAIN"' in step["run"]
+    assert "rustup update stable" not in "\n".join(s.get("run", "") for s in jobs["crates-io"]["steps"])
+
+
 @then("crates.yml has no crates-io job")
 def no_crates_io(repo):
     assert list(workflow(repo)["jobs"]) == ["package"]

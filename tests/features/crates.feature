@@ -30,6 +30,15 @@ Feature: The crates workflow of a Rust repository whose releases go to crates.io
     And crates.yml says nothing of "workflow_run", "head_sha", "pull_request", "CARGO_REGISTRY_TOKEN: ${{ secrets"
     And crates.yml's checkouts keep no credentials
 
+  Scenario: Every crate is packaged in one cargo package, so a crate is verified against another crates.io lacks yet, and both jobs use one toolchain
+    Given a Rust repository whose ci block is '{"release": {"pubrel": "0.9.1"}}'
+    And pubrules.json's crates block is '{"crates_io": true}'
+    And pubrel's repository tags "v0.9.1"
+    When I run pubrules "sync"
+    Then it succeeds
+    And crates.yml's package job runs cargo package once, with every listed crate, before attaching any
+    And crates.yml's crates-io job installs the toolchain the package job used
+
   Scenario: A private repository's crates are refused by the package job before anything goes to crates.io
     Given a Rust repository whose ci block is '{"release": {"pubrel": "0.9.1"}}'
     And pubrules.json's crates block is '{"crates_io": true}'
