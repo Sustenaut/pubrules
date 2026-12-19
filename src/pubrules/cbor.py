@@ -39,7 +39,12 @@ def encode(value) -> bytes:
     raise TypeError(f"no canonical CBOR for {type(value).__name__}")
 
 
-def cid(data: bytes) -> str:
-    """Section 4.2's identifier of `data`."""
-    digest = hashlib.sha256(data).digest()
-    return "pub:sha2-256:" + base64.b32encode(digest).decode().lower().rstrip("=")
+# The hashes an identifier may name: sha2-256 for the objects pub wrote first,
+# sha2-384 for those it writes with ML-DSA-87 keys (pub 0.6).
+HASHES = {"sha2-256": hashlib.sha256, "sha2-384": hashlib.sha384}
+
+
+def cid(data: bytes, hash_name: str = "sha2-256") -> str:
+    """Section 4.2's identifier of `data`, by the hash it names."""
+    digest = HASHES[hash_name](data).digest()
+    return f"pub:{hash_name}:" + base64.b32encode(digest).decode().lower().rstrip("=")

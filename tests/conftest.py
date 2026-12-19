@@ -73,9 +73,9 @@ def no_release_assets(monkeypatch):
     """No scenario asks GitHub what a release's files are called: a release
     says nothing, so its wheel is named by its repository, unless a scenario
     says otherwise."""
-    from pubrules import nightly  # noqa: PLC0415
-    monkeypatch.setattr(nightly, "release_assets", lambda repo, tag: None)
-    nightly.release_wheel.cache_clear()
+    from pubrules import releases  # noqa: PLC0415
+    monkeypatch.setattr(releases, "release_assets", lambda repo, tag: None)
+    releases.release_wheel.cache_clear()
 
 
 @pytest.fixture(autouse=True)

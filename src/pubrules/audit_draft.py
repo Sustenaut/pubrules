@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Callable, Iterator
 
 from . import __version__
-from .audit import DIR, header
+from .audit_report import DIR, header
 from .audit_prepare import Package, rule_text
 
 DEFAULT_MODEL = "claude-opus-5-5"

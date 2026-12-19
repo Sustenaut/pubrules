@@ -1485,9 +1485,13 @@ def generated(config: dict[str, Any], root: Path) -> list[tuple[str, str]]:
     return [(PATH, ci_workflow(ci))]
 
 
+# wheel.yml's header (src/pubrules/wheel.py writes the file).
+WHEEL_HEADER = ("# Written by `pubrules sync` from the wheel block of pubrules.json. Do not edit:\n"
+                "# change pubrules.json and run `pubrules sync`.\n")
+
+
 def is_generated(text: str) -> bool:
     """Whether sync wrote it: ci.yml, or wheel.yml (src/pubrules/wheel.py)."""
-    from .wheel import HEADER as WHEEL_HEADER  # noqa: PLC0415
     return text.startswith((HEADER, WHEEL_HEADER))
 
 

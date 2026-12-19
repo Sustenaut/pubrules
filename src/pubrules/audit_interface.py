@@ -86,7 +86,7 @@ def usage_now(pkg) -> str:
 
 def usage_at(pkg, tag: str) -> str | None:
     """The usage text at a tag, or None when the tag has no sources there."""
-    from .audit_prepare import run
+    from .audit_package import run
     src = pkg.rel(pkg.sources()[0].parent) if pkg.sources() else "src"
     listed = run(["git", "ls-tree", "-r", "--name-only", tag, "--", src], pkg.root)
     if listed.returncode:
@@ -270,7 +270,7 @@ def reached(fns: list[Function], fuzz_code: str) -> set[str]:
 
 def check_fuzz(pkg, audit) -> None:
     """§4.1: each parse-like entry point, and whether a fuzz target reaches it."""
-    from .audit_prepare import run
+    from .audit_package import run
     fns = [f for p in pkg.sources() for f in functions(p, p.read_text(encoding="utf-8"))]
     fuzz = pkg.root / "fuzz"
     fuzz_files = sorted((fuzz / "fuzz_targets").rglob("*.rs")) if fuzz.is_dir() else []

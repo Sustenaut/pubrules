@@ -544,6 +544,15 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     And pubrules new reads it as a key
     Then the result is "true"
 
+  Scenario: pubrules new takes the sha2-384 identifier pub 0.6 names an ML-DSA-87 key by
+    When pubrules makes the sha2-384 identifier of "an object"
+    And pubrules new reads it as a key
+    Then the result is "true"
+
+  Scenario: A sha2-384 identifier is sha-384 in base32, as pub 0.6 prints it
+    When pubrules makes the sha2-384 identifier of "an object"
+    Then the result is "pub:sha2-384:kqb27vr3swfi4jol27qi6soslgcoloqc7dgzmnvrt2vkr3xlbnb5ffjvyhymq4eknlheybfuss4pq"
+
   Scenario: pubrules new refuses an owner GitHub could not have
     When I run pubrules "new" "--name=pubfoo" "--tag=PKG-PUBFOO-10-2026" "--owner=a/b" "--no-key" "--no-lock"
     Then it fails

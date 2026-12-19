@@ -25,11 +25,15 @@ A release the release state does not list says itself what its wheel is called.
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
 import sys
 from pathlib import Path
+
+from integrations.calls import Caller, Unavailable
+from integrations.clients.gh import GhRefused, gh_api
 
 from .refs import OWNER
 
@@ -73,7 +77,6 @@ def version(name: str, owner: str = OWNER) -> str:
     entry = stated(name)
     if entry is not None:
         return entry["version"]
-    from .nightly import latest_release  # noqa: PLC0415
     tag = latest_release(f"{owner}/{name}")
     m = RELEASE.fullmatch(tag or "")
     if not m:
@@ -89,7 +92,6 @@ def wheel_url(name: str, version: str, owner: str = OWNER) -> str:
     entry = stated(name) or {}
     file = entry.get("wheel") if entry.get("version") == version else None
     if not file:
-        from .nightly import release_wheel  # noqa: PLC0415
         file = release_wheel(f"{owner}/{name}", version)
     file = file or f"{name}-{version}-py3-none-any.whl"
     return WHEEL.format(owner=owner, name=name, version=version, file=file)
@@ -102,6 +104,46 @@ def wheel(name: str, owner: str = OWNER) -> dict[str, str]:
     url = wheel_url(name, at, owner)
     sha = entry.get("sha256")
     if not sha:
-        from .cli import sha256_of  # noqa: PLC0415
+        from .locking import sha256_of  # noqa: PLC0415
         sha = sha256_of(url)
     return {"distribution": name, "wheel": url, "sha256": sha}
+
+
+@functools.cache
+def _github() -> Caller:
+    """The Caller the nightly reads other repositories' releases through, by `gh api`."""
+    from .protect import github_caller  # noqa: PLC0415
+    return github_caller()
+
+
+def latest_release(repo: str) -> str | None:
+    """The tag of `repo`'s latest release, or None when GitHub does not say."""
+    try:
+        found = gh_api(_github(), "GET", f"repos/{repo}/releases/latest", operation="release-read")
+    except (GhRefused, Unavailable):
+        return None
+    tag = (found or {}).get("tag_name") if isinstance(found, dict) else None
+    return tag if isinstance(tag, str) and tag else None
+
+
+def release_assets(repo: str, tag: str) -> list[str] | None:
+    """The file names release `tag` of `repo` carries, or None when GitHub does not say."""
+    try:
+        found = gh_api(_github(), "GET", f"repos/{repo}/releases/tags/{tag}", operation="release-read")
+    except (GhRefused, Unavailable):
+        return None
+    if not isinstance(found, dict):
+        return None
+    return [str(a.get("name", "")) for a in found.get("assets") or [] if isinstance(a, dict)]
+
+
+@functools.cache
+def release_wheel(slug: str, version: str) -> str | None:
+    """The file name of the pure-Python wheel release vVERSION of `slug`
+    carries (`<distribution>-VERSION-py3-none-any.whl`), or None when it
+    carries none or GitHub does not say. A repository's distribution may be
+    named otherwise than the repository (pubtest's is pubtestrules), so the
+    release itself says what its wheel is called."""
+    wheels = [name for name in release_assets(slug, f"v{version}") or []
+              if name.endswith(f"-{version}-py3-none-any.whl")]
+    return wheels[0] if len(wheels) == 1 else None

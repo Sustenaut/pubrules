@@ -10,20 +10,22 @@ import re
 
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from pubrules import cli, new, nightly
+from pubrules import cli, locking, new, nightly
+from pubrules import releases as releases_module
 
 scenarios("releases.feature")
 
 
 @given(parsers.parse('GitHub\'s latest release of "{slug}" is "{tag}"'))
 def latest(monkeypatch, slug, tag):
-    monkeypatch.setattr(nightly, "latest_release", lambda repo: tag if repo == slug else None)
+    for module in (nightly, releases_module):
+        monkeypatch.setattr(module, "latest_release", lambda repo: tag if repo == slug else None)
     nightly.latest_tag.cache_clear()
 
 
 @given(parsers.parse('release "{tag}" of "{slug}" carries "{file}"'))
 def carries(monkeypatch, tag, slug, file):
-    monkeypatch.setattr(nightly, "release_assets", lambda repo, at: [file] if (repo, at) == (slug, tag) else None)
+    monkeypatch.setattr(releases_module, "release_assets", lambda repo, at: [file] if (repo, at) == (slug, tag) else None)
     nightly.release_wheel.cache_clear()
 
 
@@ -64,13 +66,14 @@ def pypi_mirror_lists(pypi_pages, repo, a, b):
 
 @given(parsers.parse('GitHub has no release of "{slug}"'))
 def no_release(monkeypatch, slug):
-    monkeypatch.setattr(nightly, "latest_release", lambda repo: None)
+    for module in (nightly, releases_module):
+        monkeypatch.setattr(module, "latest_release", lambda repo: None)
     nightly.latest_tag.cache_clear()
 
 
 @given(parsers.parse('each wheel fetched hashes to "{sha}"'))
 def hashes_to(monkeypatch, sha):
-    monkeypatch.setattr(cli, "sha256_of", lambda url: sha)
+    monkeypatch.setattr(locking, "sha256_of", lambda url: sha)
 
 
 @given("a service repository")

@@ -45,3 +45,6 @@ parallel = true
 
 [tool.coverage.xml]
 output = "coverage/coverage.xml"
+
+[tool.pubdep]
+tier = 2

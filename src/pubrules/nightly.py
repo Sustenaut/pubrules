@@ -56,13 +56,38 @@ import sys
 import tomllib
 from pathlib import Path
 
-from integrations.calls import Caller, Unavailable
-from integrations.clients.gh import GhRefused, gh_api
-
 from . import __version__
+from .nightly_settings import (  # noqa: F401
+    FUZZ,
+    LANGUAGES,
+    SECURITY,
+    UPDATES,
+    by_language,
+    named_crates,
+)
 from .paths import confined
-from .refs import (ANY_OWNER, AT, BRANCH_PIN, PUBRULES_PIN, RELEASE_PIN, TF_SOURCE, VERSION, owner_of,
-                   pubrel_commit, ref, release_commit, repin, shipped, tagged)
+from .refs import (
+    ANY_OWNER,
+    AT,
+    BRANCH_PIN,
+    PUBRULES_PIN,
+    RELEASE_PIN,
+    TF_SOURCE,
+    VERSION,
+    owner_of,
+    pubrel_commit,
+    ref,
+    release_commit,
+    repin,
+    shipped,
+    tagged,
+)
+from .releases import (  # noqa: F401
+    _github,
+    latest_release,
+    release_assets,
+    release_wheel,
+)
 
 # A row's text, which must not start with '-' (pubrel has no `--`, so it
 # would read that as an option) or a space.
@@ -102,69 +127,12 @@ ACTION_PIN = re.compile(r"(?P<lead>uses:[ \t]*['\"]?)" + ANY_OWNER + r"(?P<repo>
 # Directories a repository's own composite actions are never in.
 NOT_OWN = ("node_modules", "target")
 
-# The languages pubrules' settings name, each by the ecosystem pubrules works
-# with: crates, npm packages, and the hash-locked Python requirements.
-LANGUAGES = ("rust", "node", "python")
-
-# What `update` and `security.fuzz` default to for each language: all on.
-# `update` also takes `actions`, the third-party GitHub Actions the
-# repository's workflows and composite actions use (see `actions`).
-# Fuzzing is cargo-fuzz for Rust, and the property tests (Hypothesis,
-# fast-check) for Python and Node; on, a scheduled run fuzzes for longer.
-UPDATES = dict.fromkeys((*LANGUAGES, "actions"), True)
-FUZZ = dict.fromkeys(LANGUAGES, True)
-
-# The keys `security` takes (security.py reads dependabot and sonar). The
-# advisory checks have none: they always run.
-SECURITY = ("fuzz", "dependabot", "sonar")
 
 
-def by_language(name: str, given: object, defaults: dict[str, bool]) -> dict[str, bool]:
-    """A per-language switch: an object naming some languages, or one
-    boolean for all of them, over the defaults."""
-    if isinstance(given, bool):
-        return dict.fromkeys(defaults, given)
-    if not isinstance(given, dict):
-        sys.exit(f"pubrules: pubrules.json's {name} must be an object, such as "
-                 '{"rust": true, "python": false}, or true or false for every language')
-    unknown = sorted(set(given) - set(defaults))
-    if unknown:
-        sys.exit(f"pubrules: pubrules.json's {name} has no language {', '.join(unknown)}; "
-                 f"it takes {', '.join(defaults)}")
-    for key, value in given.items():
-        if not isinstance(value, bool):
-            sys.exit(f"pubrules: pubrules.json's {name}.{key} must be true or false, not {value!r}")
-    return {**defaults, **given}
 
 
-def named_crates(config: dict) -> tuple[str, ...] | None:
-    """The crates pubrules.json's `nightly.pins.crates` names, or None when it
-    names none. Anything else in the nightly block stops the command."""
-    from .ci import CRATE  # noqa: PLC0415
-    block = config.get("nightly", {})
-    if not isinstance(block, dict):
-        sys.exit('pubrules: pubrules.json\'s nightly must be an object, such as '
-                 '{"pins": {"crates": ["some-crate"]}}')
-    unknown = sorted(set(block) - {"pins"})
-    if unknown:
-        sys.exit(f"pubrules: pubrules.json's nightly has no setting {', '.join(unknown)}; "
-                 "it takes pins")
-    pinned = block.get("pins", {})
-    if not isinstance(pinned, dict):
-        sys.exit('pubrules: pubrules.json\'s nightly.pins must be an object, such as '
-                 '{"crates": ["some-crate"]}')
-    unknown = sorted(set(pinned) - {"crates"})
-    if unknown:
-        sys.exit(f"pubrules: pubrules.json's nightly.pins has no setting {', '.join(unknown)}; "
-                 "it takes crates")
-    if "crates" not in pinned:
-        return None
-    names = pinned["crates"]
-    if not isinstance(names, list) or not all(isinstance(n, str) and CRATE.fullmatch(n)
-                                              for n in names):
-        sys.exit("pubrules: pubrules.json's nightly.pins.crates must list crate names, "
-                 f"not {names!r}")
-    return tuple(names)
+
+
 
 
 def pin_crates(root: Path) -> tuple[str, ...]:
@@ -282,21 +250,8 @@ def written_pubrel(root: Path) -> str | None:
     return None
 
 
-@functools.cache
-def _github() -> Caller:
-    """The Caller the nightly reads other repositories' releases through, by `gh api`."""
-    from .protect import github_caller  # noqa: PLC0415
-    return github_caller()
 
 
-def latest_release(repo: str) -> str | None:
-    """The tag of `repo`'s latest release, or None when GitHub does not say."""
-    try:
-        found = gh_api(_github(), "GET", f"repos/{repo}/releases/latest", operation="release-read")
-    except (GhRefused, Unavailable):
-        return None
-    tag = (found or {}).get("tag_name") if isinstance(found, dict) else None
-    return tag if isinstance(tag, str) and tag else None
 
 
 def tools_by_config(root: Path, changes: list[str]) -> bool:
@@ -327,27 +282,8 @@ def tools_by_config(root: Path, changes: list[str]) -> bool:
     return moved
 
 
-def release_assets(repo: str, tag: str) -> list[str] | None:
-    """The file names release `tag` of `repo` carries, or None when GitHub does not say."""
-    try:
-        found = gh_api(_github(), "GET", f"repos/{repo}/releases/tags/{tag}", operation="release-read")
-    except (GhRefused, Unavailable):
-        return None
-    if not isinstance(found, dict):
-        return None
-    return [str(a.get("name", "")) for a in found.get("assets") or [] if isinstance(a, dict)]
 
 
-@functools.cache
-def release_wheel(slug: str, version: str) -> str | None:
-    """The file name of the pure-Python wheel release vVERSION of `slug`
-    carries (`<distribution>-VERSION-py3-none-any.whl`), or None when it
-    carries none or GitHub does not say. A repository's distribution may be
-    named otherwise than the repository (pubtest's is pubtestrules), so the
-    release itself says what its wheel is called."""
-    wheels = [name for name in release_assets(slug, f"v{version}") or []
-              if name.endswith(f"-{version}-py3-none-any.whl")]
-    return wheels[0] if len(wheels) == 1 else None
 
 
 def distribution(file: str) -> str:
@@ -494,7 +430,7 @@ def pypi_latest(name: str, mirror: str = "") -> str | None:
     """The newest X.Y.Z release of `name` on PyPI with a file not yanked, from
     its JSON API, or from the simple index of the PyPI mirror (mirror.pypi)
     where one is set; None, with a warning, when neither says."""
-    from .cli import INDEX_JSON  # noqa: PLC0415
+    from .locking import INDEX_JSON  # noqa: PLC0415
     index = os.environ.get("PUBRULES_INDEX_JSON", INDEX_JSON).rstrip("/")
     url = f"{mirror}/simple/{name}/" if mirror else f"{index}/{name}/json"
     try:
@@ -548,7 +484,13 @@ def launchers_by_release(root: Path, changes: list[str]) -> bool:
     latest release, the wheel's sha256 with it; sync then writes the launcher
     from that pin. True when one moved. One whose latest release cannot be
     read, or is not newer, stays."""
-    from .providers import PUBDEPLOY, PUBSEC, WHEEL, in_launcher, listed  # noqa: PLC0415
+    from .providers import (  # noqa: PLC0415
+        PUBDEPLOY,
+        PUBSEC,
+        WHEEL,
+        in_launcher,
+        listed,
+    )
     path = root / "pubrules.json"
     config = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     moved = False
@@ -560,7 +502,7 @@ def launchers_by_release(root: Path, changes: list[str]) -> bool:
         latest = latest_tag(m["repo"])
         if latest is None or release_key(latest[1:]) <= release_key(m["version"]):
             continue
-        from .cli import sha256_of  # noqa: PLC0415
+        from .locking import sha256_of  # noqa: PLC0415
         version = latest[1:]
         wheel = pin["wheel"].replace(f"/v{m['version']}/", f"/{latest}/").replace(
             f"-{m['version']}-", f"-{version}-")
@@ -576,7 +518,8 @@ def relocked(root: Path) -> None:
     """tests/requirements.lock locked again, when the repository has one to
     lock. One pip cannot resolve is said, and left for the pull request's CI
     to show, as a lock `recompile` cannot compile is: the pins still come."""
-    from .cli import REQUIREMENTS, lock as lock_requirements  # noqa: PLC0415
+    from .locking import REQUIREMENTS  # noqa: PLC0415
+    from .locking import lock as lock_requirements
     if not (root / REQUIREMENTS).is_file():
         return
     try:
@@ -751,7 +694,7 @@ def pins(root: Path, pubrel: str, lock: bool = True) -> list[str]:
     # asks pip for two versions of one package.
     relock = False
     if (before and before != __version__) or moved:
-        from .cli import sync  # noqa: PLC0415
+        from .repository import sync  # noqa: PLC0415
         sync(root, check=False)
         relock = True
     if before and before != __version__:
@@ -764,7 +707,7 @@ def pins(root: Path, pubrel: str, lock: bool = True) -> list[str]:
     released = bool(pubrel) and released_by_config(root, pubrel, changes)
     launched = launchers_by_release(root, changes)
     if tools_by_config(root, changes) or released or launched:
-        from .cli import sync  # noqa: PLC0415
+        from .repository import sync  # noqa: PLC0415
         sync(root, check=False)
     from .ci import is_generated  # noqa: PLC0415
     from .integrations_file import follow, scan_pins  # noqa: PLC0415
@@ -812,7 +755,7 @@ def pins(root: Path, pubrel: str, lock: bool = True) -> list[str]:
     if written and before and not newer:
         # What sync writes may take a pin from a hand-written workflow (ci.yml's check of a
         # static deploy, deploy-static's from deploy.yml), so it is written again after they move.
-        from .cli import sync  # noqa: PLC0415
+        from .repository import sync  # noqa: PLC0415
         sync(root, check=False)
     changes += follow(root, scans)
     modules_by_release(root, skip, changes)
@@ -871,7 +814,7 @@ def npm(root: Path) -> list[str]:
 
 def python_locked(root: Path) -> dict[str, str]:
     """Package -> version, from tests/requirements.lock."""
-    from .cli import LOCK  # noqa: PLC0415
+    from .locking import LOCK  # noqa: PLC0415
 
     lock = root / LOCK
     if not lock.is_file():
@@ -882,7 +825,7 @@ def python_locked(root: Path) -> dict[str, str]:
 def python(root: Path) -> list[str]:
     """tests/requirements.lock re-resolved, so each package moves to the
     newest version requirements.txt allows. The packages that moved."""
-    from .cli import LOCK, REQUIREMENTS, lock  # noqa: PLC0415
+    from .locking import LOCK, REQUIREMENTS, lock  # noqa: PLC0415
 
     if not (root / REQUIREMENTS).is_file() or not (root / LOCK).is_file():
         return []

@@ -9,7 +9,7 @@ import subprocess
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from pubrules import cli, floors
+from pubrules import floors, locking
 
 scenarios("floors.feature")
 
@@ -174,7 +174,7 @@ def lock_stands_in(repo, monkeypatch, state, name, version):
         assert (root / "tests/constraints.txt").is_file(), "the lock ran before the constraints were written"
         write(root / "tests/requirements.lock", f"{name}=={version} \\\n    {HASH}\n")
         return 0
-    monkeypatch.setattr(cli, "lock", fake)
+    monkeypatch.setattr(locking, "lock", fake)
 
 
 # --- Whens -------------------------------------------------------------------------
