@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.65.0 is released as v0.65.0 from commit 22ce7f5e5bd8a3ed31cba21cc78062b5349ad914.",
+      "content": "pubrules 0.65.1 is released as v0.65.1 from commit 37e1a82a6402c78bf61cde77622f15ed677dfc4d.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.65.0",
+            "0.65.1",
             "pubrules --version",
-            "pubrules 0.65.0",
-            "v0.65.0",
-            "22ce7f5e5bd8a3ed31cba21cc78062b5349ad914"
+            "pubrules 0.65.1",
+            "v0.65.1",
+            "37e1a82a6402c78bf61cde77622f15ed677dfc4d"
           ]
         ]
       },
-      "scope": "the published release v0.65.0 of pubrules",
+      "scope": "the published release v0.65.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "22ce7f5e5bd8a3ed31cba21cc78062b5349ad914"
+          "revision": "37e1a82a6402c78bf61cde77622f15ed677dfc4d"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.65.0 was released on 2026-12-18 from commit 22ce7f5e5bd8a3ed31cba21cc78062b5349ad914 with these changes.",
+      "content": "pubrules 0.65.1 was released on 2026-12-19 from commit 37e1a82a6402c78bf61cde77622f15ed677dfc4d with these changes.",
       "data": {
         "columns": [
           {
@@ -57,24 +57,24 @@
         ],
         "rows": [
           [
-            "changed",
-            "The release workflow's `check` job runs pubrel 0.10.0 by default, the pubrel the convergence engine's release image now carries, so the plan a label comments is the plan the cut recomputes"
+            "fixed",
+            "The label-release plan comment shows each change's text: it read a `text` field, while `pubrel ready --json` names it `change`, so every row printed only its category"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.65.0 of pubrules",
+      "scope": "the published release v0.65.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "22ce7f5e5bd8a3ed31cba21cc78062b5349ad914"
+          "revision": "37e1a82a6402c78bf61cde77622f15ed677dfc4d"
         }
       ]
     }
   },
-  "created": "2026-12-18T00:00:00Z",
+  "created": "2026-12-19T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
