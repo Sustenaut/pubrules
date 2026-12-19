@@ -259,6 +259,10 @@ def pinned(workflow):
         if not match or match.group(1).startswith("./") or line.lstrip().startswith("#"):
             continue
         action, rest = match.groups()
+        # The label release is pinned by pubrules' release tag, never a commit: the
+        # convergence engine takes a release only from that workflow at a tag.
+        if re.fullmatch(r"Sustenaut/pubrules/\.github/workflows/release\.yml@v\d+\.\d+\.\d+", action):
+            continue
         # pubrel's and pubrules' own reusable workflows too (SonarQube's S7637).
         assert re.search(r"@[0-9a-f]{40}$", action), f"not pinned to a commit: {line.strip()}"
         assert re.match(r"\s+# v\d+\.\d+\.\d+$", rest), f"no version comment: {line.strip()}"
