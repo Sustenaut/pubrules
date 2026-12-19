@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.65.1 is released as v0.65.1 from commit 37e1a82a6402c78bf61cde77622f15ed677dfc4d.",
+      "content": "pubrules 0.66.0 is released as v0.66.0 from commit 4d1a3bd8bf4bafebaee503dafab1cd54deb8491b.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.65.1",
+            "0.66.0",
             "pubrules --version",
-            "pubrules 0.65.1",
-            "v0.65.1",
-            "37e1a82a6402c78bf61cde77622f15ed677dfc4d"
+            "pubrules 0.66.0",
+            "v0.66.0",
+            "4d1a3bd8bf4bafebaee503dafab1cd54deb8491b"
           ]
         ]
       },
-      "scope": "the published release v0.65.1 of pubrules",
+      "scope": "the published release v0.66.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "37e1a82a6402c78bf61cde77622f15ed677dfc4d"
+          "revision": "4d1a3bd8bf4bafebaee503dafab1cd54deb8491b"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.65.1 was released on 2026-12-19 from commit 37e1a82a6402c78bf61cde77622f15ed677dfc4d with these changes.",
+      "content": "pubrules 0.66.0 was released on 2026-12-19 from commit 4d1a3bd8bf4bafebaee503dafab1cd54deb8491b with these changes.",
       "data": {
         "columns": [
           {
@@ -57,19 +57,27 @@
         ],
         "rows": [
           [
-            "fixed",
-            "The label-release plan comment shows each change's text: it read a `text` field, while `pubrel ready --json` names it `change`, so every row printed only its category"
+            "internal",
+            "Move GitHub Actions to their latest releases"
+          ],
+          [
+            "changed",
+            "A Python library (kind `utility`) with a `tests/requirements.lock` sets aside SonarQube Cloud's S8565 (no lock file beside pyproject.toml) for `pyproject.toml` in the sonar job's layout, through `sonar.issue.ignore.multicriteria`: a library declares ranges on purpose and its suite installs from the hash-locked tests lock. Services keep the rule."
+          ],
+          [
+            "changed",
+            "pubrules requires pubbase 0.2 (`pubbase>=0.2,<0.3`), so it installs beside packages that need pubbase's `ids` item, such as pubdep. pubrules uses only names 0.2 keeps (canonical, confined, env_name, json_object, upgrade, version_of)."
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.65.1 of pubrules",
+      "scope": "the published release v0.66.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "37e1a82a6402c78bf61cde77622f15ed677dfc4d"
+          "revision": "4d1a3bd8bf4bafebaee503dafab1cd54deb8491b"
         }
       ]
     }
