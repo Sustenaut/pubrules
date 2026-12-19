@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "pubrules requires pubbase 0.2 (`pubbase>=0.2,<0.3`), so it installs beside packages that need pubbase's `ids` item, such as pubdep. pubrules uses only names 0.2 keeps (canonical, confined, env_name, json_object, upgrade, version_of)."
+}
