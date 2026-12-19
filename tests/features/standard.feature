@@ -25,6 +25,14 @@ Feature: The required checks come from the standard
     When I read the standard.json pubrules ships
     Then the rust pubrules.mk defines every target it names
 
+  Scenario: publish-check packages the published crates in one cargo call
+    A crate that depends on another published crate at its new version must
+    package before that version is on crates.io: a release raises both.
+    Then the rust pubrules.mk's "publish-check" for "demo-core demo-graph" runs "cargo publish --dry-run --locked -p demo-core -p demo-graph"
+
+  Scenario: publish-check with no published crates packages nothing
+    Then the rust pubrules.mk's "publish-check" with no published crates runs "echo"
+
   Scenario: A library is held to every rule
     Given a Rust repository whose crate "demo" has a library
     When I run pubrules "required"

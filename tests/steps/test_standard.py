@@ -5,7 +5,9 @@ doc-coverage`, run against scratch Rust crates. cargo reads them
 from __future__ import annotations
 
 import json
+import os
 import re
+import subprocess
 from pathlib import Path
 
 from pytest_bdd import given, parsers, scenarios, then, when
@@ -134,6 +136,21 @@ def makefile_has_targets(shipped):
     named = {b["target"] for b in shipped["baseline"]}
     named |= {c["target"] for r in shipped["rules"] for c in r["checks"] if c["kind"] == "make"}
     assert named <= defined, f"pubrules.mk lacks {sorted(named - defined)}"
+
+
+@then(parsers.parse('the rust pubrules.mk\'s "{target}" with no published crates runs "{command}"'))
+def makefile_runs_none(tmp_path, target, command):
+    makefile_runs(tmp_path, target, "", command)
+
+
+@then(parsers.parse('the rust pubrules.mk\'s "{target}" for "{crates}" runs "{command}"'))
+def makefile_runs(tmp_path, target, crates, command):
+    mk = SOURCE / "src" / "pubrules" / "templates" / "rust" / "pubrules.mk"
+    out = subprocess.run(["make", "-n", "--no-print-directory", "-f", str(mk), target,
+                          f"PUBLISHED_CRATES={crates}", "CARGO=cargo"], cwd=tmp_path,
+                         capture_output=True, text=True, check=True, env={**os.environ, "MAKEFLAGS": ""}).stdout
+    lines = [line for line in out.splitlines() if line.strip()]
+    assert len(lines) == 1 and command in lines[0], out
 
 
 @given(parsers.parse('the pull request changes "{paths}"'))
