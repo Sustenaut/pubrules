@@ -1427,6 +1427,27 @@ Each is one line of text, and sync refuses any other key.
 
 The checks keep the names a ruleset requires: the job calling the entry is `ci`, so the entry's jobs read `ci / test / test`, `ci / sonar / sonar` and so on, and the entry ends in `ci / passed`, which runs whatever came before (`if: always()`) and passes only when every job succeeded, or was skipped because the plan does not run it on that event, or, where an earlier run passed on the tree, because it ran there. pubrel's release job is `release`, so its check reads `release / release`. ci.yml reads contents alone; its `ci` job reads actions, contents and pull requests, and `release` alone writes contents. ci.yml is a managed file, so `pubrules sync --check` fails when it is edited; a hand-written `ci.yml` beside a ci block stops sync, which would write over it. A repository without a ci block keeps its own `ci.yml`.
 
+### The crates workflow
+
+A Rust repository with a crates block gets `.github/workflows/crates.yml` from `pubrules sync`.
+On a published release (or by hand, with the version of a release made already) it checks the
+tag's commit is on the default branch, packages each published crate from the tag with
+`cargo package --locked` (pubrules.json's `published`, or every package without
+`publish = false`, dependencies first) and attaches the `.crate` files to the release. With
+`"crates_io": true` a second job, in the `crates-io` environment, uploads each version crates.io's
+index does not hold yet by trusted publishing (`rust-lang/crates-io-auth-action`): the short-lived
+token exists only for `cargo publish --no-verify`, so no build script runs beside it, and each
+upload's checksum on crates.io must be the attached file's sha256. A private repository's crates
+are refused.
+
+```json
+"crates": {"crates_io": true}
+```
+
+Once per crate, a crate owner sets its trusted publisher on crates.io (owner and repository,
+workflow `crates.yml`, environment `crates-io`); a crate's first version is published by hand,
+as trusted publishing cannot create a crate. With no block there is no crates.yml.
+
 ### The wheel workflow
 
 A Python package that pubrel releases gets `.github/workflows/wheel.yml` from `pubrules sync`,
