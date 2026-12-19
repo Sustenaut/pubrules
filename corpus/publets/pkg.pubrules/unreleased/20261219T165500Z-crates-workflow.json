@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "`pubrules sync` writes `.github/workflows/crates.yml` from a new crates block (`{\"crates_io\": true}`) in a Rust repository: on a published release it packages each published crate from the tag (dependencies first), attaches the .crate files, and uploads each version crates.io lacks by trusted publishing in the `crates-io` environment, then checks crates.io's checksum is the attached file's. The registry token exists only for `cargo publish --no-verify`; a private repository's crates are refused."
-}
