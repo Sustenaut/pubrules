@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.66.0 is released as v0.66.0 from commit 4d1a3bd8bf4bafebaee503dafab1cd54deb8491b.",
+      "content": "pubrules 0.66.1 is released as v0.66.1 from commit d03d4d62d71e43f5f305471622bf67b2530e4489.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.66.0",
+            "0.66.1",
             "pubrules --version",
-            "pubrules 0.66.0",
-            "v0.66.0",
-            "4d1a3bd8bf4bafebaee503dafab1cd54deb8491b"
+            "pubrules 0.66.1",
+            "v0.66.1",
+            "d03d4d62d71e43f5f305471622bf67b2530e4489"
           ]
         ]
       },
-      "scope": "the published release v0.66.0 of pubrules",
+      "scope": "the published release v0.66.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "4d1a3bd8bf4bafebaee503dafab1cd54deb8491b"
+          "revision": "d03d4d62d71e43f5f305471622bf67b2530e4489"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.66.0 was released on 2026-12-19 from commit 4d1a3bd8bf4bafebaee503dafab1cd54deb8491b with these changes.",
+      "content": "pubrules 0.66.1 was released on 2026-12-19 from commit d03d4d62d71e43f5f305471622bf67b2530e4489 with these changes.",
       "data": {
         "columns": [
           {
@@ -58,26 +58,26 @@
         "rows": [
           [
             "internal",
-            "Move GitHub Actions to their latest releases"
+            "Modules no longer use each other in a cycle, so each is an item pubdep can record: cli keeps the commands and re-exports what moved; init, sync, bump and the config they read are in repository; locking the test requirements in locking; the nightly's settings readers in nightly_settings; GitHub release lookups in releases; an audited crate in audit_package and a report's header in audit_report. Code that patches a moved function patches it where it now lives (`pubrules.locking.lock`, `pubrules.repository.sync`). pyproject.toml gives the package's tier (2) for pubdep."
           ],
           [
-            "changed",
-            "A Python library (kind `utility`) with a `tests/requirements.lock` sets aside SonarQube Cloud's S8565 (no lock file beside pyproject.toml) for `pyproject.toml` in the sonar job's layout, through `sonar.issue.ignore.multicriteria`: a library declares ranges on purpose and its suite installs from the hash-locked tests lock. Services keep the rule."
+            "fixed",
+            "`pubrules new` takes the sha2-384 identifier pub 0.6 names an ML-DSA-87 release key by, and checks the key object it exports against that hash; it took sha2-256 identifiers only, so it stopped on every key pub 0.6 makes."
           ],
           [
-            "changed",
-            "pubrules requires pubbase 0.2 (`pubbase>=0.2,<0.3`), so it installs beside packages that need pubbase's `ids` item, such as pubdep. pubrules uses only names 0.2 keeps (canonical, confined, env_name, json_object, upgrade, version_of)."
+            "added",
+            "`pubrules sync` writes `.github/workflows/crates.yml` from a new crates block (`{\"crates_io\": true}`) in a Rust repository: on a published release it packages each published crate from the tag (dependencies first), attaches the .crate files, and uploads each version crates.io lacks by trusted publishing in the `crates-io` environment, then checks crates.io's checksum is the attached file's. The registry token exists only for `cargo publish --no-verify`; a private repository's crates are refused."
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.66.0 of pubrules",
+      "scope": "the published release v0.66.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "4d1a3bd8bf4bafebaee503dafab1cd54deb8491b"
+          "revision": "d03d4d62d71e43f5f305471622bf67b2530e4489"
         }
       ]
     }

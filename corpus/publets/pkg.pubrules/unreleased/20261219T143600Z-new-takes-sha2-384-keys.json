@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "`pubrules new` takes the sha2-384 identifier pub 0.6 names an ML-DSA-87 release key by, and checks the key object it exports against that hash; it took sha2-256 identifiers only, so it stopped on every key pub 0.6 makes."
-}

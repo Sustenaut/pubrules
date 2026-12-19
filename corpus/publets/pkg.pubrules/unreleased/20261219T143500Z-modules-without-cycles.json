@@ -1,4 +1,0 @@
-{
-  "category": "internal",
-  "change": "Modules no longer use each other in a cycle, so each is an item pubdep can record: cli keeps the commands and re-exports what moved; init, sync, bump and the config they read are in repository; locking the test requirements in locking; the nightly's settings readers in nightly_settings; GitHub release lookups in releases; an audited crate in audit_package and a report's header in audit_report. Code that patches a moved function patches it where it now lives (`pubrules.locking.lock`, `pubrules.repository.sync`). pyproject.toml gives the package's tier (2) for pubdep."
-}
