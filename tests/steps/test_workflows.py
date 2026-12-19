@@ -392,7 +392,7 @@ def sonar_warns(workflow):
 
 # At whichever release the nightly moved it to.
 CHECKOUT = "actions/checkout@"
-APP_TOKEN = "actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc"
+APP_TOKEN = "actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e"
 DATA_PATH = ".pubrules-data"
 
 
