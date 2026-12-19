@@ -388,6 +388,9 @@ def init_files(root: Path, config: dict[str, str], layers: tuple[str, ...] | Non
     from . import wheel  # noqa: PLC0415
     if (wheel_block := wheel.block(config, root, is_python(config, root))[0]) is not None:
         written.append((wheel.PATH, wheel.render(wheel_block)))
+    from . import crates  # noqa: PLC0415
+    if (crates_block := crates.block(config)) is not None:
+        written.append((crates.PATH, crates.render(crates_block, config.get("published"))))
     if (generated := dependabot(config)) is not None:
         written.append((DEPENDABOT_PATH, generated))
     from .ci import review_licenses  # noqa: PLC0415
@@ -574,6 +577,11 @@ def sync(root: Path, check: bool) -> int:
     wanted += workflows(config, root)
     if wheel_block is not None:
         wanted.append((wheel.PATH, wheel.render(wheel_block)))
+    from . import crates  # noqa: PLC0415
+    if (crates_block := crates.block(config)) is not None:
+        if bad := crates.problems(crates_block, config, root):
+            sys.exit(f"pubrules: {CONFIG}: {'; '.join(bad)}")
+        wanted.append((crates.PATH, crates.render(crates_block, config.get("published"))))
     from .refs import owner, ref, release_commit  # noqa: PLC0415
     from .service_needs import CALLER, OLD_CALLER, caller, is_caller  # noqa: PLC0415
     if (service_needs := caller(config, owner(config), ref(__version__, release_commit()))) is not None:
