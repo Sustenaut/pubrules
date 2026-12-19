@@ -1485,6 +1485,8 @@ In the CI `pubrules sync` writes, the scan also learns which code is tests, so S
 
 Each lists only the directories that exist, since the scan fails on one that does not. Without any test directory, and for Node and services, sync gives no layout and SonarQube Cloud keeps its defaults. With tests but no code directory, the code is the whole repository less its tests (`sonar.exclusions`), so no file is read as both. `sonar-args` and `security.sonar.args` come after the layout, and the scanner takes the last value a property is given, so a repository's own `sonar.sources` or `sonar.tests` wins. Set both if you set one, or a file can end up in both.
 
+A Python library (kind `utility`) with a `tests/requirements.lock` also gets SonarQube Cloud's S8565 ("Python dependency lock file should be committed") set aside for `pyproject.toml`, through `sonar.issue.ignore.multicriteria`. A library declares ranges in `pyproject.toml` on purpose, for the projects that install it, and its suite installs from the hash-locked `tests/requirements.lock`, which the rule does not look for. Services keep the rule. A repository that sets `sonar.issue.ignore.multicriteria` in its own `sonar-args` replaces this one, so list `lockfile` among its keys to keep it.
+
 Every action these workflows use, pubrel's release workflow included, is pinned to a commit, with its version in a comment, and a test fails on one that is not.
 
 ## Developing
