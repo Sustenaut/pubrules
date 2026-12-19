@@ -27,6 +27,7 @@
       "paths": [
         "plugins/rust-crate-quality/.claude-plugin/plugin.json",
         "src/pubrules/audit_prepare.py",
+        "src/pubrules/crates.py",
         "src/pubrules/nightly.py",
         "src/pubrules/standard.json"
       ],
@@ -47,6 +48,7 @@
         ".github/workflows/service-needs.yml",
         ".github/workflows/wheel.yml",
         "src/pubrules/ci.py",
+        "src/pubrules/crates.py",
         "src/pubrules/publishing.py",
         "src/pubrules/service_needs.py",
         "src/pubrules/wheel.py"
@@ -87,6 +89,7 @@
         ".github/workflows/job-tested.yml",
         ".github/workflows/wheel.yml",
         "Makefile",
+        "src/pubrules/crates.py",
         "src/pubrules/protect.py",
         "src/pubrules/releases.py",
         "src/pubrules/wheel.py"
