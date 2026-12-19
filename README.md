@@ -1434,8 +1434,8 @@ On a published release (or by hand, with the version of a release made already) 
 tag's commit is on the default branch, packages each published crate from the tag with
 `cargo package --locked` (pubrules.json's `published`, or every package without
 `publish = false`, dependencies first) and attaches the `.crate` files to the release. With
-`"crates_io": true` a second job, in the `crates-io` environment, uploads each version crates.io's
-index does not hold yet by trusted publishing (`rust-lang/crates-io-auth-action`): the short-lived
+`"crates_io": true` a second job, in the `crates-io` environment, uploads each version crates.io does
+not hold yet by trusted publishing (`rust-lang/crates-io-auth-action`): the short-lived
 token exists only for `cargo publish --no-verify`, so no build script runs beside it, and each
 upload's checksum on crates.io must be the attached file's sha256. A private repository's crates
 are refused.

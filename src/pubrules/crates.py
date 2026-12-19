@@ -90,17 +90,11 @@ for name in done:
     print(name, chosen[name]["version"])
 """
 
-# Whether crates.io holds NAME VERSION: its sparse index, which needs no token.
+# Whether crates.io holds NAME VERSION, and its record (with the checksum of the .crate it
+# holds): crates.io's API, which needs no token but asks for a User-Agent naming the caller.
 HELD = r"""entry() {
-            local lower at
-            lower=$(tr '[:upper:]' '[:lower:]' <<<"$1")
-            case ${#lower} in
-              1) at="1/$lower" ;;
-              2) at="2/$lower" ;;
-              3) at="3/${lower:0:1}/$lower" ;;
-              *) at="${lower:0:2}/${lower:2:2}/$lower" ;;
-            esac
-            curl -sSf "https://index.crates.io/$at" 2>/dev/null | jq -ce --arg v "$2" 'select(.vers == $v)'
+            curl -sSf -A "pubrules crates.yml (https://github.com/$GITHUB_REPOSITORY)" \
+              "https://crates.io/api/v1/crates/$1/$2" 2>/dev/null | jq -ce '.version'
           }
           held() { entry "$1" "$2" > /dev/null; }"""
 
@@ -246,9 +240,9 @@ jobs:
             cargo publish --locked --no-verify -p "$name"
             digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \\
               --jq ".assets[] | select(.name == \\"$name-$version.crate\\") | .digest // empty")
-            # The next crate may depend on this one: wait until crates.io's index holds it.
+            # The next crate may depend on this one: wait until crates.io holds it.
             for _ in 1 2 3 4 5 6 7 8 9 10; do held "$name" "$version" && break; sleep 15; done
-            sum=$(entry "$name" "$version" | jq -r .cksum)
+            sum=$(entry "$name" "$version" | jq -r .checksum)
             [ "sha256:$sum" = "$digest" ] || {{ echo "crates.io's $name $version is $sum, the release's .crate $digest"; exit 1; }}
           done < "$RUNNER_TEMP/crates.txt"
 """)
