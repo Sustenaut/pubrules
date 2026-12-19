@@ -129,7 +129,7 @@ def plan(ready: Any, package: str, owner: str = "", pubrel: str = "") -> tuple[i
                        "to release (no change recorded since its last release)\n")
     if not re.fullmatch(r"[0-9a-f]{64}", sha):
         return 1, {}, f"{TOP} of {clean(package)}: not ready\n\n`pubrel ready` printed no plan SHA-256.\n"
-    rows = "".join(f"- {clean(r.get('category', ''))}: {said(r.get('text', ''))}\n"
+    rows = "".join(f"- {clean(r.get('category', ''))}: {said(r.get('change', ''))}\n"
                    for r in mine.get("rows") or [] if isinstance(r, dict))
     others = [clean(p.get("name", "")) for p in planned if p is not mine]
     squad = f"@{owner}/{SQUAD}" if owner else f"the team {SQUAD}"

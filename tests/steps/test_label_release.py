@@ -101,7 +101,7 @@ def staged():
 def _report(name: str, old: str, new: str) -> dict:
     return {"ready": True, "commit": SHA, "plan_sha256": PLAN, "results": [], "failures": [],
             "packages": [{"name": name, "package": f"pkg.{name}", "from": old, "to": new, "tag": f"v{new}",
-                          "summary": "", "rows": [{"category": "fixed", "text": "a fix"}], "checks": []}]}
+                          "summary": "", "rows": [{"category": "fixed", "change": "a fix"}], "checks": []}]}
 
 
 @when(parsers.parse("the plan stage reads a ready report for {name} {old} -> {new}"))
