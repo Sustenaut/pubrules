@@ -24,7 +24,6 @@ import hashlib
 import json
 import re
 import subprocess
-import tomllib
 from pathlib import Path
 
 BLOCK = "json pubrules-audit-scopes"
@@ -47,7 +46,7 @@ def sha(text: str) -> str:
 
 
 def git(root: Path, *args: str) -> subprocess.CompletedProcess:
-    from .audit_prepare import run
+    from .audit_package import run
     return run(["git", *args], root)
 
 
@@ -114,7 +113,7 @@ def dependency_tables(toml: dict, kind: str) -> dict:
 def headed(doc: list[tuple[int, str]], pattern: re.Pattern) -> str:
     """Every section of a Markdown text whose heading matches, with the
     sections under it."""
-    from .audit_prepare import headings
+    from .audit_package import headings
     heads = headings(doc)
     lines: set[int] = set()
     for line, level, text in heads:
@@ -128,7 +127,7 @@ def headed(doc: list[tuple[int, str]], pattern: re.Pattern) -> str:
 def related_rows(pkg) -> list[tuple[str, str]]:
     """(crate, version claimed) for each row of the Related tables: the
     crate root's and the README's."""
-    from .audit_prepare import VERSION, crate_root_docs, markdown, section_of
+    from .audit_package import VERSION, crate_root_docs, markdown, section_of
     docs = []
     if pkg.lib is not None:
         docs.append(section_of(crate_root_docs(pkg.lib), re.compile(r"related", re.I)))
@@ -191,7 +190,7 @@ def release_field(pkg, key: str):
 
 def part(pkg, name: str) -> str:
     """One shared part of a scope, normalised, as text."""
-    from .audit_prepare import crate_root_docs, markdown, section_of
+    from .audit_package import crate_root_docs, markdown, section_of
     if name == "crate-docs":
         return blank_versions("\n".join(t for _, t in crate_root_docs(pkg.lib)), pkg.name) if pkg.lib else ""
     if name == "crate-docs:related":
@@ -353,7 +352,7 @@ def previous(pkg) -> tuple[str, str] | None:
 def accepted(text: str) -> str | None:
     """Why a report cannot be carried from, or None when it was accepted:
     no rule left marked, nothing blocking, and a scopes block."""
-    from .audit import PENDING, header
+    from .audit_report import PENDING, header
     fields = header(text) or {}
     if PENDING.search(text):
         return "it still marks rules for review"

@@ -457,7 +457,7 @@ def constraints(floors: list[dict]) -> str:
 
 
 def raise_python(root: Path, floors: list[dict], found: list[Below], out: list[str]) -> None:
-    from .cli import lock
+    from .locking import lock
 
     text = constraints(floors)
     path = root / CONSTRAINTS
@@ -500,7 +500,7 @@ def apply(root: Path, path: Path) -> tuple[list[str], list[str]]:
 
 def too_old(root: Path) -> str | None:
     """Why the repository's own pubrules can't check floors, or None."""
-    from .cli import _release
+    from .locking import _release
     from .freshness import pinned_package
 
     found = pinned_package(root)

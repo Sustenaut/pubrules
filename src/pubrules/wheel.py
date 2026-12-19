@@ -23,9 +23,9 @@ import re
 from pathlib import Path
 from typing import Any
 
+from .ci import WHEEL_HEADER as HEADER
+
 PATH = ".github/workflows/wheel.yml"
-HEADER = ("# Written by `pubrules sync` from the wheel block of pubrules.json. Do not edit:\n"
-          "# change pubrules.json and run `pubrules sync`.\n")
 KEYS = {"pypi", "release_commit"}
 # Where a release's commit may be written: a file of the package, under src/.
 RELEASE_COMMIT = re.compile(r"src/(?:[A-Za-z0-9_.-]+/)+[A-Za-z0-9_.-]+")

@@ -98,7 +98,7 @@ def dependabot(config: dict[str, Any]) -> str | None:
     settings = dependabot_settings(config)
     if settings is None:
         return None
-    from .nightly import UPDATES, by_language  # noqa: PLC0415
+    from .nightly_settings import UPDATES, by_language  # noqa: PLC0415
     nightly_moves = by_language("update", config.get("update", {}), UPDATES)["actions"]
     pinned = [{"dependency-name": f"{owner(config)}/{name}/*"} for name in PINNED]
     lines = ["# Written by `pubrules sync` from security.dependabot in pubrules.json. Do not edit:",

@@ -186,14 +186,14 @@ def recorded_not_done(monkeypatch, recorded, what):
     def record(root, *args, **kwargs):
         recorded[verb].append(root)
         recorded["files"].append({p.relative_to(root).as_posix(): p.read_text() for p in root.rglob("*.in")})
-    monkeypatch.setattr(f"pubrules.cli.{verb}", record)
+    monkeypatch.setattr({"lock": "pubrules.locking.lock", "sync": "pubrules.repository.sync"}[verb], record)
 
 
 @given("locking the repository fails as pip does")
 def lock_fails(monkeypatch):
     def fail(root, *args, **kwargs):
         raise subprocess.CalledProcessError(1, ["pip", "install", "--dry-run"])
-    monkeypatch.setattr("pubrules.cli.lock", fail)
+    monkeypatch.setattr("pubrules.locking.lock", fail)
 
 
 @given(parsers.parse('"{slug}"\'s latest release is "{tag}"'))
@@ -212,7 +212,7 @@ def call(pubtest_ctx, repo, hooks, command):
 
 @when("I bump the repository", target_fixture="result")
 def bumps(pubtest_ctx, repo, hooks):
-    from pubrules.freshness import bump  # noqa: PLC0415
+    from pubrules.repository import bump  # noqa: PLC0415
     pubtest_ctx.attempt(lambda: exits(bump(repo)))
     return pubtest_ctx.outcome
 
@@ -220,10 +220,12 @@ def bumps(pubtest_ctx, repo, hooks):
 @when("the nightly moves the repository's pins", target_fixture="result")
 def nightly_pins(pubtest_ctx, repo, hooks, monkeypatch, releases):
     from pubrules import nightly  # noqa: PLC0415
+    from pubrules import releases as releases_module  # noqa: PLC0415
     # Only the hooks move pins here: GitHub says no other release, so the
     # wheels the repository pins (pubtest's) stay whatever has been released.
-    monkeypatch.setattr(nightly, "latest_release", releases.get)
-    monkeypatch.setattr(nightly, "release_assets", lambda repo, tag: None)
+    for module in (nightly, releases_module):
+        monkeypatch.setattr(module, "latest_release", releases.get)
+    monkeypatch.setattr(releases_module, "release_assets", lambda repo, tag: None)
     nightly.latest_tag.cache_clear()
     nightly.release_wheel.cache_clear()
     pubtest_ctx.attempt(lambda: nightly.pins(repo, ""))

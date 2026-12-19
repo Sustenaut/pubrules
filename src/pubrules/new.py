@@ -53,8 +53,9 @@ PUB_GIT = "https://github.com/Sustenaut/publet"
 
 NAME = re.compile(r"[a-z][a-z0-9-]*")
 TAG = re.compile(r"PKG-[A-Z0-9]{6}-(0[1-9]|1[0-2])-\d{4}")
-# An object's identifier, as cbor.cid makes it: its sha-256, in base32.
-CID = re.compile(r"pub:sha2-256:[a-z2-7]{52}")
+# An object's identifier, as cbor.cid makes it: its sha-256 or sha-384 (the
+# hash pub 0.6 names an ML-DSA-87 key by), in base32.
+CID = re.compile(r"pub:(?:sha2-256:[a-z2-7]{52}|sha2-384:[a-z2-7]{77})")
 KEPT = {"README.md", "LICENSE"}
 RENAMED = {"gitignore": ".gitignore", "fuzz/gitignore": "fuzz/.gitignore"}
 
@@ -110,8 +111,9 @@ def export_object(corpus: Path, cid: str) -> None:
     re-encoded from `pub read --json` and checked against `cid`."""
     shown = json.loads(run_in(corpus, "pub", "read", cid, "--json"))["object"]
     data = cbor.encode(shown)
-    if cbor.cid(data) != cid:
-        sys.exit(f"pubrules: re-encoding {cid} gave {cbor.cid(data)}; not writing it")
+    made = cbor.cid(data, cid.split(":")[1])
+    if made != cid:
+        sys.exit(f"pubrules: re-encoding {cid} gave {made}; not writing it")
     objects = corpus / "objects"
     objects.mkdir(exist_ok=True)
     (objects / f"{cid.replace(':', '_')}.cbor").write_bytes(data)
@@ -155,7 +157,7 @@ def remote_owner(root: Path) -> str | None:
 
 def run(root: Path, name: str, tag: str, description: str, *, owner: str | None = None,
         key: bool = True, lock: bool = True) -> int:
-    from .cli import CONFIG, init_files  # noqa: PLC0415 - avoids an import cycle
+    from .repository import CONFIG, init_files  # noqa: PLC0415 - avoids an import cycle
 
     root = root.resolve()
     named = NAME.fullmatch(name)
@@ -220,7 +222,7 @@ def run(root: Path, name: str, tag: str, description: str, *, owner: str | None 
     coverage(root, [name], check=False)
     supply_chain(root, [name], check=False)
     if lock:
-        from .cli import lock as lock_requirements  # noqa: PLC0415
+        from .locking import lock as lock_requirements  # noqa: PLC0415
         lock_requirements(root)
 
     block = json.dumps({"checks": CHECKS, "release_app": "@"}).replace('"@"', "<your release app's id>")

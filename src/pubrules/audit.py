@@ -38,34 +38,11 @@ current standard's sha256.
 from __future__ import annotations
 
 import os
-import re
 import sys
 from pathlib import Path
 
 from . import standard
-
-DIR = "audit"
-FIELDS = ("package", "version", "standard", "blocking", "date", "auditor")
-# What prepare and draft leave for a person: each a rule nobody has judged.
-PENDING = re.compile(r"\[(?:needs review|machine-drafted[^\]]*)\]")
-
-
-def current() -> str:
-    """The sha256 of the standard this pubrules ships."""
-    return standard.load()["sha256"]
-
-
-def header(text: str) -> dict[str, str] | None:
-    """The `---`-fenced header at the top of a report, or `None`."""
-    m = re.match(r"---\n(.*?)\n---\n", text, re.S)
-    if not m:
-        return None
-    fields = {}
-    for line in m.group(1).splitlines():
-        key, sep, value = line.partition(":")
-        if sep:
-            fields[key.strip()] = value.strip()
-    return fields
+from .audit_report import DIR, FIELDS, PENDING, current, header  # noqa: F401
 
 
 def check(root: Path, package: str, version: str) -> tuple[str | None, str]:
@@ -145,7 +122,7 @@ def stale_scopes(root: Path, package: str, version: str, text: str) -> list[str]
     from . import audit_scope
     if audit_scope.parse(text) is None:
         return []
-    from .audit_prepare import Package
+    from .audit_package import Package
     return audit_scope.stale(Package(root, package, version), text)
 
 
