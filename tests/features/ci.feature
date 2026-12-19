@@ -186,6 +186,22 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
       | Rust     | src, tests, fuzz        | -Dsonar.sources=src -Dsonar.tests=tests,fuzz                            |
       | Rust     | crates, tests, benches  | -Dsonar.sources=src,crates -Dsonar.tests=tests,benches                  |
 
+  Scenario: A Python library with a tests lock sets aside S8565, the lock-file rule, for pyproject.toml
+    Given a Python repository whose ci block is '{}'
+    And the repository has the directories "src, tests"
+    And the repository has the file "tests/requirements.lock"
+    When I run pubrules "sync"
+    Then it succeeds
+    And ci gives the entry "layout" "-Dsonar.sources=src -Dsonar.tests=tests -Dsonar.issue.ignore.multicriteria=lockfile -Dsonar.issue.ignore.multicriteria.lockfile.ruleKey=text:S8565 -Dsonar.issue.ignore.multicriteria.lockfile.resourceKey=pyproject.toml"
+
+  Scenario: A service keeps the lock-file rule
+    Given a service repository whose ci block is '{}'
+    And the repository has the directories "src, tests"
+    And the repository has the file "tests/requirements.lock"
+    When I run pubrules "sync"
+    Then it succeeds
+    And ci gives the entry no "layout"
+
   Scenario Outline: Without tests to name, or for Node, the scan keeps SonarQube Cloud's defaults
     Given a <language> repository whose ci block is '{}'
     And the repository has the directories "<directories>"

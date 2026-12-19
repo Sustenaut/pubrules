@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "A Python library (kind `utility`) with a `tests/requirements.lock` sets aside SonarQube Cloud's S8565 (no lock file beside pyproject.toml) for `pyproject.toml` in the sonar job's layout, through `sonar.issue.ignore.multicriteria`: a library declares ranges on purpose and its suite installs from the hash-locked tests lock. Services keep the rule."
+}

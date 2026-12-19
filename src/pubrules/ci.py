@@ -337,6 +337,8 @@ UTILITY = ("node", "python")
 # tests. Without them it reads the whole repository as code, and warns that
 # some of it looks like tests. Each is given only when the repository has
 # it, since the scan fails on a directory that is not there.
+# A Python library's S8565 set aside (layout's docstring says why).
+LOCKFILE_RULE = "sonar.issue.ignore.multicriteria"
 LAYOUT = {"python": (("src",), ("tests",)),
           "rust": (("src", "crates"), ("tests", "fuzz", "benches"))}
 
@@ -538,7 +540,7 @@ def settings(config: dict[str, Any], root: Path) -> dict[str, Any] | None:
                 stop('release.pubrel must be a version, such as "0.5.4"')
             release = {"pubrel": pubrel, "with": {**RELEASE_WITH.get(language, {}), **extra}, "label": label}
     return {"language": language, "events": [e for e in EVENTS if e in events], "cron": cron,
-            "with": inputs, "jobs": jobs, "release": release, "layout": layout(language, root),
+            "with": inputs, "jobs": jobs, "release": release, "layout": layout(language, root, kind),
             "site": site(config, root), "tools": listed, "runs-on": runners,
             "targets": rules["targets"] if rules else {}, "data-repo": data_repo(config)}
 
@@ -810,11 +812,17 @@ def tools(given: dict[str, Any]) -> list[dict[str, str]]:
     return listed
 
 
-def layout(language: str, root: Path) -> str:
+def layout(language: str, root: Path, kind: Any = None) -> str:
     """The sonar job's `layout`: sonar.sources and sonar.tests, from the
     directories the repository has; empty without tests to name. With no
     code directory the code is the repository, less its tests, so no file
-    is read as both."""
+    is read as both.
+
+    A Python library (kind `utility`) declares ranges in pyproject.toml on
+    purpose, for the projects that install it, and its suite installs from
+    the hash-locked tests/requirements.lock. So SonarQube Cloud's S8565 (no
+    lock file beside pyproject.toml) is set aside for pyproject.toml there.
+    A service keeps the rule: an application should lock at its root."""
     if language not in LAYOUT:
         return ""
     code, tests = ([d for d in dirs if (root / d).is_dir()] for dirs in LAYOUT[language])
@@ -823,6 +831,9 @@ def layout(language: str, root: Path) -> str:
     out = [f"-Dsonar.sources={','.join(code or ['.'])}", f"-Dsonar.tests={','.join(tests)}"]
     if not code:
         out.append(f"-Dsonar.exclusions={','.join(f'{d}/**' for d in tests)}")
+    if language == "python" and kind == "utility" and (root / "tests" / "requirements.lock").is_file():
+        out += [f"-D{LOCKFILE_RULE}=lockfile", f"-D{LOCKFILE_RULE}.lockfile.ruleKey=text:S8565",
+                f"-D{LOCKFILE_RULE}.lockfile.resourceKey=pyproject.toml"]
     return " ".join(out)
 
 

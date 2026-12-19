@@ -403,6 +403,12 @@ def directories(repo, names):
         (repo / name / "README.md").write_text("")
 
 
+@given(parsers.parse('the repository has the file "{name}"'))
+def has_file(repo, name):
+    (repo / name).parent.mkdir(parents=True, exist_ok=True)
+    (repo / name).write_text("")
+
+
 @given(parsers.parse('the workflow "{name}" deploys "{folder}" with deploy-static'))
 def deploys(repo, name, folder):
     path = repo / ".github" / "workflows" / name
