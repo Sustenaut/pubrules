@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "make publish-check packages every published crate in one cargo call, so a crate that depends on another published crate at its new version packages before that version is on crates.io"
+}
