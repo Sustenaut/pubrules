@@ -6,7 +6,6 @@ import json
 import os
 import re
 import sys
-import tomllib
 from importlib import resources
 from pathlib import Path
 
@@ -18,6 +17,7 @@ from .locking import (
     LOCK,
     REQUIREMENTS,
     _release,
+    records_items,
 )
 from .refs import PUBRULES_PIN, owner_of, ref, release_commit, repin, stale_pins
 
@@ -101,15 +101,6 @@ PUBDEP = "0.1.0"
 PUBDEP_REQUIREMENT = ("# pubdep, which the functional job runs as `pubdep items --check`, since\n"
                       "# pyproject.toml has a [tool.pubdep] table (its items record):\n"
                       f"pubdep=={PUBDEP}\n")
-
-
-def records_items(root: Path) -> bool:
-    """Whether the package keeps an items record pubdep checks: its
-    pyproject.toml has a [tool.pubdep] table."""
-    pyproject = root / "pyproject.toml"
-    if not pyproject.is_file():
-        return False
-    return "pubdep" in tomllib.loads(pyproject.read_text(encoding="utf-8")).get("tool", {})
 
 
 # What pyproject.toml's [tool.ruff] may not set over pubrules-ruff.toml: the

@@ -31,3 +31,42 @@ Feature: A package that keeps an items record has it checked
     Given a lock that pins this pubrules and the pubdep it checks records with
     When I run pubrules "sync" "--check"
     Then stderr does not mention "pubdep"
+
+  Scenario: lock writes the items record again, from the lock it made
+    An item's implementation id hashes the installed versions of what it
+    imports, so a relock (the nightly's too) changes the record, and the
+    same commit carries the new one.
+    Given a Python repository that does not lint
+    And its pyproject.toml has a [tool.pubdep] table
+    And an index holding "demo" 1.0 and a pubdep that records the "demo" it finds installed
+    And a file "tests/requirements.txt" holding:
+      """
+      demo==1.0
+      pubdep
+      """
+    When I run pubrules "lock"
+    Then it succeeds
+    And it prints "wrote the items record again"
+    And pubdep wrote the record, with "demo" 1.0 installed beside it
+
+  Scenario: Without a [tool.pubdep] table lock writes no items record
+    Given a Python repository that does not lint
+    And an index holding "demo" 1.0 and a pubdep that records the "demo" it finds installed
+    And a file "tests/requirements.txt" holding:
+      """
+      demo==1.0
+      pubdep
+      """
+    When I run pubrules "lock"
+    Then it succeeds
+    And the file "items.json" does not exist
+
+  Scenario: A lock with no pubdep is made, and says the record was not written
+    Given a Python repository that does not lint
+    And its pyproject.toml has a [tool.pubdep] table
+    And an index holding "demo" 1.0 and a pubdep that records the "demo" it finds installed
+    And a file "tests/requirements.txt" holding "demo==1.0"
+    When I run pubrules "lock"
+    Then it succeeds
+    And stderr mentions "pins no pubdep"
+    And the file "items.json" does not exist
