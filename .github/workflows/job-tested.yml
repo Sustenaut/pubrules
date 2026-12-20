@@ -33,7 +33,8 @@
 # line. The new versions those lines give must appear in no other file of the
 # commit outside the non-code files, the records, the manifests and *.md files,
 # so no test reads the version it moves to. Its scan, gates and release run as
-# always; the release job checks what pubrel wrote.
+# always; the release job checks what pubrel wrote. The records are outside the
+# name check, so no test may read the repository's own corpus.
 #
 # One job of the CI `pubrules sync` writes from the ci block of pubrules.json
 # (src/pubrules/ci.py). The caller grants it actions: read.
