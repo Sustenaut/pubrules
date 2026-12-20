@@ -36,8 +36,11 @@ DEPENDENCIES = {"actions", "astral-sh", "bitwarden", "docker", "google", "google
 # pubrules' own CI, which it does not ship to anyone, runs the integrations scan.
 # The nightly link check writes its facts with integrations' release wheel, which it
 # downloads from that repository's releases by version and sha256. The make-public job
-# downloads pub's and integrations' releases the same way.
-TOOLS = {("src/pubrules/new.py", "Sustenaut/publet"),
+# downloads pub's and integrations' releases the same way. A release cut on the approve
+# job's runner clones the base corpus, publet's, at the commit the engine hands it, as the
+# engine's release image does.
+TOOLS = {(".github/workflows/release.yml", "Sustenaut/publet-corpus"),
+         ("src/pubrules/new.py", "Sustenaut/publet"),
          (".github/workflows/integrations.yml", "Sustenaut/integrations"),
          (".github/workflows/job-doc-links.yml", "Sustenaut/integrations"),
          (".github/workflows/job-make-public.yml", "Sustenaut/integrations"),
