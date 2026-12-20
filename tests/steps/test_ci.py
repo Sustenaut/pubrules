@@ -338,12 +338,14 @@ def manifest_lines(github, manifest, lines):
     """The patch GitHub's compare gives for `manifest`: its lines, split at " | "."""
     (compare,) = [v for k, v in github.items() if k.startswith("/compare/")]
     compare["files"].append({"filename": manifest, "patch": "@@ -1,3 +1,3 @@\n" + "\n".join(lines.split(" | "))})
+    # The commit holds the manifest as it now reads, so excluding it from the version's search is tested.
+    github.setdefault("_code", {})[manifest] = "\n".join(l[1:] for l in lines.split(" | ") if l.startswith("+")) + "\n"
     return github
 
 
 @given(parsers.parse('the commit holds a file that mentions "{text}"'), target_fixture="github")
 def commit_mentions(github, text):
-    github["_code"] = {"src/reader.rs": f'include_str!("../{text}");\n'}
+    github.setdefault("_code", {})["src/reader.rs"] = f'include_str!("../{text}");\n'
     return github
 
 

@@ -173,7 +173,7 @@ NOCODE = ("audit/**", "docs/**", "CHANGELOG.md", "corpus/publets/*/unreleased/*.
 # What a release pull request changes besides NOCODE (job-tested.yml): its records,
 # and the manifests whose version lines it moves.
 RELEASE_ONLY = {"records": ["corpus/**"],
-                "versions": ["pyproject.toml", "*Cargo.toml", "Cargo.lock", "package.json", "package-lock.json"]}
+                "versions": ["pyproject.toml", "Cargo.toml", "**/Cargo.toml", "Cargo.lock", "package.json", "package-lock.json"]}
 NOCODE_KEPT = ("checks", "sonar")
 CRON = "17 3 * * *"
 TRIGGERS = {
