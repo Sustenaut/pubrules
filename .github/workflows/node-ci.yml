@@ -47,6 +47,7 @@ jobs:
       workflow: .github/workflows/ci.yml
       runs-on: ${{ (contains(fromJSON(inputs.plan).switch.jobs, 'tested') && contains(fromJSON(inputs.plan).switch.allow, vars.CI_RUNS_ON) && vars.CI_RUNS_ON) || fromJSON(inputs.plan).runs-on.tested || 'ubuntu-latest' }}
       nocode: ${{ toJSON(fromJSON(inputs.plan).nocode || fromJSON('[]')) }}
+      release: ${{ toJSON(fromJSON(inputs.plan).release || fromJSON('{}')) }}
     permissions:
       actions: read
       contents: read

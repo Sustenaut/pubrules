@@ -327,6 +327,20 @@ def commit_changes(github, commit, files, base):
     return github
 
 
+@given("the plan names a release's files", target_fixture="github")
+def plan_names_release(github):
+    github["_release"] = json.dumps(ci.RELEASE_ONLY)
+    return github
+
+
+@given(parsers.parse('"{manifest}" changes by the lines "{lines}"'), target_fixture="github")
+def manifest_lines(github, manifest, lines):
+    """The patch GitHub's compare gives for `manifest`: its lines, split at " | "."""
+    (compare,) = [v for k, v in github.items() if k.startswith("/compare/")]
+    compare["files"].append({"filename": manifest, "patch": "@@ -1,3 +1,3 @@\n" + "\n".join(lines.split(" | "))})
+    return github
+
+
 @given(parsers.parse('the commit holds a file that mentions "{text}"'), target_fixture="github")
 def commit_mentions(github, text):
     github["_code"] = {"src/reader.rs": f'include_str!("../{text}");\n'}
@@ -356,7 +370,7 @@ def run_job_tested(tmp_path, github, event, commit):
                                "ANSWERS": str(tmp_path / "answers.json"), "GITHUB_OUTPUT": str(out),
                                "REPO": "Sustenaut/example", "SHA": commit, "EVENT": event, "RUN_ID": "99",
                                "WORKFLOW": ".github/workflows/ci.yml",
-                               "NOCODE": github.get("_nocode", "[]")})
+                               "NOCODE": github.get("_nocode", "[]"), "RELEASE": github.get("_release", "{}")})
     assert done.returncode == 0, done.stderr
     return dict(line.split("=", 1) for line in out.read_text().splitlines())
 
@@ -1010,8 +1024,10 @@ def asks_nocode(repo, parsed_entry):
         if name not in ("tested", "sonar", "checks"):
             assert how == ci.UNTESTED, (name, planned)
     assert the_plan(calling(repo))["nocode"] == list(ci.NOCODE)
+    assert the_plan(calling(repo))["release"] == ci.RELEASE_ONLY
     tested = the_entry(repo, parsed_entry)["jobs"]["tested"]
     assert tested["with"]["nocode"] == "${{ toJSON(fromJSON(inputs.plan).nocode || fromJSON('[]')) }}"
+    assert tested["with"]["release"] == "${{ toJSON(fromJSON(inputs.plan).release || fromJSON('{}')) }}"
 
 
 @then(parsers.parse('on "{event}" the "{job}" job runs whatever an earlier run passed'))
