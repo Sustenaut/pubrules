@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.66.1 is released as v0.66.1 from commit d03d4d62d71e43f5f305471622bf67b2530e4489.",
+      "content": "pubrules 0.66.2 is released as v0.66.2 from commit d08934ac8eea4cebbd0d22152dc78497c20aa55a.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.66.1",
+            "0.66.2",
             "pubrules --version",
-            "pubrules 0.66.1",
-            "v0.66.1",
-            "d03d4d62d71e43f5f305471622bf67b2530e4489"
+            "pubrules 0.66.2",
+            "v0.66.2",
+            "d08934ac8eea4cebbd0d22152dc78497c20aa55a"
           ]
         ]
       },
-      "scope": "the published release v0.66.1 of pubrules",
+      "scope": "the published release v0.66.2 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "d03d4d62d71e43f5f305471622bf67b2530e4489"
+          "revision": "d08934ac8eea4cebbd0d22152dc78497c20aa55a"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.66.1 was released on 2026-12-19 from commit d03d4d62d71e43f5f305471622bf67b2530e4489 with these changes.",
+      "content": "pubrules 0.66.2 was released on 2026-12-20 from commit d08934ac8eea4cebbd0d22152dc78497c20aa55a with these changes.",
       "data": {
         "columns": [
           {
@@ -57,32 +57,24 @@
         ],
         "rows": [
           [
-            "internal",
-            "Modules no longer use each other in a cycle, so each is an item pubdep can record: cli keeps the commands and re-exports what moved; init, sync, bump and the config they read are in repository; locking the test requirements in locking; the nightly's settings readers in nightly_settings; GitHub release lookups in releases; an audited crate in audit_package and a report's header in audit_report. Code that patches a moved function patches it where it now lives (`pubrules.locking.lock`, `pubrules.repository.sync`). pyproject.toml gives the package's tier (2) for pubdep."
-          ],
-          [
             "fixed",
-            "`pubrules new` takes the sha2-384 identifier pub 0.6 names an ML-DSA-87 release key by, and checks the key object it exports against that hash; it took sha2-256 identifiers only, so it stopped on every key pub 0.6 makes."
-          ],
-          [
-            "added",
-            "`pubrules sync` writes `.github/workflows/crates.yml` from a new crates block (`{\"crates_io\": true}`) in a Rust repository: on a published release it packages each published crate from the tag (dependencies first), attaches the .crate files, and uploads each version crates.io lacks by trusted publishing in the `crates-io` environment, then checks crates.io's checksum is the attached file's. The registry token exists only for `cargo publish --no-verify`; a private repository's crates are refused."
+            "make publish-check packages every published crate in one cargo call, so a crate that depends on another published crate at its new version packages before that version is on crates.io"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.66.1 of pubrules",
+      "scope": "the published release v0.66.2 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "d03d4d62d71e43f5f305471622bf67b2530e4489"
+          "revision": "d08934ac8eea4cebbd0d22152dc78497c20aa55a"
         }
       ]
     }
   },
-  "created": "2026-12-19T00:00:00Z",
+  "created": "2026-12-20T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
