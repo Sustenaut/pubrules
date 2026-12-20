@@ -47,5 +47,11 @@
     "check": "pubrules --version"
   },
   "install": "pubrules init --kind=rust|utility|service, or pubrules sync, then pubrules lock: the lock pins the {tag} wheel by its sha256",
-  "key": "pub:sha2-256:ks7g2ycpdnhjdtsn3sfoiqoh2tazwtiwr2emxut3ugourttnnbka"
+  "key": "pub:sha2-256:ks7g2ycpdnhjdtsn3sfoiqoh2tazwtiwr2emxut3ugourttnnbka",
+  "keys": {
+    "schryer": [
+      "pub:sha2-256:ks7g2ycpdnhjdtsn3sfoiqoh2tazwtiwr2emxut3ugourttnnbka",
+      "pub:sha2-384:garf63lalopvs4m5toawo2o7hb4xv54yhlwhnkxmzetpch6h7m6yzzltyemudmunjegojjhki2esu"
+    ]
+  }
 }

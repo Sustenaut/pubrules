@@ -94,3 +94,18 @@ jobs:
     secrets: { RELEASE_APP_CLIENT_ID: '${{ secrets.RELEASE_APP_CLIENT_ID || vars.RELEASE_APP_CLIENT_ID }}', RELEASE_APP_KEY: '${{ secrets.RELEASE_APP_KEY }}' }
     permissions:
       contents: write
+
+  # A merged pull request labelled release-pubrules: its release, checked, and cut by
+  # the convergence engine once a member of package-release-squad approves it. As
+  # `pubrules sync` writes it from a ci block's release.label, by hand here. Pinned by
+  # this repository's own release tag, never by a commit or ./: the engine takes a
+  # release only from Sustenaut/pubrules' release.yml at a tag on main (src/pubrules/ci.py,
+  # LABEL_RELEASE).
+  label-release:
+    needs: [ci, release]
+    if: ${{ !cancelled() && needs.ci.result == 'success' && needs.release.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    uses: Sustenaut/pubrules/.github/workflows/release.yml@v0.66.0
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
