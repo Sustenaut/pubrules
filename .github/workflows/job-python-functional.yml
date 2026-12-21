@@ -108,6 +108,16 @@ jobs:
         with: { run: '${{ inputs.setup }}' }
       - if: inputs.sync-check
         run: .venv/bin/pubrules sync --check
+      # A package whose pyproject.toml has a [tool.pubdep] table keeps an items
+      # record (items.json), which pubdep, pinned in requirements-pubrules.txt,
+      # checks: current, no cycle, no use of a higher tier.
+      - name: Check the items record, where pyproject.toml has a [tool.pubdep] table
+        run: |
+          python=.venv/bin/python
+          [ -x "$python" ] || python=python3
+          if [ -f pyproject.toml ] && "$python" -c 'import sys, tomllib; sys.exit(0 if "pubdep" in tomllib.load(open("pyproject.toml", "rb")).get("tool", {}) else 1)'; then
+            .venv/bin/pubdep items --check
+          fi
       # Each property test (Hypothesis, fast-check) tries PUBRULES_FUZZ_RUNS
       # inputs. A scheduled run tries more, unless pubrules.json sets
       # "security": { "fuzz": { "python": false } }.

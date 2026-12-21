@@ -17,6 +17,10 @@ README. The standard behind these rules is pubrules' README:
   decision or action. Say in its description what it waits on, and mark it
   ready once that is done.
 - A stacked pull request says so in its title and description.
+- Where pyproject.toml has a `[tool.pubdep]` table, a pull request that
+  changes code carries the items record it makes: run `make items`
+  (`pubdep items --write`) and commit items.json. The functional job's
+  `pubdep items --check` fails a stale one.
 
 ## Branches: up to date with main
 

@@ -1,0 +1,764 @@
+{
+  "format": 2,
+  "items": {
+    "__init__": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "58e54f9c643cdb4358d549099273d7f2a416dd436ee5cfd0c615832edd9f4941",
+      "interface": "033cdcc3e7439a048bbeb59400ceabfee9aa34d47c51fa2e8ed91c872798c312",
+      "source": "ba13558e69e5903562f5453a56b59734282be36ded0b369cd55081b5e7d1ed90",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": []
+    },
+    "api": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "a7144b00eb0d41cd6cdcae8b1a0481e0395c9d68f843900d4f64de7aeda2e108",
+      "interface": "e8b631abefe9df7a37a4fd11e8c0eca8636157daf8716632484d9f8b6a963455",
+      "source": "b6f13c6db8a8dbf8fdaaea49c5803e32f07653edc749b15cc75d2083d3bcfcae",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "__init__",
+        "conform",
+        "floors",
+        "freshness",
+        "hosting",
+        "nightly",
+        "paths",
+        "protect",
+        "refs",
+        "repos",
+        "variables"
+      ]
+    },
+    "audit": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "55e9cad1cc36dc04cc9abf2ccdd2debbe983b9eb483e43105ce32b6b7a761a2b",
+      "interface": "47d0371328dccda7b970e50203894ad60157ea298dc596ff96ee3ee56ba1fa84",
+      "source": "d8d55790b65a0de6eb48c6afc8960f1133b66b2945f8fba40f6bd42945b486c7",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "audit_package",
+        "audit_report",
+        "audit_scope",
+        "standard"
+      ]
+    },
+    "audit_draft": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "609566c25711342f2ef0e3dd3438072a61bdfc435fb4ad871c021a6ac02f13c1",
+      "interface": "0695c9555e68c48fd0e2a1ef154248d8fb71a5e6e693a4a97381a15334d83b45",
+      "source": "c5fef919c862708689a266b804ea5f2ce6ec9373db9ec24d5ba0a085547f3a26",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "__init__",
+        "audit_prepare",
+        "audit_report",
+        "paths",
+        "standard"
+      ]
+    },
+    "audit_interface": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "2c6dd8b8518ca3419e4ccc48aff9efd3b15f195364fae3f56431f6004df30f20",
+      "interface": "70ad8c02336fce8c109e4347b5f41a88c1b6baedb51719f09a6b15f191dd5693",
+      "source": "c0d43083bceec8a5c23c387dd7dba6a4518f12a9e1d7f4f5e6b1c046d6764583",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "audit_package",
+        "doc_coverage"
+      ]
+    },
+    "audit_package": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "b5cc14cd4e4fc280864b3cb94059ef445a2151deeb0970a3bc6d891803b5e2e5",
+      "interface": "94c7afb2d9cd25fba1b44f2ce808869651250725ed99d8c6bf70a50a9f6fe2af",
+      "source": "ec44466c145eeb783ee239d0cf8721a1fbe9e7dcc79f4a4c2a22f841f8778121",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": []
+    },
+    "audit_prepare": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "2e1274a403eb58bca0a5a1362d6f26a3679cb9677381d9c869287b4359bd1e2d",
+      "interface": "159a906b28c50bf5b2a2b853f28044d07fbb91b17af92c1417a37e79fdba94a7",
+      "source": "b089dce3d7216f5a640c144bed0da0deaba2e9c7c41ffe7e78cad136a5d19c58",
+      "tests": [],
+      "third_party": [
+        "pypi:pubint"
+      ],
+      "tier": 2,
+      "uses": [
+        "__init__",
+        "audit_interface",
+        "audit_package",
+        "audit_report",
+        "audit_scope",
+        "conform",
+        "doc_coverage",
+        "paths",
+        "protect",
+        "standard"
+      ]
+    },
+    "audit_report": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "6f66527ca5b75f97e57861a54bb9e24225cf0bee064e6540bdab282f4256aadc",
+      "interface": "5c7d6e45ee973f53ed54660910fc760541abf73bd834a58bbe2c35ee15aeeb71",
+      "source": "519011431d1db4467395a3efbb1e15208aeee6d544b15b0628e6849eece6e93f",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "standard"
+      ]
+    },
+    "audit_scope": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "429a6fc90e286215954a52f17092c201f5863a8df3a821a10f15d9187685f6ec",
+      "interface": "882c4af609ffc3f19e4e09196aa09b6a62b9e99d0fe36d652b1836b234b96e8c",
+      "source": "3f7ede06f653dfe4ed4abfa739b17d00ee94946d8e5ae43de254acba35bee042",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "audit_package",
+        "audit_report",
+        "standard"
+      ]
+    },
+    "bitwarden_block": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "7b38648773f3089d647dc7ff4fddd789e7897f4f8b08c5a43ddf427d81e1a0df",
+      "interface": "92dbba2bf3261c8b13419edeb7e67833b6ba31dccce563ee97ca975e9fb21bda",
+      "source": "21b4a62db60886ab49f11581b3e34e61737dc1e2f2c9cc1593dfaa403617e155",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "secrets_config"
+      ]
+    },
+    "cache": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "3ada0c4d0814c1354d5ad95d2f274d0b41cf02146d4a421caf6ca860838c8013",
+      "interface": "0decfcb20a1a9e697692b7780e094b70d10e594d587b0d85f2cac9e702bff382",
+      "source": "4ddea51d23d8fecd7ee9d398c88d3e91f660070511e7f4f2622f8661b2a1ff8d",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": []
+    },
+    "cbor": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "f22d4c66e73b653bd3aadb15b5b4f3e6aa6f7d7aad53671060e6462923d97859",
+      "interface": "06226a452fc04d4cf1b5545bd5a5a30e28a76e9c0dc9980584b0a18dd4b254c2",
+      "source": "c77af78fef44791073d30ecac62cd9493277d3770c0f72b60a16abc74b5f58c5",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": []
+    },
+    "ci": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "cc281857640ec6baaf98111ec65262a59555732ae49e0269b85eaaf198ede77e",
+      "interface": "78ae4bbe6a1574d644a98cf155bb381ae46a472abc48c2275f34b4c1ce3f5883",
+      "source": "f5d57d619c995ef8f2a5d45784c0ff71ec3584a705ccb9875df9b7eabb306e6d",
+      "tests": [],
+      "third_party": [
+        "pypi:PyYAML"
+      ],
+      "tier": 2,
+      "uses": [
+        "__init__",
+        "conform",
+        "refs",
+        "releases",
+        "standard"
+      ]
+    },
+    "cli": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "49aaa18f64fdf7b8de4f7b4ba7d4ec56a1ea97e288cbed3109d4fda791bfbe8d",
+      "interface": "d564b20ebc8fbb07c2b5b3a313cd744b0db71bd9fbaf93877c0f0a9c96c142ae",
+      "source": "9994bde73c43fe8b5f574fca784ea0cf33fca8bb3b0a1d57bd28fdbfa3f6009e",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "__init__",
+        "audit",
+        "audit_draft",
+        "audit_prepare",
+        "cache",
+        "decisions",
+        "doc_coverage",
+        "floors",
+        "freshness",
+        "gherkin",
+        "label_release",
+        "locking",
+        "new",
+        "nightly",
+        "paths",
+        "protect",
+        "repository",
+        "service_needs",
+        "supply_chain"
+      ]
+    },
+    "conform": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "016f68b687f00908909c086be090d2fb6b3921db63e7c347a355367ab66991c3",
+      "interface": "e8b1f01254764928600199bf55ed5e72d5505b7148727b1f35f67c11d994dc17",
+      "source": "982012d41f2a4463fc4f2e8c14a6cb97aede6aa14b6e73d309f85d617adb9ae9",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "__init__",
+        "refs",
+        "standard"
+      ]
+    },
+    "crates": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "74cd56b064b62b4d28ebfe809c0a7ccb4b08c63b2da0bececa209a59d77182b2",
+      "interface": "1dd78903bb53c502bd6a8cb44fd39e0770cd6455f8fbe88f3c3ad22922e7c3e7",
+      "source": "fd40555842f1294fe5ead5b97712b84bdb3ed96c089048878764af01a8ea0758",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "ci"
+      ]
+    },
+    "decisions": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "512f32ecd3507223e1845f07db82a0785868a646c40e5b5c6e0cf9b5f946bc89",
+      "interface": "f4ae24e93b54a00d6890879b94278aed7503820a5e713b7165969d75de60057b",
+      "source": "69d25f92e5133d3209897cd14dfb5ddda48d33ee4920d36ddf1fe601b94699cc",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "floors"
+      ]
+    },
+    "doc_coverage": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "111f732be9cbf98a1c7fb6e5888ed293519a1b6968f8a445c37f59edfcf85eef",
+      "interface": "5fc846c43c94822deddba3659a77c3bd356116b7c4da6d6dbe5c176193e90fb3",
+      "source": "3b033924e4439519c01616c0f07f4172069ec36e484697a4d8024a626d9a1e52",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": []
+    },
+    "floors": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "f121f9c3ce5aba9c3c3a3ed16da3fb1320bbadb4c7d7b573e3651d119fe24317",
+      "interface": "c032061f2873fa846998fee8b9cb90c17d45b7c6d91c0fb0b3061024cbb62af9",
+      "source": "6e40577196267056273368d116d43752e5f750adb5293c680c8f0130d0d75d86",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "freshness",
+        "locking",
+        "pubbase:blocks",
+        "pubbase:canonical",
+        "pubbase:env",
+        "pubbase:errors",
+        "pubbase:files",
+        "pubbase:ids",
+        "pubbase:paths"
+      ]
+    },
+    "freshness": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "8ef157cd1db399b309b5b60c553708f7efad6859897cad1e34b601de5bf8b945",
+      "interface": "058bef74a8b527b3df4d3d926580bafbd37b4d042a689219727963bbeda22f38",
+      "source": "10688402ea74bb277640b5d09cf82d30bc1c0df42e47057d0e03924a4f09a482",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "refs"
+      ]
+    },
+    "gherkin": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "acf486e141c2a894a44eb1a864869cebdbc83febb2775645d2438da4b1d3f12a",
+      "interface": "68bd1108a70916b887377df581c1b29b50903ef66910dc413bf02e761ff312c9",
+      "source": "d1b3f27fc742ff77a5b7af54f824599f5f2250a1d5fb384a13e119920b92cbd7",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "conform"
+      ]
+    },
+    "hooks": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "5b27112642fa8fe54d0f173ceed7a2c66a192b825f641ccbbd49a94923e7243c",
+      "interface": "eed83344d4fe019e57686fe87dabea41e13d758a55a48d3ad9c8a75d05c3359a",
+      "source": "a721e922493f0120e32d9b9f6d8a635e35e2a0631d9a490f7dbd555b7287e169",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": []
+    },
+    "hosting": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "b3939f7762b522ef908a9cd67f6eb50fcd276ad8e0e5bc0ca08a58a18e79ddfd",
+      "interface": "5e12d665c5a28b0f17a48bd929c147c90d89e17486a8ea114784b585485ab268",
+      "source": "485e3dc86252091536fe07c17aba117f127aaf23b7d4627c72f131a01374bc3e",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": []
+    },
+    "ignores": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "0e1f9e5195c05eeb003166e59e7f510fd0d557e25d1d3578753165a12f6b9596",
+      "interface": "36fb437efb2eade5a8e05cb9f8f838aa090d19a647c891a274e7c072c85ff79d",
+      "source": "2674a6b5f4ebd2f830298e07fb4d8de61609a78bc39c02a3b435938640c8e719",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": []
+    },
+    "integrations_file": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "0231fa87f967d304f0b51d8ca29c26d3ec3042cdadf05c4a72da63e002204f39",
+      "interface": "18d054e424a2f765cb195b0f93f18c28f0a877705ea70133188537611b29ed4f",
+      "source": "67f391915fb7fcac81352695b0e3adea5388f37edbb21f3f511f8fa10d875fd9",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "conform",
+        "refs"
+      ]
+    },
+    "label_release": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "adecb7ae8f1567c9960825325b2a5fff73585365174a9243b3f1470ff89b31bb",
+      "interface": "62ffce2d2c3d0ac68726f3ffc9cdbb1243ba0bf75ca99b57a41084f6614c50f1",
+      "source": "d659ec0402135afe1c69fa7e8a88885d7776aca6207add80c2885dd20655613a",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "paths",
+        "service_needs"
+      ]
+    },
+    "locking": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "627dba492a94ea8d6b3d569f51b8e7861ddd8d97a795e6ce32a99bbac6de3d00",
+      "interface": "d13fe982a021d7571a0caa0cf81b2027768617fc95fb3f3eb2c9622a5d7c341d",
+      "source": "b32468dc0c4bf50c73902b62612d1a2424045aea13e309628e1687408d634454",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": []
+    },
+    "new": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "c0d17ea515b1aa8d0c4edf7e3480fdcd9bd4a97f25173e81b7d3d9160e6ff6b4",
+      "interface": "41700373905a454fefa4c0661c65db345fc68332c671f85e8c1acbf90a4ffd77",
+      "source": "425220112e830bc7edb989cfde234558570ebc84d53ba9884a7b42f7dcb7c527",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "cbor",
+        "doc_coverage",
+        "locking",
+        "refs",
+        "releases",
+        "repository",
+        "supply_chain"
+      ]
+    },
+    "nightly": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "ba5e67d4558f13f75e8155dcd4f0d12520702ef13821174ab9911b564f9c41d8",
+      "interface": "56c93cd54336370c86a030ff094dbb14d18f6681f392944b2037e7df4b8aa564",
+      "source": "ecedd4a1b405c66336653b6fc3347876fcc4822a6fc75d7a26efe1dc0395a75f",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "__init__",
+        "ci",
+        "conform",
+        "freshness",
+        "gherkin",
+        "hooks",
+        "integrations_file",
+        "locking",
+        "nightly_settings",
+        "paths",
+        "providers",
+        "refs",
+        "releases",
+        "repository",
+        "security",
+        "supply_chain"
+      ]
+    },
+    "nightly_settings": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "4e9bdade2124b1dd625d4fc768a05f32db16972dcbc9bdb85b58e32734dd4fa1",
+      "interface": "1d3b245acd05f55f576a1b08f6475d95fbadf3212c052d3e5fe7b2931b62cc3d",
+      "source": "179a15e3db6edbedc44e0dd040ecd3d606431cf7cd53befc94229ef1b4f69ea5",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "ci"
+      ]
+    },
+    "paths": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "81bf306951424b8aa1116c9b6fd6f0eeb1070d2dba1e4ffc2d40151805a00b2c",
+      "interface": "2e8196bd44276c1530acf4010f580e4730fb9721e389b25460824055be0cf930",
+      "source": "d1a506afccc694781cbc70c92dccc87dd56f69e403bb27cdb7f067a6a2b5d2a5",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "pubbase:blocks",
+        "pubbase:canonical",
+        "pubbase:env",
+        "pubbase:errors",
+        "pubbase:files",
+        "pubbase:ids",
+        "pubbase:paths"
+      ]
+    },
+    "protect": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "3b271ed896b9295cce349f702f5b27d2109bf6cf25ebf5eb2c5c942e0f85d688",
+      "interface": "d7c1c55351badc0221bf0384c696c59263e11fa85939686ec33bd16f8bfb23b3",
+      "source": "0d54f92992f99688f163dde4caf6c09019563a3c8128f9ed52eefceaaafb0a1f",
+      "tests": [],
+      "third_party": [
+        "pypi:PyYAML",
+        "pypi:pubint"
+      ],
+      "tier": 2,
+      "uses": [
+        "repos"
+      ]
+    },
+    "providers": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "2fad264333e0b9d84fa5fc9f7c06c6650cf08a50c84456295096884b28adf5c5",
+      "interface": "1c25e859e1408df2de25951bf472778067833579d8090ea90a5c1a56318f71b8",
+      "source": "e522f67aa7c445849a38f565af9582b25163fe0aa47f6d91c83be5540547b7bc",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "releases"
+      ]
+    },
+    "publishing": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "72d3a84e4a71774bba77a1b9702bb44dbde2503c950e7d09088be0d89acaca7c",
+      "interface": "414c13281a899df6810730a42fc0694707dbf175e1d4d9be12d2b0190a63024f",
+      "source": "9d6879a626877108955c27ff7b7d89c9c9eae7155015cd120f5428fc9dbc2ffe",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "ci"
+      ]
+    },
+    "refs": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "c92e8120d83ed5e352f1cc29719285c5fb872feb46ac9e9b5deb73362f82f74e",
+      "interface": "0ca3b762d090f987f6b3df2d55d5b3ca4302741de2f131e5f6473c6f3dc9aaad",
+      "source": "4b119f1590f2c8b451f8db6ef52a50eda0d78411284c2b24aa0d999a67037a47",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": []
+    },
+    "releases": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "c361397b4f7cde0d16c29b647d2627d3823bd40689e29ef5937ae651a2ff3ba1",
+      "interface": "4d8137a0580dc8eacad4c5103c6faacba1fb753300932eb55b111dfe213425b9",
+      "source": "18c830dac3547381f69af01bab1e33327fa1ab729cfff2b46d5edfb391d83e9e",
+      "tests": [],
+      "third_party": [
+        "pypi:pubint"
+      ],
+      "tier": 2,
+      "uses": [
+        "locking",
+        "protect",
+        "refs"
+      ]
+    },
+    "repos": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "2611af5c425a3dfbdbca60d44a462f6a18913bae5172fb8631c83ee73a5e5aa1",
+      "interface": "aac6f73f8278ecc3c746c6e8ebd472ebb6255578ecb1f2c785db30bb1935ee6e",
+      "source": "88ebb7db6850f100fbf730fca4d9290f38a69233e9b96747e1999d93aa31efcb",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": []
+    },
+    "repository": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "8c22475ccbcd148483945c8484444c5e80b054e895d3478df028bb7ed714a57e",
+      "interface": "51da18ae43213475b07e3d585edfb7046aad7030c2175fb6b520e988d221a45b",
+      "source": "1fec81615335f016d6f4da79460d63c923347a23511faf7073b96e004e33d899",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "__init__",
+        "bitwarden_block",
+        "cache",
+        "ci",
+        "conform",
+        "crates",
+        "floors",
+        "freshness",
+        "gherkin",
+        "hooks",
+        "hosting",
+        "ignores",
+        "locking",
+        "nightly_settings",
+        "paths",
+        "protect",
+        "providers",
+        "pubbase:blocks",
+        "pubbase:canonical",
+        "pubbase:env",
+        "pubbase:errors",
+        "pubbase:files",
+        "pubbase:ids",
+        "pubbase:paths",
+        "publishing",
+        "refs",
+        "releases",
+        "security",
+        "service_needs",
+        "standard",
+        "variables",
+        "wheel"
+      ]
+    },
+    "secrets_config": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "4122524ded8310d7ddf5ee1b1035fbd47e5dc0f3945e5d4db7c3915a22ab3569",
+      "interface": "5e3f3ff474063d954cab68bf3df903534860d889dc9e49696b9f1b2e95ef3e83",
+      "source": "a51895407338b6f87b42dda58c93c17342b1fcdd558b49d12774896e8d0975d0",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "pubbase:blocks",
+        "pubbase:canonical",
+        "pubbase:env",
+        "pubbase:errors",
+        "pubbase:files",
+        "pubbase:ids",
+        "pubbase:paths"
+      ]
+    },
+    "security": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "c0fc40b19d1270f43fcfc090ad76f192fcc1b03f746174a762384f74efe5b2a6",
+      "interface": "7034d35c98932f2ab1c85c380b80eb9b702e4edd4aad567db8f147cfdd753cfe",
+      "source": "f81191af6ee6a43d34a4a98182ea33a651a9b52933a935dbce119ebf5c9e82b8",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "nightly_settings",
+        "refs"
+      ]
+    },
+    "service_needs": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "e51233a4c01a63e0507aada00b1f48daef83bd36b757b59d09703828fdccb3aa",
+      "interface": "2e56a8fe9e581394b7d6352fad5887b4a88ee415092c32b0469ea108a16c3679",
+      "source": "36c8364868c1e0b4334ee3bc1733caa24f55acde9f72b60e057882758d6e2fdc",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "ci"
+      ]
+    },
+    "standard": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "96e040c796651b3ae1dabed94dd59371735a6c5de00dc7089cb60fcaf98ae22d",
+      "interface": "91c9fc9962026f17467257175c7ac3ff91c65a0b45966166f7e51846f78b252e",
+      "source": "29709e374dcf763a1ba7aa991d7f0972a0eb710f12f4cae9e11361cb8ab0bca4",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": []
+    },
+    "supply_chain": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "cd1847913aff6669ae067f5b1990caccf5e783663ee352346d9eddc809d20506",
+      "interface": "6e823b2f21e2077a463b2415f8e46bd5966dacd4159ef10cab63fa6169f889be",
+      "source": "21636139e782a4341980cb8188a606db39c063756d3ee8a35a29ec48098c259c",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": []
+    },
+    "templates.common.tests.steps.test_repository": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "41312472337c0281cc45ecd5404077e79960293baf4cec1d85b6190946c0154f",
+      "interface": "c1c995f2dc6f15ee0ae3e219333b35138a5e79725865d169b70150e488c90f9a",
+      "source": "fc1a8e0d0b73800a4fbb8d9f5d789847360c59edd11dc72ae425e7752374234d",
+      "tests": [],
+      "third_party": [
+        "pypi:pytest-bdd"
+      ],
+      "tier": 2,
+      "uses": []
+    },
+    "templates.new-rust.tests.conftest": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "4aec1b3c78872f42116cc291e844723b6038951cb6377197f401c4a7ab56d011",
+      "interface": "f587a87ec565385e7d7954c553ea20f5fd6e656d420ea906c710a3b072ad244a",
+      "source": "e9f8e13c4134b9d9ecbf30785ce9c377a71464cc08e388baf463fad5c371788e",
+      "tests": [],
+      "third_party": [
+        "pypi:pytest"
+      ],
+      "tier": 2,
+      "uses": []
+    },
+    "templates.new-rust.tests.steps.test_cli": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "d95e4c028f541ee7b721115348df126d504d9318f1cfbfae8e5c3eba34699b44",
+      "interface": "22e3441f920d3a648e9c3fb6b2c95925263b1b7167ac635bdb49469635f4ec05",
+      "source": "e36143be2d7a23de667798a3df4cb296a523372f7049361bf72b06e46686424b",
+      "tests": [],
+      "third_party": [
+        "pypi:pytest-bdd"
+      ],
+      "tier": 2,
+      "uses": []
+    },
+    "templates.new-rust.tools.vectors.generate": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "d5de14bc1990fb8b4f70ac602e616cd25ad1ea45cb0e920a1a657e84a487422a",
+      "interface": "79613f05db833de923473edc25b5093848038a0e3388cda86c858f52f3405c52",
+      "source": "7844157f5489efe6b6582f587e8fa20faf18a9d173c10e953d9bce63877d9eb8",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": []
+    },
+    "variables": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "d7c72f24dd5ceeb4bfc1eb98f953d556b7a78fde67396046ddc0d48beccfadfc",
+      "interface": "387d87cfc541cd537ec25115c83ab1ec014e21c7b2a3ae9771c4bc6595291394",
+      "source": "69bd6963b692396c441c16daddce9a69320a813e6ba376673c28adc1008b9891",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "pubbase:blocks",
+        "pubbase:canonical",
+        "pubbase:env",
+        "pubbase:errors",
+        "pubbase:files",
+        "pubbase:ids",
+        "pubbase:paths"
+      ]
+    },
+    "wheel": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "61ceb8c872c9c91081b08a11bd4025782e4c705905d408c314d5fc823fa425de",
+      "interface": "baf27111a4996853fec560c8ea696dad944d07ac350de0b2fbdb74bd95331a7f",
+      "source": "758891a3739f76cf0befd2c9f8ca53513f98679418030aeb65db9e46ec0f1e36",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "ci"
+      ]
+    }
+  },
+  "package": {
+    "ecosystem": "pypi",
+    "name": "pubrules",
+    "tier0_primitives": []
+  }
+}

@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import tomllib
 import urllib.request
 from pathlib import Path
 
@@ -100,7 +101,54 @@ def lock(root: Path) -> int:
             out.append(f"{name}=={version} \\\n    {hashes}")
     (root / LOCK).write_text("\n".join(out) + "\n", encoding="utf-8")
     print(f"locked {len(items)} packages in {LOCK}")
+    refresh_items(root)
     return 0
+
+
+def records_items(root: Path) -> bool:
+    """Whether the package keeps an items record pubdep checks: its
+    pyproject.toml has a [tool.pubdep] table."""
+    pyproject = root / "pyproject.toml"
+    if not pyproject.is_file():
+        return False
+    return "pubdep" in tomllib.loads(pyproject.read_text(encoding="utf-8")).get("tool", {})
+
+
+def refresh_items(root: Path) -> None:
+    """The items record written again, from the lock just made, where
+    pyproject.toml has a [tool.pubdep] table: an item's implementation id
+    hashes the installed versions of what it imports, so every relock (the
+    nightly's included) changes the record, and the same commit carries it.
+
+    pubdep runs in a throwaway environment holding exactly the lock: it reads
+    the package's own code from the source tree, and the rest from what is
+    installed. A failure is said, not raised:
+    the lock stands, and the pull request's `pubdep items --check` shows the rest.
+    """
+    if not records_items(root) or not (root / LOCK).is_file():
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        venv = Path(tmp) / "venv"
+        python = venv / "bin" / "python"
+        try:
+            subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(venv)], check=True)
+            subprocess.run([*pip(), "--python", str(python), "install", "--quiet", "--require-hashes",
+                            "-r", str(root / LOCK)], check=True, stdout=subprocess.DEVNULL)
+        except subprocess.CalledProcessError:
+            print(f"pubrules: warning: the items record was not written again: {LOCK} did not install; "
+                  "run `pubdep items --write` in the locked environment", file=sys.stderr)
+            return
+        pubdep = venv / "bin" / "pubdep"
+        if not pubdep.is_file():
+            print(f"pubrules: warning: the items record was not written again: {LOCK} pins no pubdep; "
+                  "run `pubrules sync`, then `pubrules lock`", file=sys.stderr)
+            return
+        done = subprocess.run([str(pubdep), "items", "--write"], cwd=root, check=False)
+        if done.returncode != 0:
+            print("pubrules: warning: `pubdep items --write` failed (above), so the items record "
+                  "stays as it was", file=sys.stderr)
+            return
+    print(f"wrote the items record again, from {LOCK}")
 
 
 def _release(version: str) -> tuple[int, ...]:

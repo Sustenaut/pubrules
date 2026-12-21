@@ -17,6 +17,7 @@ from .locking import (
     LOCK,
     REQUIREMENTS,
     _release,
+    records_items,
 )
 from .refs import PUBRULES_PIN, owner_of, ref, release_commit, repin, stale_pins
 
@@ -88,6 +89,18 @@ RUFF = "0.17.6"
 RUFF_REQUIREMENT = ("# Ruff, which the lint job runs with pubrules-ruff.toml's rules (the ci\n"
                     "# block's `with` gives a lint command):\n"
                     f"ruff=={RUFF}\n")
+
+
+# The pubdep that checks a package's items record (items.json), pinned in
+# tests/requirements-pubrules.txt where pyproject.toml has a [tool.pubdep]
+# table, so the functional job's `pubdep items --check` keeps the record true.
+# The nightly moves it with pubrules.
+PUBDEP = "0.1.0"
+
+
+PUBDEP_REQUIREMENT = ("# pubdep, which the functional job runs as `pubdep items --check`, since\n"
+                      "# pyproject.toml has a [tool.pubdep] table (its items record):\n"
+                      f"pubdep=={PUBDEP}\n")
 
 
 # What pyproject.toml's [tool.ruff] may not set over pubrules-ruff.toml: the
@@ -343,7 +356,8 @@ def values(config: dict[str, str], root: Path | None = None, launchers: frozense
            "launch": launch, "with": '"${with[@]}" ' if wheels else "", "mirror": mirror,
            "pypi": mirrors(config).get("pypi", ""),
            "provider_requirements": provider_requirements(wheels), "pubtest": pubtest_requirement(root),
-           "ruff": RUFF_REQUIREMENT if lints(config) else ""}
+           "ruff": RUFF_REQUIREMENT if lints(config) else "",
+           "pubdep": PUBDEP_REQUIREMENT if root is not None and records_items(root) else ""}
     from .providers import PUBDEPLOY as DEPLOYS  # noqa: PLC0415
     from .providers import PUBSEC as SECRETS
     from .providers import pinned
@@ -648,6 +662,9 @@ def sync(root: Path, check: bool) -> int:
     # The lint job runs the Ruff requirements-pubrules.txt pins, from the lock.
     ruff_stale = linted and lock.exists() and not re.search(rf"^ruff=={re.escape(RUFF)}\b",
                                                             lock.read_text(encoding="utf-8"), re.M)
+    # The functional job runs the pubdep requirements-pubrules.txt pins, from the lock.
+    pubdep_stale = (records_items(root) and lock.exists()
+                    and not re.search(rf"^pubdep=={re.escape(PUBDEP)}\b", lock.read_text(encoding="utf-8"), re.M))
     for path in replaced:
         print(f"pubrules: delete {path}: pubrules.json has no deploy block, so it has no needs to check",
               file=sys.stderr)
@@ -682,6 +699,9 @@ def sync(root: Path, check: bool) -> int:
         if ruff_stale:
             print(f"pubrules: {LOCK} does not pin ruff {RUFF}, which the lint job runs; run `pubrules lock`",
                   file=sys.stderr)
+        if pubdep_stale:
+            print(f"pubrules: {LOCK} does not pin pubdep {PUBDEP}, which checks the items record; "
+                  "run `pubrules lock`", file=sys.stderr)
         from .refs import branch_pins, release_commit, stale_pins  # noqa: PLC0415
         actions, unversioned = stale_pins(root, __version__, release_commit())
         for use in branch_pins(root):
@@ -706,7 +726,7 @@ def sync(root: Path, check: bool) -> int:
         floored = floor_problems(root)
         for problem in floored:
             print(f"pubrules: {problem}", file=sys.stderr)
-        if (stale or lock_stale or ruff_stale or replaced or actions or unignored or deploy_failed or unreported or renamed
+        if (stale or lock_stale or ruff_stale or pubdep_stale or replaced or actions or unignored or deploy_failed or unreported or renamed
                 or python_bad or gherkin_bad or literal or floored):
             return 1
         print(f"in step with pubrules {__version__}")
@@ -727,6 +747,8 @@ def sync(root: Path, check: bool) -> int:
         print(f"now run `pubrules lock`: {LOCK} pins another pubrules")
     elif ruff_stale:
         print(f"now run `pubrules lock`: {LOCK} does not pin ruff {RUFF}, which the lint job runs")
+    elif pubdep_stale:
+        print(f"now run `pubrules lock`: {LOCK} does not pin pubdep {PUBDEP}, which checks the items record")
     return 1 if unreported or python_bad else 0
 
 
