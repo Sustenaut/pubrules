@@ -16,8 +16,12 @@
 # approve: runs in the environment `release-<package>`, which only the team
 #   package-release-squad approves. It holds no secret either. Once a member approves,
 #   it asks the engine with the run's OIDC token. The engine checks the approver and
-#   signs with the approver's key in a cut Job of its own. The job then comments how
-#   the release ended.
+#   signs with the approver's key, in a cut Job of its own, or, where the engine cuts on
+#   runners, here: the engine hands this job the cut's tokens once, this job runs
+#   `pubrel prepare --no-pr` from main (each object signed by the engine) and hands the
+#   commit back as a git bundle, which the engine checks, pushes and opens as its App.
+#   The job keeps contents read: it pushes nothing. The job then comments how the
+#   release ended.
 #
 # A run asks once: the engine refuses a re-run (run_attempt above 1). To ask again,
 # label a new pull request.
@@ -120,7 +124,10 @@ jobs:
       id-token: write
       pull-requests: write
     steps:
+      # The approved commit, with main's history and tags, which a cut on this runner needs.
+      # No token kept in .git/config, where the repository's code run by the cut could read it.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: '${{ github.sha }}', fetch-depth: 0, persist-credentials: false }
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: '${{ inputs.python-version }}' }
       - name: pubrules, as the repository locks it
@@ -129,6 +136,111 @@ jobs:
           # Tried three times, then from the wheel mirror: a release download can time out.
           tests/install-lock .pubrules/bin/pip
       - name: the engine cuts the release
+        id: ask
+        run: >-
+          .pubrules/bin/pubrules label-release ask --package "$PACKAGE" --plan "$PLAN" --engine "$ENGINE"
+          --minutes "$MINUTES" --hand-off "$RUNNER_TEMP/cut.json" --comment "$RUNNER_TEMP/comment.md"
+        env:
+          PACKAGE: ${{ needs.check.outputs.package }}
+          PLAN: ${{ needs.check.outputs.plan_sha256 }}
+          ENGINE: ${{ inputs.engine }}
+          MINUTES: ${{ inputs.timeout-minutes }}
+      # Where the engine cuts on runners, it handed this job the cut: the rest runs here.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.ask.outputs.cut == 'true'
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          path: |
+            ~/.cargo/bin/pubrel
+            ~/.cargo/bin/cargo-deny
+            ~/.cargo/bin/cargo-vet
+          key: release-tools-${{ inputs.pubrel-version }}-${{ inputs.cargo-deny-version }}-${{ inputs.cargo-vet-version }}-${{ runner.os }}
+      - name: pubrel, cargo-deny and cargo-vet, as the check job had them
+        if: steps.ask.outputs.cut == 'true'
+        run: |
+          command -v pubrel >/dev/null && pubrel --version | grep -qx "pubrel $PUBREL" \
+            || cargo install --locked pubrel --version "$PUBREL"
+          command -v cargo-deny >/dev/null && cargo deny --version | grep -q " ${DENY}$" \
+            || cargo install --locked cargo-deny --version "$DENY"
+          command -v cargo-vet >/dev/null && cargo vet --version | grep -q " ${VET}$" \
+            || cargo install --locked cargo-vet --version "$VET"
+        env:
+          PUBREL: ${{ inputs.pubrel-version }}
+          DENY: ${{ inputs.cargo-deny-version }}
+          VET: ${{ inputs.cargo-vet-version }}
+      - name: cut the release on this runner, each object signed by the engine
+        id: cut
+        if: steps.ask.outputs.cut == 'true'
+        run: |
+          set -eu
+          cut="$RUNNER_TEMP/cut.json"
+          field() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$cut" "$1"; }
+          basic() { printf 'Authorization: Basic %s' "$(printf 'x-access-token:%s' "$1" | base64 -w0)"; }
+          # The base corpus, at the commit the engine named, beside the checkout as corpus.json names it.
+          git -c "http.https://github.com/.extraheader=$(basic "$(field corpus_token)")" \
+            clone -q https://github.com/Sustenaut/publet-corpus.git "$GITHUB_WORKSPACE/../publet-corpus"
+          git -C "$GITHUB_WORKSPACE/../publet-corpus" checkout -q --detach "$(field corpus_commit)"
+          APPROVED_BY=$(field approver)
+          git config user.name "$APPROVED_BY"
+          git config user.email "$APPROVED_BY@users.noreply.github.com"
+          # The repository's own pinned pubrules, which its release.json's checks run.
+          make venv
+          mkdir -p "$RUNNER_TEMP/bin"
+          cat > "$RUNNER_TEMP/bin/release-sign" <<'SIGN'
+          #!/bin/sh
+          # PUB_SIGNER: pub's request and its object on stdin, the signature (hex) on stdout.
+          answer=$(curl -sS --retry 3 --fail-with-body -H "Authorization: Bearer $RELEASE_TOKEN" \
+            -H 'Content-Type: application/json' --data-binary @- "$ENGINE/releases/$RELEASE/sign") \
+            || { echo "the engine refused to sign: $answer" >&2; exit 1; }
+          printf '%s' "$answer" | python3 -c 'import json,sys; print(json.load(sys.stdin)["signature"])'
+          SIGN
+          chmod +x "$RUNNER_TEMP/bin/release-sign"
+          RELEASE_TOKEN=$(field release_token)
+          export RELEASE_TOKEN ENGINE RELEASE
+          curl -sS --fail-with-body -H "Authorization: Bearer $RELEASE_TOKEN" "$ENGINE/releases/$RELEASE/key" \
+            > "$RUNNER_TEMP/key.json" || { cat "$RUNNER_TEMP/key.json"; exit 1; }
+          # The corpus signs as the one ML-DSA-87 key release.json enrols for the approver.
+          AUTHOR=$(pubrel signer --package "$PACKAGE" "$APPROVED_BY")
+          AUTHOR="$AUTHOR" KEY="$RUNNER_TEMP/key.json" python3 - <<'CONFIG'
+          import json, os, pathlib
+          release = json.loads(pathlib.Path("release.json").read_text())
+          key = json.loads(pathlib.Path(os.environ["KEY"]).read_text())
+          config = pathlib.Path(release.get("corpus", "corpus")) / ".publet" / "config"
+          config.parent.mkdir(parents=True, exist_ok=True)
+          lines = [l for l in (config.read_text().splitlines() if config.exists() else [])
+                   if not l.startswith(("author=", "key-ref="))]
+          config.write_text("\n".join([*lines, f"author={os.environ['AUTHOR']}", f"key-ref={key['key_ref']}"]) + "\n")
+          CONFIG
+          # The plan, as the check job planned it: the engine takes the cut only for this plan.
+          pubrel ready --json > "$RUNNER_TEMP/ready.json" || true
+          PUB_SIGNER="$RUNNER_TEMP/bin/release-sign" pubrel prepare --no-pr --package "$PACKAGE" \
+            --approved-by "$APPROVED_BY" --approval "$APPROVAL" --approved-plan "$PLAN" --approved-sha "$GITHUB_SHA"
+          branch=$(git for-each-ref --format='%(refname:short)' 'refs/heads/release/*' | head -1)
+          test -n "$branch"
+          git bundle create "$RUNNER_TEMP/cut.bundle" "$branch" "^$(git rev-parse "$branch^")"
+        env:
+          PACKAGE: ${{ needs.check.outputs.package }}
+          PLAN: ${{ needs.check.outputs.plan_sha256 }}
+          ENGINE: ${{ inputs.engine }}
+          RELEASE: ${{ steps.ask.outputs.release }}
+          APPROVAL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      - name: hand the cut to the engine
+        id: bundle
+        if: steps.ask.outputs.cut == 'true'
+        run: >-
+          .pubrules/bin/pubrules label-release bundle --package "$PACKAGE" --release "$RELEASE" --engine "$ENGINE"
+          --cut "$RUNNER_TEMP/cut.json" --ready "$RUNNER_TEMP/ready.json" --bundle "$RUNNER_TEMP/cut.bundle"
+          --comment "$RUNNER_TEMP/comment.md"
+        env:
+          PACKAGE: ${{ needs.check.outputs.package }}
+          ENGINE: ${{ inputs.engine }}
+          RELEASE: ${{ steps.ask.outputs.release }}
+      - name: forget the cut's tokens
+        if: always() && steps.ask.outputs.cut == 'true'
+        run: rm -f "$RUNNER_TEMP/cut.json" "$RUNNER_TEMP/key.json"
+      - name: the engine merges the release
+        if: steps.bundle.outcome == 'success'
         run: >-
           .pubrules/bin/pubrules label-release ask --package "$PACKAGE" --plan "$PLAN" --engine "$ENGINE"
           --minutes "$MINUTES" --comment "$RUNNER_TEMP/comment.md"

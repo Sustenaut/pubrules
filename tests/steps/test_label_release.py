@@ -4,6 +4,7 @@ fake engine on a fake clock."""
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -164,9 +165,13 @@ class Engine:
         self.answers: list = []
         self.asked: list[tuple[str, str, dict, bytes | None]] = []
         self.refusal: tuple[int, str] | None = None
+        self.raw: bytes | None = None
+        self.reason = "not-your-release"
 
     def send(self, method, url, headers, data):
         self.asked.append((method, url, headers, data))
+        if self.raw is not None:
+            return 200, self.raw
         if method == "POST" and self.refusal:
             return self.refusal[0], json.dumps({"refused": self.refusal[1]}).encode()
         answer = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
@@ -175,7 +180,7 @@ class Engine:
         if answer == "garbage":
             return 200, b"<html>"
         if isinstance(answer, int):
-            return answer, json.dumps({"refused": "not-your-release"}).encode()
+            return answer, json.dumps({"refused": self.reason} if self.reason else {}).encode()
         return (201 if method == "POST" else 200), json.dumps(answer).encode()
 
 
@@ -208,8 +213,14 @@ def _release(state: str, reason: str = "") -> dict:
             **({"note": "this engine verifies releases and cuts none yet"} if state == "verified" else {})}
 
 
+CUT = {"release_token": "release-token-0123", "corpus_token": "ghs_corpus_0123", "corpus_commit": "c" * 40,
+       "approved_sha": SHA}
+
+
 def _answer(text: str):
     text = text.strip()
+    if text.endswith(" handing the cut"):
+        return {**_release(text.removesuffix(" handing the cut").strip('"')), "cut": CUT}
     if text in ("no answer", "garbage"):
         return text
     if text.isdigit():
@@ -317,6 +328,94 @@ def runs_ask(step, poll, capsys):
     step["code"] = lr.main(["ask", "--package", "pubrel", "--plan", PLAN, "--engine", "https://convergence.example",
                             "--comment", "comment.md"], env=step["env"], http=poll.http())
     step["printed"] = capsys.readouterr().out.splitlines()
+
+
+@when('the workflow runs pubrules "label-release" "ask" for pubrel, with a hand-off file')
+def runs_ask_hand_off(step, poll, capsys):
+    step["code"] = lr.main(["ask", "--package", "pubrel", "--plan", PLAN, "--engine", "https://convergence.example",
+                            "--hand-off", "cut.json", "--comment", "comment.md"], env=step["env"], http=poll.http())
+    step["printed"] = capsys.readouterr().out.splitlines() + poll.lines
+
+
+@then(parsers.parse('the hand-off file holds the cut and the approver "{login}", readable by its owner alone'))
+def hand_off_file(step, login):
+    path = step["dir"] / "cut.json"
+    assert json.loads(path.read_text()) == {**CUT, "approver": login}
+    assert path.stat().st_mode & 0o777 == 0o600
+
+
+@then("the tokens were masked, and printed nowhere else")
+def masked(step):
+    for token in (CUT["release_token"], CUT["corpus_token"]):
+        assert [line for line in step["printed"] if token in line] == [f"::add-mask::{token}"], step["printed"]
+
+
+@then("there is no comment file")
+def no_comment(step):
+    assert not (step["dir"] / "comment.md").exists()
+
+
+@given("the run holds its cut, pubrel ready's plan and a bundle")
+def holds_cut(step, poll):
+    (step["dir"] / "cut.json").write_text(json.dumps({**CUT, "approver": "schryer"}))
+    (step["dir"] / "ready.json").write_text(json.dumps(_report("pubrel", "0.9.6", "0.9.7")))
+    (step["dir"] / "cut.bundle").write_bytes(b"# v2 git bundle\n")
+    poll.engine.answers = [{"state": "merging", "pr": 160}]
+
+
+@given(parsers.parse("the engine takes the cut, opening pull request {number:d}"))
+def takes_cut(poll, number):
+    poll.engine.answers = [{"state": "merging", "pr": number}]
+
+
+@given(parsers.parse("the engine takes the cut, answering {answer}"))
+def takes_cut_oddly(poll, answer):
+    poll.engine.raw = {"nothing": b"", "not JSON": b"<html>", "a list": b"[]"}[answer]
+
+
+@given(parsers.parse('the engine refuses the cut with {status:d} "{reason}"'))
+def refuses_cut(poll, status, reason):
+    poll.engine.answers = [status]
+    poll.engine.reason = reason
+
+
+@given("the engine refuses the cut with 409 and no reason")
+def refuses_cut_silently(poll):
+    poll.engine.answers = [409]
+    poll.engine.reason = ""
+
+
+@then(parsers.parse('the comment file says "{text}"'))
+def comment_says(step, text):
+    assert text in (step["dir"] / "comment.md").read_text().splitlines()
+
+
+@given("the engine does not answer the cut")
+def no_answer_cut(poll):
+    poll.engine.answers = ["no answer"]
+
+
+@given("the run has no bundle")
+def no_bundle(step):
+    (step["dir"] / "cut.bundle").unlink()
+
+
+@when('the workflow runs pubrules "label-release" "bundle" for pubrel')
+def runs_bundle(step, poll, capsys):
+    step["code"] = lr.main(["bundle", "--package", "pubrel", "--release", "20261218T130000Z-ab12",
+                            "--engine", "https://convergence.example/", "--cut", "cut.json", "--ready", "ready.json",
+                            "--bundle", "cut.bundle", "--comment", "comment.md"], env=step["env"], http=poll.http())
+    step["printed"] = capsys.readouterr().out.splitlines() + poll.lines
+
+
+@then(parsers.parse('the engine was handed the plan and the bundle at "{path}", with the release\'s token'))
+def handed(poll, path):
+    ((method, url, headers, data),) = poll.engine.asked
+    assert (method, url) == ("POST", f"https://convergence.example{path}")
+    assert headers["Authorization"] == f"Bearer {CUT['release_token']}"
+    body = json.loads(data)
+    assert body == {"plan": _report("pubrel", "0.9.6", "0.9.7")["packages"],
+                    "bundle": base64.b64encode(b"# v2 git bundle\n").decode()}
 
 
 @then(parsers.parse("the command ends with {code:d}"))

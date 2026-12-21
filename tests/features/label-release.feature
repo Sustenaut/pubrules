@@ -181,6 +181,59 @@ Feature: Label-triggered releases
     And the comment includes "still the release pull request is open"
     And the comment includes "the engine goes on with release"
 
+  # --- a cut on the run's own runner ----------------------------------------------------
+
+  Scenario: An engine that cuts on runners hands the run its cut: written for the job alone, masked, and the step ends
+    Given the engine answers the release with "cutting" handing the cut
+    When the workflow runs pubrules "label-release" "ask" for pubrel, with a hand-off file
+    Then the command ends with 0
+    And the step outputs are "release=20261218T130000Z-ab12, cut=true"
+    And the hand-off file holds the cut and the approver "schryer", readable by its owner alone
+    And the tokens were masked, and printed nowhere else
+    And there is no comment file
+
+  Scenario: A run that takes no hand-off follows the release past a cut it is handed
+    Given the engine answers the release with "cutting" handing the cut, then "released"
+    When the run asks the engine to cut pubrel
+    Then the run ends with 0
+    And the comment includes "released"
+
+  Scenario: The bundle step hands the engine the plan and the cut, with the release's own token
+    Given the run holds its cut, pubrel ready's plan and a bundle
+    And the engine takes the cut, opening pull request 160
+    When the workflow runs pubrules "label-release" "bundle" for pubrel
+    Then the command ends with 0
+    And the engine was handed the plan and the bundle at "/releases/20261218T130000Z-ab12/bundle", with the release's token
+    And it printed "label-release: the engine took the cut: pull request 160"
+
+  Scenario Outline: A cut the engine refuses, or cannot be handed, fails the step, saying why
+    Given the run holds its cut, pubrel ready's plan and a bundle
+    And <trouble>
+    When the workflow runs pubrules "label-release" "bundle" for pubrel
+    Then the command ends with 1
+    And the comment file and the summary both start "### Release of pubrel: not cut"
+    And the comment file says "<said>"
+
+    Examples:
+      | trouble                                                      | said                                                   |
+      | the engine refuses the cut with 403 "not-the-approved-plan"  | The engine refused the cut (403, not-the-approved-plan). |
+      | the engine refuses the cut with 409 and no reason            | The engine refused the cut (409).                      |
+      | the engine does not answer the cut                           | The engine did not answer (ConnectionRefusedError).    |
+      | the run has no bundle                                        | This run had no cut, plan or bundle to hand the engine. |
+
+  Scenario Outline: A cut the engine takes with an answer it does not explain still succeeds
+    Given the run holds its cut, pubrel ready's plan and a bundle
+    And the engine takes the cut, answering <answer>
+    When the workflow runs pubrules "label-release" "bundle" for pubrel
+    Then the command ends with 0
+    And it printed "label-release: the engine took the cut"
+
+    Examples:
+      | answer      |
+      | nothing     |
+      | not JSON    |
+      | a list      |
+
   # --- the command, as the workflow's steps run it ---------------------------------------
 
   Scenario: The label step writes its outputs and the comment file, and the summary
