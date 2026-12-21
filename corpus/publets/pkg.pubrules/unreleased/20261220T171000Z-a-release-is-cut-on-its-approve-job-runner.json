@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "Where the convergence engine cuts on runners, the release workflow's approve job cuts the release itself: `label-release ask --hand-off FILE` takes the cut's tokens the engine hands it once, the job runs `pubrel prepare --no-pr` with each object signed by the engine, and `label-release bundle` hands the commit back as a git bundle, which the engine checks, pushes and opens; the job then follows the release to its end"
-}
