@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "A release pull request (changelog, corpus records and version lines only) takes the tests of its merge base's run, as a pull request of non-code files does, so its CI passes in seconds; job-tested checks that every changed manifest line is a version line and that no file the tests read names the new version"
+}

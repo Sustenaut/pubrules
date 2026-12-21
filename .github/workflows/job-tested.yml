@@ -27,6 +27,15 @@
 # `tested` is "true" and `run-id` names that run: the plan skips the tests
 # on it, and the scan, the gates and the release run as they always do.
 #
+# A release pull request (pubrel prepare's) gets the same, with `release` from the
+# plan: besides non-code files it may change the release records (`records`, the
+# corpus) and manifests (`versions`) in which every changed line is a `version`
+# line. The new versions those lines give must appear in no other file of the
+# commit outside the non-code files, the records, the manifests and *.md files,
+# so no test reads the version it moves to. Its scan, gates and release run as
+# always; the release job checks what pubrel wrote. The records are outside the
+# name check, so no test may read the repository's own corpus.
+#
 # One job of the CI `pubrules sync` writes from the ci block of pubrules.json
 # (src/pubrules/ci.py). The caller grants it actions: read.
 name: job-tested
@@ -37,6 +46,7 @@ on:
       runs-on: { type: string, default: ubuntu-latest, description: "The runner label the job runs on, from pubrules.json's ci.runs-on: a self-hosted runner scale set, or GitHub's ubuntu-latest." }
       workflow: { type: string, default: .github/workflows/ci.yml, description: "The workflow whose earlier runs to look for, by its path." }
       nocode: { type: string, default: '[]', description: "The globs of files no test reads, as JSON, from the plan: a commit that changes only these takes the tests of the merge base's run." }
+      release: { type: string, default: '{}', description: "A release pull request's files, as JSON, from the plan: records, globs of the release records, and versions, globs of the manifests whose version lines a release moves. A commit that changes only these, non-code files and version lines takes the tests of the merge base's run." }
     outputs:
       tested: { value: '${{ jobs.tested.outputs.tested }}', description: '"true" when an earlier run passed on this commit''s tree.' }
       run-id: { value: '${{ jobs.tested.outputs.run-id }}', description: "That run, when tested." }
@@ -48,7 +58,7 @@ jobs:
       tested: ${{ steps.earlier.outputs.tested }}
       run-id: ${{ steps.earlier.outputs.run-id }}
     steps:
-      - if: inputs.nocode != '[]'
+      - if: inputs.nocode != '[]' || inputs.release != '{}'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -96,16 +106,52 @@ jobs:
             || untested "The change lists 300 files or more"
           files=$(gh api "repos/$REPO/compare/$main...$SHA" --jq '.files[] | .filename, (.previous_filename // empty)')
           [ -n "$files" ] || untested "No file changed since main"
-          nocode() { local g; for g in $globs; do [[ $1 == $g ]] && return 0; done; return 1; }
-          patterns=()
+          matches() { local g; for g in $2; do [[ $1 == $g ]] && return 0; done; return 1; }
+          records=$(jq -r '.records // [] | .[]' <<< "$RELEASE")
+          versions=$(jq -r '.versions // [] | .[]' <<< "$RELEASE")
+          patterns=() released=() moved=()
           while read -r f; do
-            nocode "$f" || untested "$f is not a non-code file"
-            patterns+=(-e "$f")
-            [[ $f != */* ]] || patterns+=(-e "${f%/*}/")
+            if matches "$f" "$globs"; then
+              patterns+=(-e "$f")
+              [[ $f != */* ]] || patterns+=(-e "${f%/*}/")
+            elif [ -n "$records" ] && matches "$f" "$records"; then
+              released+=("$f")
+            elif [ -n "$versions" ] && matches "$f" "$versions"; then
+              released+=("$f") moved+=("$f")
+            else
+              untested "$f is not a non-code file"
+            fi
           done <<< "$files"
           excludes=(); for g in $globs; do excludes+=(":(exclude,glob)$g"); done
-          if git grep -qF "${patterns[@]}" -- . "${excludes[@]}"; then
+          # In a release, what *.md files say about its records is documentation.
+          [ ${#released[@]} -eq 0 ] || excludes+=(':(exclude,glob)**/*.md' ':(exclude,glob)*.md')
+          if [ ${#patterns[@]} -gt 0 ] && git grep -qF "${patterns[@]}" -- . "${excludes[@]}"; then
             untested "A file of the commit names a changed non-code file"
+          fi
+          if [ ${#released[@]} -gt 0 ]; then
+            # A release: the manifests' changed lines are version lines alone, and no
+            # other file the tests could read names a version they move to.
+            [ ${#moved[@]} -gt 0 ] || untested "Release records changed with no version"
+            line='^[+-][[:space:]]*"?version"?[[:space:]]*[=:][[:space:]]*"([^"]+)",?[[:space:]]*$'
+            gh api "repos/$REPO/compare/$main...$SHA" > compare.json
+            news=()
+            for f in "${moved[@]}"; do
+              patch=$(jq -r --arg f "$f" '.files[] | select(.filename == $f) | .patch // empty' compare.json)
+              [ -n "$patch" ] || untested "$f has no diff to read"
+              while IFS= read -r l; do
+                [[ $l == @@* || $l == " "* || $l == \\* || -z $l ]] && continue
+                [[ $l =~ $line ]] || untested "$f changes more than its version"
+                [[ $l == +* ]] && news+=("${BASH_REMATCH[1]}")
+              done <<< "$patch"
+            done
+            rm -f compare.json
+            [ ${#news[@]} -gt 0 ] || untested "No version moved"
+            for g in $records $versions; do excludes+=(":(exclude,glob)$g"); done
+            for v in $(printf '%s\n' "${news[@]}" | sort -u); do
+              if git grep -qF -e "$v" -- . "${excludes[@]}"; then
+                untested "A file of the commit names the version $v"
+              fi
+            done
           fi
           earlier "$(gh api "repos/$REPO/git/commits/$base" --jq .tree.sha)" '"push", "pull_request", "merge_group"' \
             "This commit differs only in non-code files from a tree that was" || true
@@ -118,3 +164,4 @@ jobs:
           RUN_ID: ${{ github.run_id }}
           WORKFLOW: ${{ inputs.workflow }}
           NOCODE: ${{ inputs.nocode }}
+          RELEASE: ${{ inputs.release }}

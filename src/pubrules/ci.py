@@ -170,6 +170,10 @@ HEAVY = ("queue", "main", "nightly")
 # of its inputs changed. A content repository's jobs check those very
 # files, so none is skipped there.
 NOCODE = ("audit/**", "docs/**", "CHANGELOG.md", "corpus/publets/*/unreleased/*.json")
+# What a release pull request changes besides NOCODE (job-tested.yml): its records,
+# and the manifests whose version lines it moves.
+RELEASE_ONLY = {"records": ["corpus/**"],
+                "versions": ["pyproject.toml", "Cargo.toml", "**/Cargo.toml", "Cargo.lock", "package.json", "package-lock.json"]}
 NOCODE_KEPT = ("checks", "sonar")
 CRON = "17 3 * * *"
 TRIGGERS = {
@@ -959,7 +963,7 @@ def plan_of(ci: dict[str, Any]) -> dict[str, Any]:
     moved = [name for name in runners if follows(ci["runs-on"], name)]
     switch = {"jobs": moved, "allow": allowed(ci["runs-on"])} if moved else None
     return {"on": {github: on[event] for event in EVENTS if event in on for github in GITHUB[event]},
-            **({"nocode": list(NOCODE)} if "tested" in on.get("pr", {}) else {}),
+            **({"nocode": list(NOCODE), "release": RELEASE_ONLY} if "tested" in on.get("pr", {}) else {}),
             **({"required": required} if required else {}),
             **({"runs-on": runners} if runners else {}),
             **({"switch": switch} if switch else {})}
@@ -1215,6 +1219,7 @@ def entry(kind: str, declared: dict[str, dict[str, dict[str, dict[str, Any]]]]) 
         f"      workflow: {PATH}\n"
         f"      runs-on: {entry_runner('tested')}\n"
         "      nocode: ${{ toJSON(fromJSON(inputs.plan).nocode || fromJSON('[]')) }}\n"
+        "      release: ${{ toJSON(fromJSON(inputs.plan).release || fromJSON('{}')) }}\n"
         "    permissions:\n      actions: read\n      contents: read\n")
     for name, job in table.items():
         on = f"{ON}.{name}"

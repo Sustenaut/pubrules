@@ -65,6 +65,28 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
       | a push run 11 of commit "other" with tree "O"                       | "docs/guide.md"               | nothing.txt   | pull_request | false  |     |
       | a push run 11 of commit "base" with tree "B", its artifacts gone    | "docs/guide.md"               | nothing.txt   | pull_request | false  |     |
 
+  Scenario Outline: job-tested takes the tests of the merge base's run for a release pull request
+    Given GitHub holds a push run 11 of commit "base" with tree "B"
+    And the plan names the non-code files
+    And the plan names a release's files
+    And the commit "queue" changes <changes> since "base"
+    And "<manifest>" changes by the lines "<lines>"
+    And the commit holds a file that mentions "<mentioned>"
+    When job-tested runs on a pull_request of commit "queue"
+    Then it says tested "<tested>", run "<run>"
+
+    Examples:
+      | changes                                                         | manifest                | lines                                                          | mentioned       | tested | run |
+      | "CHANGELOG.md", "corpus/corpus.lock", "corpus/objects/a.cbor"   | pyproject.toml          | -version = "0.12.1" \| +version = "0.13.0"                     | nothing.txt     | true   | 11  |
+      | "CHANGELOG.md", "corpus/publets/pkg.demo/unreleased/r.json" | Cargo.lock| -version = "0.10.1" \| +version = "0.10.2" \| \\ No newline at end of file | nothing.txt | true | 11 |
+      | "CHANGELOG.md", "corpus/corpus.lock"                            | crates/core/Cargo.toml  | -version = "0.4.0" \| +version = "0.4.1"                        | nothing.txt     | true   | 11  |
+      | "CHANGELOG.md", "corpus/corpus.lock"                            | package.json            | -  "version": "1.2.0", \| +  "version": "1.3.0",               | nothing.txt     | true   | 11  |
+      | "CHANGELOG.md", "corpus/corpus.lock"                            | Cargo.lock              | -version = "1.0.140" \| +version = "1.0.157" \| -checksum = "aa" \| +checksum = "bb" | nothing.txt | false |  |
+      | "CHANGELOG.md", "corpus/corpus.lock"                            | pyproject.toml          | -version = "0.12.1" \| +version = "0.13.0" \| +dependencies = ["x"] | nothing.txt | false  |     |
+      | "CHANGELOG.md", "corpus/corpus.lock"                            | pyproject.toml          | -version = "0.12.1" \| +version = "0.13.0"                     | 0.13.0          | false  |     |
+      | "CHANGELOG.md", "corpus/corpus.lock", "src/lib.rs"              | pyproject.toml          | -version = "0.12.1" \| +version = "0.13.0"                     | nothing.txt     | false  |     |
+      | "corpus/corpus.lock", "corpus/objects/a.cbor"                   | README.md               | -see 0.12.1 \| +see 0.13.0                                     | nothing.txt     | false  |     |
+
   Scenario Outline: job-tested finds the run that tested this commit's tree
     Given GitHub holds <runs>
     When job-tested runs on a <event> of commit "<commit>"
