@@ -50,7 +50,8 @@ jobs:
             "merge_group": {"tested": "run", "functional": "untested", "audit": "untested", "osv": "untested"},
             "push": {"tested": "run", "functional": "untested", "audit": "untested", "osv": "untested", "sonar": "scan"}
           },
-          "nocode": ["audit/**", "docs/**", "CHANGELOG.md", "corpus/publets/*/unreleased/*.json"]
+          "nocode": ["audit/**", "docs/**", "CHANGELOG.md", "corpus/publets/*/unreleased/*.json"],
+          "release": {"records": ["corpus/**"], "versions": ["pyproject.toml", "Cargo.toml", "**/Cargo.toml", "Cargo.lock", "package.json", "package-lock.json"]}
         }
       sync-check: false
       # The suite replays GitHub from pubrules's own -data repository, which pubtest
