@@ -691,7 +691,14 @@ The workflow has two jobs:
    session never approves one. The job then asks the engine,
    `POST /releases {"package", "plan_sha256"}`, with the run's OIDC token, and polls
    `GET /releases/ID` every 15 seconds. The engine checks the approver, signs with their
-   key in a cut Job of its own, and merges the release pull request. The job comments how
+   key in a cut Job of its own, and merges the release pull request. Where the engine cuts
+   on runners instead, its first answer hands this job the cut's tokens, once
+   (`label-release ask --hand-off`, written to a file only the job's user reads, masked in
+   the log). The job then clones the base corpus at the commit the engine named, runs
+   `pubrel prepare --no-pr` with each object signed by the engine, and hands the commit
+   back as a git bundle with the plan (`label-release bundle`). The engine checks it,
+   pushes it and opens the release pull request as its App; the job follows the release
+   to its end as before. The job keeps contents read and pushes nothing. It comments how
    it ended:
 
 | The release | The job |
