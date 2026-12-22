@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "The release-wave workflow (`.github/workflows/release-wave.yml`) releases the night's packages in waves, one approval per wave: a job per repository runs `pubrel ready`, `pubfleet waves --next` picks the wave, the approve job in the environment `release-wave` posts its SHA-256 to the convergence engine, one cut leg per release takes its cut and cuts it at the commit the hand-off names, and the done job posts each release's tag and registry. `pubrules label-release` gains the stages `wave-plan`, `wave-approve`, `wave-take` and `wave-done`"
+}

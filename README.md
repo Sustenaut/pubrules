@@ -712,6 +712,32 @@ The engine takes only a run's first attempt, so a re-run cannot ask again. To as
 label a new pull request. A release of several packages at once is still prepared on a
 laptop with `pubrel prepare`.
 
+### The night's releases in waves
+
+pubrules' reusable `release-wave.yml` releases every package that is due, in dependency
+order, one approval per wave. release-controlplane calls it at a pubrules tag, with `repos`,
+the public repositories that release a package; the convergence engine starts that caller.
+
+1. **ready**, one job per repository: `pubrel ready --json` on its main, kept as a report.
+2. **plan**: `pubfleet waves --next` (the caller's locked pubfleet) picks every due
+   repository with no due dependency below it; `label-release wave-plan` posts that wave to
+   the engine (`POST /waves`), and the summary shows each package and the wave's SHA-256.
+   An empty wave is posted nowhere.
+3. **approve**, in the environment `release-wave`, which only package-release-squad
+   approves: `label-release wave-approve` posts the SHA-256. The engine reads each package's
+   main and release.json itself and makes a release of each it may cut, signed with the
+   approver's key; the summary says why any other was dropped.
+4. **cut**, one leg per release, in the same run: `label-release wave-take` takes the cut
+   once, and the leg checks out the repository at the approved commit the hand-off names
+   (never the run's own `GITHUB_SHA`, the controlplane's), then cuts and hands back the
+   bundle as release.yml's approve job does.
+5. **done**: `label-release wave-done` waits (45 minutes by default) for each release's tag
+   and its version on PyPI or crates.io, and posts what it found (`POST /waves/ID/done`).
+
+Every job runs pubrules from the workflow's own commit, `job_workflow_sha` in its OIDC
+token, not from a pinned action. The next wave is a new run, once the nightly's bump moved
+the pins to the new tags.
+
 ## A release cites a current audit
 
 The judged rules need a reader, so a release needs a report by the
