@@ -39,6 +39,9 @@ this command what GitHub said, so each stage is a function of files and answers:
   of the commit `pubrel prepare --no-pr` made. The engine checks it, pushes it and opens
   the release pull request; `ask` then follows the release to its end.
 
+The `wave-*` stages are the release-wave workflow's (release_wave.py): `wave-plan`,
+`wave-approve`, `wave-take` and `wave-done`.
+
 Every refusal and end writes the comment file (when one is named), which the workflow posts
 on the pull request, and the job summary. Nothing printed holds an email.
 """
@@ -57,6 +60,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from .engine_calls import call, took  # noqa: F401 - the stages' calls; tests read them here
 from .paths import confined
 from .release_cut import CutFailed, Run, cut
 from .service_needs import (
@@ -64,7 +68,6 @@ from .service_needs import (
     EVERY,
     Http,
     Refused,
-    Unanswered,
     actions_token,
     clean,
     retried,
@@ -209,21 +212,6 @@ def ask(http: Http, engine: str, package: str, plan_sha256: str, minutes: float,
             answer = later
 
 
-def took(http: Http, path: str, cut: dict[str, Any]) -> tuple[int, str]:
-    """The cut the engine handed this run, written to `path` for the job's cut, readable by
-    this user alone; its tokens masked in the log and never printed."""
-    for name in ("release_token", "corpus_token"):
-        if isinstance(cut.get(name), str) and cut[name]:
-            http.out(f"::add-mask::{cut[name]}")
-    target = confined(path, "the --hand-off file")
-    descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(descriptor, "w", encoding="utf-8") as f:
-        json.dump(cut, f)
-    http.output("cut", "true")
-    http.out("label-release: the engine handed this run the cut: it is cut on this runner")
-    return 0, ""
-
-
 def bundle(http: Http, engine: str, package: str, release: str, cut: Any, ready: Any,
            data: bytes) -> tuple[int, str]:
     """Post the cut this run made to the engine, with the release's own token: (exit code,
@@ -270,30 +258,6 @@ def ended(package: str, answer: dict[str, Any]) -> tuple[int, str]:
     return 1, f"{TOP} of {clean(package)}: {state}{by}{link}\n\nThe engine's reason: {reason or 'none given'}.\n"
 
 
-def call(http: Http, engine: str, method: str, path: str, body: dict | None = None) -> dict[str, Any]:
-    """One call to the engine, as the run: its JSON answer, or Unanswered or Refused."""
-    headers = {"Authorization": f"Bearer {http.token(engine)}", "Accept": "application/json"}
-    data = json.dumps(body).encode() if body is not None else None
-    if data is not None:
-        headers["Content-Type"] = "application/json"
-    try:
-        status, raw = http.send(method, engine + path, headers, data)
-    except OSError as e:
-        raise Unanswered(f"no answer ({type(e).__name__})") from None
-    if status >= 500:
-        raise Unanswered(f"the engine answered {status}")
-    try:
-        answer = json.loads(raw or b"{}")
-    except ValueError:
-        answer = {}
-    if status >= 400:
-        reason = answer.get("refused") if isinstance(answer, dict) else None
-        raise Refused(f"the engine refused the release ({status}{', ' + clean(reason) if reason else ''})")
-    if not isinstance(answer, dict) or not isinstance(answer.get("state"), str):
-        raise Unanswered("the engine's answer is not a release")
-    return answer
-
-
 def _read_json(path: str, what: str) -> Any:
     """The JSON of `path`, which must lie in the working or a temporary directory, or None."""
     try:
@@ -303,7 +267,7 @@ def _read_json(path: str, what: str) -> Any:
 
 
 def main(argv: list[str], env: dict[str, str] | None = None,
-         http: Http | None = None, run: Run | None = None) -> int:
+         http: Http | None = None, run: Run | None = None, lookup: Callable[[str], int] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="pubrules label-release", description=__doc__.split("\n")[0])
     stages = parser.add_subparsers(dest="stage", required=True)
     one = stages.add_parser("label", help="the merged pull request's release label")
@@ -337,7 +301,20 @@ def main(argv: list[str], env: dict[str, str] | None = None,
     five.add_argument("--ready", required=True, help="write what `pubrel ready --json` prints here")
     five.add_argument("--bundle", required=True, help="write the git bundle of the release commit here")
     five.add_argument("--engine", default=ENGINE)
-    for each in (one, two, three, four, five):
+    six = stages.add_parser("wave-plan", help="post the next wave to the engine (release-wave.yml)")
+    six.add_argument("--wave", required=True, help="the wave `pubfleet waves --next` wrote")
+    seven = stages.add_parser("wave-approve", help="post the approved wave's SHA-256 (release-wave.yml)")
+    seven.add_argument("--wave", required=True, help="the wave's id, the plan job's output")
+    seven.add_argument("--sha256", required=True, help="the wave's SHA-256, the plan job's output")
+    eight = stages.add_parser("wave-take", help="take a release's cut, once, in a cut leg (release-wave.yml)")
+    eight.add_argument("--release", required=True, help="the release's id, from the approve job's legs")
+    eight.add_argument("--hand-off", required=True, help="write the cut here")
+    nine = stages.add_parser("wave-done", help="wait for the wave's tags and registries, and post them")
+    nine.add_argument("--wave", required=True, help="the wave's id, the plan job's output")
+    for each in (six, seven, eight, nine):
+        each.add_argument("--engine", default=ENGINE)
+        each.add_argument("--minutes", type=float, default=30.0)
+    for each in (one, two, three, four, five, six, seven, eight, nine):
         each.add_argument("--comment", default="", help="write the pull request's comment here")
     args = parser.parse_args(argv)
     env = dict(os.environ) if env is None else env
@@ -375,6 +352,22 @@ def main(argv: list[str], env: dict[str, str] | None = None,
             code = 1
             comment = f"{TOP} of {clean(', '.join(args.package))}: not cut\n\nThe cut on this runner stopped: {e}.\n"
         outputs = {}
+    elif args.stage.startswith("wave-"):
+        from . import release_wave  # noqa: PLC0415
+        if http is None:  # pragma: no cover - the network
+            http = Http(send=send, token=actions_token(env))
+        http.output = lambda name, value: output(f"{name}={value}")
+        outputs = {}
+        if args.stage == "wave-plan":
+            code, outputs, comment = release_wave.plan(http, args.engine, _read_json(args.wave, "the --wave file"),
+                                                       args.minutes)
+        elif args.stage == "wave-approve":
+            code, outputs, comment = release_wave.approve(http, args.engine, args.wave, args.sha256, args.minutes)
+        elif args.stage == "wave-take":
+            code, comment = release_wave.take(http, args.engine, args.release, args.hand_off, args.minutes)
+        else:
+            code, comment = release_wave.done(http, lookup or release_wave.github_lookup(env), args.engine,
+                                              args.wave, args.minutes)
     elif args.stage == "bundle":
         if http is None:  # pragma: no cover - the network: the engine checks, pushes and opens before it answers
             http = Http(send=lambda *call: send(*call, timeout=BUNDLE_SECONDS), token=lambda _audience: "")

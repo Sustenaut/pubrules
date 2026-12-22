@@ -202,7 +202,7 @@
     "cli": {
       "behaviour": null,
       "contract": null,
-      "implementation": "75071fca94530249513d04d5f9ce716c7fbeb063d8f7ba55772333494a143e9a",
+      "implementation": "89a5c4d9fbfaf9088b543a65d276655df67b72c358a184217b553c96a7c75a02",
       "interface": "d564b20ebc8fbb07c2b5b3a313cd744b0db71bd9fbaf93877c0f0a9c96c142ae",
       "source": "7dc344c0f51075a8b33a676ae5e67e8034498074836faa5d0cdc42f89e366c37",
       "tests": [],
@@ -293,6 +293,20 @@
       "third_party": [],
       "tier": 2,
       "uses": []
+    },
+    "engine_calls": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "82f53fd8122a6ca62a580a8bc6bb9ddc0eb909ddbd0132d30565789d3b755723",
+      "interface": "943aac951991f791ec2c8bf62142785d9205fe6519608dc9089bbe727b678c63",
+      "source": "9c13bc7c33f6109eaa21943999e575b95f9040742863d4eed836f4c204a03c48",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "paths",
+        "service_needs"
+      ]
     },
     "floors": {
       "behaviour": null,
@@ -391,15 +405,17 @@
     "label_release": {
       "behaviour": null,
       "contract": null,
-      "implementation": "ad5ccecfe78bc847d38ab1c3f7e2df34112dbf76fd2d580d6963b0f7a39e9f06",
-      "interface": "a964383d71b2971302af8ff699bd3e0774e41d516761c810ffd4d3f458ca4736",
-      "source": "c79ef755d580ffd9a51c1cc8131cdd89c84ab0bd796a104aff10c04c5d17a459",
+      "implementation": "e061be8b24a0ec8c47727822094015cf7dc9c4966eec058d8e910c5abedba71f",
+      "interface": "5ff9a25b7f09b94f0096006ca871d9296713efec8dab69926b8cbae323620aea",
+      "source": "9bdf6cd2739638529550e68b91a8c6a02fb5adf679a2b553ac1916b7563568e3",
       "tests": [],
       "third_party": [],
       "tier": 2,
       "uses": [
+        "engine_calls",
         "paths",
         "release_cut",
+        "release_wave",
         "service_needs"
       ]
     },
@@ -556,6 +572,20 @@
       "third_party": [],
       "tier": 2,
       "uses": [
+        "service_needs"
+      ]
+    },
+    "release_wave": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "ce945aedde886b263699df05c1488c5c82148f571f66f3042bb1ab3b051c77f7",
+      "interface": "bfd022bfb7c1b953bc5d38d2a8d821ed7e7b1d70525caa94f35df014458eb7e1",
+      "source": "bc83b1fdaf8e87e009b6a7d60e1bb817ef5b3ec6fd2ad9d29b699fc22f1fa399",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "engine_calls",
         "service_needs"
       ]
     },
