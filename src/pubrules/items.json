@@ -15,7 +15,7 @@
     "api": {
       "behaviour": null,
       "contract": null,
-      "implementation": "d65591eb4628fbe916a0863a2441fc5dce76f3a7d20bb8e16dd947b74b781610",
+      "implementation": "73a6effe27ebbd871e71f8ec23cfd7f9482b0e6585441d1f78af432c42f2b622",
       "interface": "e8b631abefe9df7a37a4fd11e8c0eca8636157daf8716632484d9f8b6a963455",
       "source": "b6f13c6db8a8dbf8fdaaea49c5803e32f07653edc749b15cc75d2083d3bcfcae",
       "tests": [],
@@ -202,9 +202,9 @@
     "cli": {
       "behaviour": null,
       "contract": null,
-      "implementation": "33e185713ff77464016f167bd79665a52142f7fd835ec43417b21227c40aef06",
+      "implementation": "4b92443c5ed3234b852a751272b07eaf0726260107c5995729cc34a4756bbb81",
       "interface": "d564b20ebc8fbb07c2b5b3a313cd744b0db71bd9fbaf93877c0f0a9c96c142ae",
-      "source": "9994bde73c43fe8b5f574fca784ea0cf33fca8bb3b0a1d57bd28fdbfa3f6009e",
+      "source": "7dc344c0f51075a8b33a676ae5e67e8034498074836faa5d0cdc42f89e366c37",
       "tests": [],
       "third_party": [],
       "tier": 2,
@@ -215,6 +215,7 @@
         "audit_prepare",
         "cache",
         "decisions",
+        "derived",
         "doc_coverage",
         "floors",
         "freshness",
@@ -270,6 +271,17 @@
       "uses": [
         "floors"
       ]
+    },
+    "derived": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "07870f0efe784d5308172627456ead2429f57d6e497ae306f91a5b6f27e82b5d",
+      "interface": "a57ec50567651d8856835507454ba6c590298c76e8bf72310530a1e4022d8af3",
+      "source": "a3190fd359821db5a694a99258eae7be035a7f5309207771728479fb770945f1",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": []
     },
     "doc_coverage": {
       "behaviour": null,
@@ -354,9 +366,9 @@
     "ignores": {
       "behaviour": null,
       "contract": null,
-      "implementation": "0e1f9e5195c05eeb003166e59e7f510fd0d557e25d1d3578753165a12f6b9596",
-      "interface": "36fb437efb2eade5a8e05cb9f8f838aa090d19a647c891a274e7c072c85ff79d",
-      "source": "2674a6b5f4ebd2f830298e07fb4d8de61609a78bc39c02a3b435938640c8e719",
+      "implementation": "2d056a68ce476fa77f43c7aec3f75aa9f4c92c3220baeff32106e661d5ca173d",
+      "interface": "a9da0821862fd5b1f510f6659219e606a5211b3dcc09a07c8bff0ebc768766c1",
+      "source": "d5eeed06d7c0f0432d5a72bec507d52d5f3c0da809657629e1235db5f361e391",
       "tests": [],
       "third_party": [],
       "tier": 2,
@@ -405,7 +417,7 @@
     "new": {
       "behaviour": null,
       "contract": null,
-      "implementation": "c2c729d23adc03252bd22322cded5a140b47cc27a5e79a176afde47b9898bdc7",
+      "implementation": "06a7179edc402a2768a928afc37e362eabc48da8d1bde6bfe9b64f51e23911b6",
       "interface": "41700373905a454fefa4c0661c65db345fc68332c671f85e8c1acbf90a4ffd77",
       "source": "425220112e830bc7edb989cfde234558570ebc84d53ba9884a7b42f7dcb7c527",
       "tests": [],
@@ -424,7 +436,7 @@
     "nightly": {
       "behaviour": null,
       "contract": null,
-      "implementation": "edc9c30db12171d6861f6c5de567fc504ae7081bd072dce80d0707190b79e579",
+      "implementation": "6a443cc03c44539dbcc23b0450417cb6500e33781fe4ad0215a4c6cd24972b94",
       "interface": "56c93cd54336370c86a030ff094dbb14d18f6681f392944b2037e7df4b8aa564",
       "source": "46609de04c849d20873bc11c54bdcc224ef2fbf3978c410cfd3407d175c8c729",
       "tests": [],
@@ -578,9 +590,9 @@
     "repository": {
       "behaviour": null,
       "contract": null,
-      "implementation": "df1874471cc7d62daf6466bf5c2e77cad758821c7400ccb5987f88e831d74bde",
+      "implementation": "74ac24d1324326f8eb871ed6de8743e7b375e34d196d56883f4309a7d528b99c",
       "interface": "51da18ae43213475b07e3d585edfb7046aad7030c2175fb6b520e988d221a45b",
-      "source": "efee61e77a429099157e90b2d1147ff8c7e08fd3b3f2a894c38a613f256dae44",
+      "source": "9616ba1c6e90a5931e18a99c82ca1cfeadcc5ab329685e6fd4290fefa90278ea",
       "tests": [],
       "third_party": [],
       "tier": 2,
@@ -591,6 +603,7 @@
         "ci",
         "conform",
         "crates",
+        "derived",
         "floors",
         "freshness",
         "gherkin",
@@ -759,9 +772,9 @@
     "wheel": {
       "behaviour": null,
       "contract": null,
-      "implementation": "7e0f81fade06e390b4d356a819ff0be4cc69f7b7140e7316de96678b5af9cd6d",
-      "interface": "baf27111a4996853fec560c8ea696dad944d07ac350de0b2fbdb74bd95331a7f",
-      "source": "758891a3739f76cf0befd2c9f8ca53513f98679418030aeb65db9e46ec0f1e36",
+      "implementation": "ee2e792aa05b0d5b82fcd0285d5160b4ec2826c40d34ac83e2cfb095e76e3889",
+      "interface": "43b9443331f39a57cabff6e3f83cd8f04713859bc6e7610ef9d7dd62e2a95ef3",
+      "source": "b7426438b8af86a710de7b3cc32b02df27b63ac9ee25dffcfb47a43e3b135b68",
       "tests": [],
       "third_party": [],
       "tier": 2,

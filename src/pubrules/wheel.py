@@ -101,14 +101,26 @@ def with_block(text: str, given: dict[str, Any]) -> str:
     return f"{head},\n  \"wheel\": {json.dumps(given)}\n}}\n"
 
 
-def render(given: dict[str, Any]) -> str:
+def render(given: dict[str, Any], built: list[str] | None = None) -> str:
+    """wheel.yml, for the block; `built` names the files the build makes (pubrules derived),
+    made in the locked environment before the wheel; each under src/ is checked to be in it."""
     pypi, commit = bool(given.get("pypi")), given.get("release_commit")
     stamp = verify = ""
+    if built:
+        stamp = ("          # The files builds make (pubrules derived), in the locked environment, so the\n"
+                 "          # wheel carries what the tag's code and pins give.\n"
+                 "          python -m venv .venv\n"
+                 "          tests/install-lock .venv/bin/pip\n"
+                 "          .venv/bin/pubrules derived --write --built\n")
+        verify = "".join(
+            f"          unzip -l \"dist/$wheel\" {path.removeprefix('src/')} >/dev/null"
+            f" || {{ echo \"$wheel lacks {path.removeprefix('src/')}: name it in the package's data\"; exit 1; }}\n"
+            for path in built if path.startswith("src/"))
     if commit:
         inside = commit.removeprefix("src/")
-        stamp = (f"          # The tag's commit, in the wheel ({commit}).\n"
-                 f"          git rev-parse HEAD > {commit}\n")
-        verify = f"          unzip -p \"dist/$wheel\" {inside} | grep -qx \"$(git rev-parse HEAD)\"\n"
+        stamp += (f"          # The tag's commit, in the wheel ({commit}).\n"
+                  f"          git rev-parse HEAD > {commit}\n")
+        verify += f"          unzip -p \"dist/$wheel\" {inside} | grep -qx \"$(git rev-parse HEAD)\"\n"
     about = ["Builds the wheel of each release from the release's tag and attaches it to the",
              "release as NAME-X.Y.Z-py3-none-any.whl, the name consumers pin by URL and hash"
              + (";" if pypi else "."),

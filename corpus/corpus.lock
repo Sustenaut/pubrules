@@ -3,8 +3,8 @@
   "corpus": {
     "domain": "pub:sha2-256:in4ep6bxkmo2pfus7ugocibigqnpc27ld5pxylscd3gxffn6gl4q",
     "generation": {
-      "cid": "pub:sha2-256:wbtbjb2qc4pbs44qdsp6b2nqnoqgcwdg7nldy4wpgni37wstqcga",
-      "index": 128
+      "cid": "pub:sha2-256:owt6aekkfrk2eb4j5pbpiebxf7kkr26mflf5nrvjtnp4vjuazgfa",
+      "index": 129
     },
     "imports": {},
     "key": "pub:sha2-256:ks7g2ycpdnhjdtsn3sfoiqoh2tazwtiwr2emxut3ugourttnnbka",
@@ -18,8 +18,8 @@
     ]
   },
   "publets": [
-    {"slug": "pkg.pubrules", "kind": "doc", "tag": "PKG-PUBRLZ-11-2026", "source": "publets/pkg.pubrules", "cid": "pub:sha2-384:e6ffi53t5iidotulygfuj6ylu46vjxw22qw2tvye3njgthahka55uhtu6uzudxvw4q37salqaq4ew", "genesis": "pub:sha2-256:t3qh7yksriibaz5hp7sr7zy3m7pt7dfnord3ssv7myzgttuwxwuq", "deps": ["pkg.pubrules#identity", "pkg.pubrules#release"]},
-    {"slug": "pkg.pubrules#identity", "kind": "claim", "source": "publets/pkg.pubrules", "cid": "pub:sha2-384:xjiepafvzxcvetyn3fjek2556blda3mttvpktguonbrs4mh7zm5wdkrzrdwcfd25zqetcsmfm57d6", "genesis": "pub:sha2-256:ymxkdj7f6qfwx76kq6h7dkh34rj2w2djbldpzbq5fm7u6wwtg35q", "deps": []},
-    {"slug": "pkg.pubrules#release", "kind": "claim", "source": "publets/pkg.pubrules", "cid": "pub:sha2-384:qsu6ai25kfv2v6wu7iq5kohrtcb32zj3sy3ras54c6q5dteqtb7gjscqaq7eqm3fdu5ha7mv2g6dy", "genesis": "pub:sha2-256:cfwviqjxqsb5fgdgfdgat2qjaz4mmwsxp4vk4w6cgkkooo6xdfwq", "deps": ["pkg.pubrules#identity"]}
+    {"slug": "pkg.pubrules", "kind": "doc", "tag": "PKG-PUBRLZ-11-2026", "source": "publets/pkg.pubrules", "cid": "pub:sha2-384:szakfazz2itlvgcndps6kp4n3634o7zarvrzqwd4tydjdslpkey7tnubqnim5v2awcxsbrxt2jgcs", "genesis": "pub:sha2-256:t3qh7yksriibaz5hp7sr7zy3m7pt7dfnord3ssv7myzgttuwxwuq", "deps": ["pkg.pubrules#identity", "pkg.pubrules#release"]},
+    {"slug": "pkg.pubrules#identity", "kind": "claim", "source": "publets/pkg.pubrules", "cid": "pub:sha2-384:6dfe2b76hstwbjg4pa74qtkngxxijavhqst4hbtvkq2upwn2jchjsa47fjn2umvvzambb2h54qcx6", "genesis": "pub:sha2-256:ymxkdj7f6qfwx76kq6h7dkh34rj2w2djbldpzbq5fm7u6wwtg35q", "deps": []},
+    {"slug": "pkg.pubrules#release", "kind": "claim", "source": "publets/pkg.pubrules", "cid": "pub:sha2-384:2ar2wkh4h3fvsz264lh7g5xyosxuppvus7kj4c5uyowv6ovdzcncg3ylk5lj5ax5twgorhy5lu2ma", "genesis": "pub:sha2-256:cfwviqjxqsb5fgdgfdgat2qjaz4mmwsxp4vk4w6cgkkooo6xdfwq", "deps": ["pkg.pubrules#identity"]}
   ]
 }
