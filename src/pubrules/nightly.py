@@ -709,10 +709,9 @@ def pins(root: Path, pubrel: str, lock: bool = True) -> list[str]:
     if tools_by_config(root, changes) or released or launched:
         from .repository import sync  # noqa: PLC0415
         sync(root, check=False)
-    from .ci import is_generated  # noqa: PLC0415
+    from .ci import LABEL_RELEASE, is_generated  # noqa: PLC0415
     from .integrations_file import follow, scan_pins  # noqa: PLC0415
     scans = scan_pins(root)
-    from .ci import LABEL_RELEASE  # noqa: PLC0415
     calls = owner_of(root)
     skip = {"pubrules", "pubrel"} | provided(root)
     written = False
