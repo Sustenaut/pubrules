@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "`pubrules derived` makes (`--write`), checks (`--check`) or lists (`--list`) a repository's generated files: the items record where pyproject.toml has a [tool.pubdep] table, and the files pubrules.json's new `derived` block names. The functional job runs `derived --check` in place of `pubdep items --check`. With `\"built\": true` (to be switched on once pubrel records built files in the release it signs) sync has git ignore them and stops tracking them, `make venv` makes them, and wheel.yml makes them in the locked environment and checks the wheel holds them"
+}

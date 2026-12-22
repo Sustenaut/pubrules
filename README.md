@@ -1300,6 +1300,27 @@ fc.configureGlobal({ numRuns: Number(process.env.PUBRULES_FUZZ_RUNS) || 100 });
 A failing property prints the input that broke it; Hypothesis also prints a
 `@reproduce_failure` blob that replays it exactly.
 
+## Generated files
+
+A repository's generated files are the items record (`src/PKG/items.json`), where its
+pyproject.toml has a `[tool.pubdep]` table, and each file pubrules.json's `derived` block
+names: `"derived": {"files": [{"path": "src/pubrules/standard.json", "write": ["python", "-m",
+"pubrules.standard"]}]}`, with an optional `"check"` command that holds a file to rules of its
+own (pubdep's `items --check` does for the items record).
+
+- `pubrules derived --write` makes every one; `--check` makes them, then fails where a
+  committed one changed, a check failed, or a built one is missing; `--list` prints them as
+  JSON. The functional job runs `--check` (a pubrules before `derived` ran `pubdep items
+  --check` alone).
+- They are committed unless the block says `"built": true`. Then CI and the package build
+  make them from the commit and git ignores them, so they never conflict on a merge: sync
+  writes the `.gitignore` lines and stops tracking them (`sync --check` fails while the
+  commit carries one), `make venv` makes them (`derived --write --built`), and wheel.yml
+  makes them in the locked environment before it builds the wheel and fails a wheel that
+  lacks one under `src/`.
+- `"built": true` waits for pubrel to record each built file's SHA-256 in the release it
+  signs: until then a package whose dependents update on item hashes keeps its tracked copy.
+
 ## Locking
 
 `pubrules lock` resolves with pip's own resolver (`pip install --dry-run
