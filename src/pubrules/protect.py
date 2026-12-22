@@ -5,7 +5,9 @@ default branch, and one on the release tags.
 deletion, no force push, changes only by pull request (no approval needed,
 since one person owns them), merged by GitHub's merge queue once the
 required checks pass on the queue's merge of the pull request into main,
-and nobody may bypass it, and it ships with the wheel. The queue tests the
+and nobody may bypass it, and it ships with the wheel. A pull request lands
+as a merge commit only: a squash or GitHub's rebase replaces its commits, and
+an audit names the commit it judged, which must stay in main's history. The queue tests the
 tree main will hold, so a pull request need not be up to date with main.
 GitHub offers a merge queue only to an organization's public repositories
 (and Enterprise Cloud's private ones), so a repository without one, `"queue":

@@ -62,6 +62,12 @@ def by_pull_request(built):
     assert _rule(built, "pull_request")["parameters"]["required_approving_review_count"] == 0
 
 
+@then("a pull request lands only as a merge commit, never squashed or rebased")
+def by_merge_commit(built):
+    # An audit names a commit of its pull request; a squash or rebase would leave it out of main.
+    assert _rule(built, "pull_request")["parameters"]["allowed_merge_methods"] == ["merge"]
+
+
 @then(parsers.parse('it requires "{a}" from GitHub Actions and "{b}" from SonarCloud'))
 def requires(built, a, b):
     checks = _rule(built, "required_status_checks")["parameters"]["required_status_checks"]
