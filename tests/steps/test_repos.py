@@ -6,7 +6,10 @@ from __future__ import annotations
 import json
 
 from github_worlds import world
-from pytest_bdd import given, parsers, scenarios, then
+from pytest_bdd import given, parsers, scenarios, then, when
+
+from pubrules.api import repo_entries
+from pubrules.repos import KEYS
 
 scenarios("repos.feature")
 
@@ -18,6 +21,23 @@ def repos_file(repo, ctx, one, two):
         {"repo": two, "protect": False, "govern": True}]}))
     world(ctx, one)
     world(ctx, two)
+
+
+@given(parsers.parse('the repos file gives "{slug}" every setting an entry may hold'))
+def every_setting(repo, slug):
+    entry = {"repo": slug, "protect": True, "govern": True, "queue": True, "project": "tools"}
+    assert set(entry) == KEYS, "give this entry each setting pubrules.repos takes"
+    (repo / "repos.json").write_text(json.dumps({"repositories": [entry]}))
+
+
+@when("the repos file is read", target_fixture="listed")
+def read_file(repo):
+    return repo_entries((repo / "repos.json").read_text(), "repos.json")
+
+
+@then("its one entry comes back as written")
+def as_written(repo, listed):
+    assert listed == json.loads((repo / "repos.json").read_text())["repositories"]
 
 
 @given(parsers.parse('"{slug}" has a protect block requiring "{check}"'))

@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "The repos file takes `queue` (true or false), which pubfleet 0.13 writes for a repository whose deploying pull requests the nightly queues, so `pubfleet cycles` and `pubrules protect --repos` read that file again."
+}
