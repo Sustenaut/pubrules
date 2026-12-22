@@ -970,10 +970,9 @@ def bump(root: Path) -> int:
     commit, calls = release_commit(), owner_of(root)
     for path in sorted((root / ".github" / "workflows").glob("*.y*ml")):
         text = path.read_text(encoding="utf-8")
-        # The label-release caller stays on its tag, which the engine checks (ci.LABEL_RELEASE).
+        # The label-release caller moves by tag, which the engine checks (ci.LABEL_RELEASE).
         new = repin(PUBRULES_PIN, text, calls, __version__, commit,
-                    keep=lambda m: m["name"] == LABEL_RELEASE
-                    and not m["commit"])
+                    by_tag=lambda m: m["name"] == LABEL_RELEASE)
         if new != text:
             path.write_text(new, encoding="utf-8")
             print(f"updated  {path.relative_to(root)} (pubrules@{ref(__version__, commit)})")

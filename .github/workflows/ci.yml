@@ -105,7 +105,7 @@ jobs:
   label-release:
     needs: [ci, release]
     if: ${{ !cancelled() && needs.ci.result == 'success' && needs.release.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-    uses: Sustenaut/pubrules/.github/workflows/release.yml@d68c10dad7c08c5549b117c2a805bea9ccbf4d90 # v0.67.0
+    uses: Sustenaut/pubrules/.github/workflows/release.yml@v0.67.0
     permissions:
       contents: read
       id-token: write
