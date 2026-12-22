@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "`pubrules label-release cut` cuts a release on the approving run's runner, as release.yml's approve job did in shell: the base corpus at the engine's commit (the one the hand-off names, if it names one), `make venv`, `pubrel prepare --no-pr` for one package with each object signed by the engine, and a git bundle of the release commit. release.yml runs it; a wave's cut legs will too"
+}

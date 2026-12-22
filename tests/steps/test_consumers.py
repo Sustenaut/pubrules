@@ -39,7 +39,7 @@ DEPENDENCIES = {"actions", "astral-sh", "bitwarden", "docker", "google", "google
 # downloads pub's and integrations' releases the same way. A release cut on the approve
 # job's runner clones the base corpus, publet's, at the commit the engine hands it, as the
 # engine's release image does.
-TOOLS = {(".github/workflows/release.yml", "Sustenaut/publet-corpus"),
+TOOLS = {("src/pubrules/release_cut.py", "Sustenaut/publet-corpus"),
          ("src/pubrules/new.py", "Sustenaut/publet"),
          (".github/workflows/integrations.yml", "Sustenaut/integrations"),
          (".github/workflows/job-doc-links.yml", "Sustenaut/integrations"),

@@ -172,53 +172,10 @@ jobs:
       - name: cut the release on this runner, each object signed by the engine
         id: cut
         if: steps.ask.outputs.cut == 'true'
-        run: |
-          set -eu
-          cut="$RUNNER_TEMP/cut.json"
-          field() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$cut" "$1"; }
-          basic() { printf 'Authorization: Basic %s' "$(printf 'x-access-token:%s' "$1" | base64 -w0)"; }
-          # The base corpus, at the commit the engine named, beside the checkout as corpus.json names it.
-          git -c "http.https://github.com/.extraheader=$(basic "$(field corpus_token)")" \
-            clone -q https://github.com/Sustenaut/publet-corpus.git "$GITHUB_WORKSPACE/../publet-corpus"
-          git -C "$GITHUB_WORKSPACE/../publet-corpus" checkout -q --detach "$(field corpus_commit)"
-          APPROVED_BY=$(field approver)
-          git config user.name "$APPROVED_BY"
-          git config user.email "$APPROVED_BY@users.noreply.github.com"
-          # The repository's own pinned pubrules, which its release.json's checks run.
-          make venv
-          mkdir -p "$RUNNER_TEMP/bin"
-          cat > "$RUNNER_TEMP/bin/release-sign" <<'SIGN'
-          #!/bin/sh
-          # PUB_SIGNER: pub's request and its object on stdin, the signature (hex) on stdout.
-          answer=$(curl -sS --retry 3 --fail-with-body -H "Authorization: Bearer $RELEASE_TOKEN" \
-            -H 'Content-Type: application/json' --data-binary @- "$ENGINE/releases/$RELEASE/sign") \
-            || { echo "the engine refused to sign: $answer" >&2; exit 1; }
-          printf '%s' "$answer" | python3 -c 'import json,sys; print(json.load(sys.stdin)["signature"])'
-          SIGN
-          chmod +x "$RUNNER_TEMP/bin/release-sign"
-          RELEASE_TOKEN=$(field release_token)
-          export RELEASE_TOKEN ENGINE RELEASE
-          curl -sS --fail-with-body -H "Authorization: Bearer $RELEASE_TOKEN" "$ENGINE/releases/$RELEASE/key" \
-            > "$RUNNER_TEMP/key.json" || { cat "$RUNNER_TEMP/key.json"; exit 1; }
-          # The corpus signs as the one ML-DSA-87 key release.json enrols for the approver.
-          AUTHOR=$(pubrel signer --package "$PACKAGE" "$APPROVED_BY")
-          AUTHOR="$AUTHOR" KEY="$RUNNER_TEMP/key.json" python3 - <<'CONFIG'
-          import json, os, pathlib
-          release = json.loads(pathlib.Path("release.json").read_text())
-          key = json.loads(pathlib.Path(os.environ["KEY"]).read_text())
-          config = pathlib.Path(release.get("corpus", "corpus")) / ".publet" / "config"
-          config.parent.mkdir(parents=True, exist_ok=True)
-          lines = [l for l in (config.read_text().splitlines() if config.exists() else [])
-                   if not l.startswith(("author=", "key-ref="))]
-          config.write_text("\n".join([*lines, f"author={os.environ['AUTHOR']}", f"key-ref={key['key_ref']}"]) + "\n")
-          CONFIG
-          # The plan, as the check job planned it: the engine takes the cut only for this plan.
-          pubrel ready --json > "$RUNNER_TEMP/ready.json" || true
-          PUB_SIGNER="$RUNNER_TEMP/bin/release-sign" pubrel prepare --no-pr --package "$PACKAGE" \
-            --approved-by "$APPROVED_BY" --approval "$APPROVAL" --approved-plan "$PLAN" --approved-sha "$GITHUB_SHA"
-          branch=$(git for-each-ref --format='%(refname:short)' 'refs/heads/release/*' | head -1)
-          test -n "$branch"
-          git bundle create "$RUNNER_TEMP/cut.bundle" "$branch" "^$(git rev-parse "$branch^")"
+        run: >-
+          .pubrules/bin/pubrules label-release cut --package "$PACKAGE" --plan "$PLAN" --release "$RELEASE"
+          --engine "$ENGINE" --cut "$RUNNER_TEMP/cut.json" --approval "$APPROVAL" --approved-sha "$GITHUB_SHA"
+          --ready "$RUNNER_TEMP/ready.json" --bundle "$RUNNER_TEMP/cut.bundle" --comment "$RUNNER_TEMP/comment.md"
         env:
           PACKAGE: ${{ needs.check.outputs.package }}
           PLAN: ${{ needs.check.outputs.plan_sha256 }}

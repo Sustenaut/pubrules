@@ -202,7 +202,7 @@
     "cli": {
       "behaviour": null,
       "contract": null,
-      "implementation": "3bb33eef3132c73abcfe8c6c53462028a323b099187cdfdd8c774007a3de2601",
+      "implementation": "8ad369175391edd30c65f4f617c6722d6841fdb0237e0f63662137278241c18d",
       "interface": "d564b20ebc8fbb07c2b5b3a313cd744b0db71bd9fbaf93877c0f0a9c96c142ae",
       "source": "9994bde73c43fe8b5f574fca784ea0cf33fca8bb3b0a1d57bd28fdbfa3f6009e",
       "tests": [],
@@ -379,14 +379,15 @@
     "label_release": {
       "behaviour": null,
       "contract": null,
-      "implementation": "649ffce8fd84e78f1e44e4481e0fb3651d851233a881c2fb22b511d404a279b4",
-      "interface": "62ffce2d2c3d0ac68726f3ffc9cdbb1243ba0bf75ca99b57a41084f6614c50f1",
-      "source": "d659ec0402135afe1c69fa7e8a88885d7776aca6207add80c2885dd20655613a",
+      "implementation": "ad5ccecfe78bc847d38ab1c3f7e2df34112dbf76fd2d580d6963b0f7a39e9f06",
+      "interface": "a964383d71b2971302af8ff699bd3e0774e41d516761c810ffd4d3f458ca4736",
+      "source": "c79ef755d580ffd9a51c1cc8131cdd89c84ab0bd796a104aff10c04c5d17a459",
       "tests": [],
       "third_party": [],
       "tier": 2,
       "uses": [
         "paths",
+        "release_cut",
         "service_needs"
       ]
     },
@@ -532,6 +533,19 @@
       "third_party": [],
       "tier": 2,
       "uses": []
+    },
+    "release_cut": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "5b2562fa9031d3bd68d63765eb7b1a066d351fcbede7b47f393d99e4e2575f9d",
+      "interface": "1f2fbc45c0f4f22dffebf5186de79bbc3ccc8ea71a28baa14cca2341e4fa9b96",
+      "source": "349cfdc64a624dd12afe610d0f917529d84425c41ba46f7487ac974330ad0b60",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "service_needs"
+      ]
     },
     "releases": {
       "behaviour": null,
