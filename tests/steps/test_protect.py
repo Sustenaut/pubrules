@@ -22,10 +22,11 @@ from pubrules import protect
 
 
 @pytest.fixture(autouse=True)
-def scanning_on(ctx):
-    """A repository protect meets already has secret scanning and push protection on, unless a
-    Given says otherwise; a new one in the test org has them off."""
-    usually(ctx, security_and_analysis={"secret_scanning": "enabled", "secret_scanning_push_protection": "enabled"})
+def scanning_and_graph_on(ctx):
+    """A repository protect meets already has secret scanning, push protection and its dependency
+    graph on, unless a Given says otherwise; a new one in the test org has them off."""
+    usually(ctx, vulnerability_alerts=True,
+            security_and_analysis={"secret_scanning": "enabled", "secret_scanning_push_protection": "enabled"})
 
 scenarios("protect.feature")
 
