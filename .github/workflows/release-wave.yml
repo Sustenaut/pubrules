@@ -149,6 +149,11 @@ jobs:
       - name: the next wave
         run: |
           jq '{repositories: [.[] | {repo: ., protect: false, govern: false}]}' <<<"$REPOS" > "$RUNNER_TEMP/repos.json"
+          # A repository whose report never arrived is left out tonight: say so, so one skipped
+          # night after night shows.
+          for repo in $(jq -r '.[]' <<<"$REPOS"); do
+            [ -f "ready/${repo//\//__}.json" ] || echo "- no report: $repo (left out of this wave)" >> "$GITHUB_STEP_SUMMARY"
+          done
           .fleet/bin/pubfleet waves --next --repos "$RUNNER_TEMP/repos.json" --ready ready --out "$RUNNER_TEMP/wave.json"
         env: { REPOS: '${{ inputs.repos }}', GH_TOKEN: '${{ github.token }}' }
       - name: post it to the engine
