@@ -33,14 +33,16 @@ Feature: Label-triggered releases
     Then it fails
     And stderr mentions "release.label must be true or false"
 
-  Scenario Outline: A bump or the nightly moves the label-release caller to the new release's tag, never its commit
-    When a workflow pinning pubrules' release workflow at <pin> and job-osv at a commit is repinned as a bump does
-    Then the release workflow moves to the new release's tag, and job-osv to the release's commit
+  Scenario Outline: A bump or the nightly moves the label-release and release-wave callers to the new release's tag, never its commit
+    When a workflow pinning pubrules' <workflow> at <pin> and job-osv at a commit is repinned as a bump does
+    Then <workflow> moves to the new release's tag, and job-osv to the release's commit
 
     Examples:
-      | pin      |
-      | a tag    |
-      | a commit |
+      | workflow         | pin      |
+      | release.yml      | a tag    |
+      | release.yml      | a commit |
+      | release-wave.yml | a tag    |
+      | release-wave.yml | a commit |
 
   # --- label: the merged pull request's release label -----------------------------------
 

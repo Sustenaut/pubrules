@@ -709,7 +709,7 @@ def pins(root: Path, pubrel: str, lock: bool = True) -> list[str]:
     if tools_by_config(root, changes) or released or launched:
         from .repository import sync  # noqa: PLC0415
         sync(root, check=False)
-    from .ci import LABEL_RELEASE, is_generated  # noqa: PLC0415
+    from .ci import BY_TAG, is_generated  # noqa: PLC0415
     from .integrations_file import follow, scan_pins  # noqa: PLC0415
     scans = scan_pins(root)
     calls = owner_of(root)
@@ -734,11 +734,11 @@ def pins(root: Path, pubrel: str, lock: bool = True) -> list[str]:
                 # stays on the commit that has it; sync --check says so.
                 commit = (pubrel_commit(version, new, calls) if pattern is RELEASE_PIN
                           else release_commit())
-                # pubrules' release workflow moves by tag: the engine takes a label
-                # release only from it at a release tag (ci.LABEL_RELEASE).
+                # pubrules' release and release-wave workflows move by tag: the engine
+                # takes tokens only from them at a release tag (ci.BY_TAG).
                 moved = repin(pattern, new, calls, version, commit,
                               keep=(lambda m: not shipped(m["name"])) if pattern is PUBRULES_PIN else None,
-                              by_tag=(lambda m: m["name"] == LABEL_RELEASE) if pattern is PUBRULES_PIN else None)
+                              by_tag=(lambda m: m["name"] in BY_TAG) if pattern is PUBRULES_PIN else None)
             for m in pattern.finditer(new):
                 if pattern is PUBRULES_PIN and not shipped(m["name"]):
                     changes.append(f"{path.name}: {m['name']} stays at pubrules {m['version']}: "
@@ -748,7 +748,7 @@ def pins(root: Path, pubrel: str, lock: bool = True) -> list[str]:
                 if m["version"] != version and pattern is not PUBRULES_PIN:
                     changes.append(f"{path.name}: {what} {m['version']} -> {version}")
                 elif m["version"] == version and commit and m["commit"] != commit \
-                        and not (pattern is PUBRULES_PIN and m["name"] == LABEL_RELEASE):
+                        and not (pattern is PUBRULES_PIN and m["name"] in BY_TAG):
                     changes.append(f"{path.name}: {what} {version} pinned to {commit}")
             new = moved
         new = branches_by_release(new, path.name, skip, changes)
