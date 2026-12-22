@@ -29,6 +29,7 @@
         "src/pubrules/audit_prepare.py",
         "src/pubrules/crates.py",
         "src/pubrules/nightly.py",
+        "src/pubrules/release_wave.py",
         "src/pubrules/standard.json"
       ],
       "mode": "required"
@@ -45,6 +46,7 @@
       "paths": [
         ".github/workflows/ci.yml",
         ".github/workflows/content-ci.yml",
+        ".github/workflows/release-wave.yml",
         ".github/workflows/release.yml",
         ".github/workflows/service-needs.yml",
         ".github/workflows/wheel.yml",
@@ -88,10 +90,12 @@
       "paths": [
         ".github/workflows/job-sonar.yml",
         ".github/workflows/job-tested.yml",
+        ".github/workflows/release-wave.yml",
         ".github/workflows/wheel.yml",
         "Makefile",
         "src/pubrules/crates.py",
         "src/pubrules/protect.py",
+        "src/pubrules/release_wave.py",
         "src/pubrules/releases.py",
         "src/pubrules/wheel.py"
       ],
@@ -114,7 +118,8 @@
     {
       "plugin": "pypi.publish",
       "paths": [
-        "src/pubrules/locking.py"
+        "src/pubrules/locking.py",
+        "src/pubrules/release_wave.py"
       ],
       "mode": "required"
     },
