@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "The nightly's and `pubrules bump`'s pin mover moves a pin of pubrules' release-wave workflow to the new release's tag, never its commit, as it does release.yml's: the convergence engine takes a wave's tokens only from that workflow at a release tag (ci.BY_TAG)"
+}

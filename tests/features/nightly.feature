@@ -36,13 +36,18 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     Then it succeeds
     And ".github/workflows/ci.yml" pins pubrules' workflows to "0f3574a72707a46bae149d3ed7a4644b4837795a"
 
-  Scenario: pins moves pubrules' release workflow by its tag, never its commit: the engine takes a label release only at a tag
+  Scenario Outline: pins moves pubrules' <workflow> by its tag, never its commit: the engine takes its tokens only at a tag
     Given pubrules is a release whose tag names "0f3574a72707a46bae149d3ed7a4644b4837795a"
-    And a file ".github/workflows/ci.yml" holding "    uses: example-org/pubrules/.github/workflows/release.yml@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.0.1"
+    And a file ".github/workflows/<caller>" holding "    uses: example-org/pubrules/.github/workflows/<workflow>@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.0.1"
     When I run pubrules "pins" "--pubrel" "0.5.3" "--no-lock"
     Then it succeeds
-    And the file ".github/workflows/ci.yml" includes "pubrules/.github/workflows/release.yml@v"
-    And the file ".github/workflows/ci.yml" does not include "0f3574a72707a46bae149d3ed7a4644b4837795a"
+    And the file ".github/workflows/<caller>" includes "pubrules/.github/workflows/<workflow>@v"
+    And the file ".github/workflows/<caller>" does not include "0f3574a72707a46bae149d3ed7a4644b4837795a"
+
+    Examples:
+      | workflow         | caller           |
+      | release.yml      | ci.yml           |
+      | release-wave.yml | release-wave.yml |
 
   Scenario: pins moves a current pin by tag to the tag's commit
     Given pubrel's repository tags "v0.5.3"
