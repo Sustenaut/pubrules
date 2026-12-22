@@ -1132,10 +1132,12 @@ Which repositories `pubrules protect` acts on can come from outside it, in one f
 ```
 
 `protect` says it should carry pubrules' rulesets, and `govern` that a nightly
-keeps it current; each is false when left out. `project`, optional, labels it on
-the board. How a repository is protected stays in its own `pubrules.json`'s
-protect block. `pubrules protect [--check] --repos FILE` reads it; pubfleet reads
-the same file, and makes it from an owner's state file.
+keeps it current; each is false when left out. `queue`, optional, says the nightly
+may put its pull requests in the merge queue though merging one deploys, and
+`project`, optional, labels it on the board. How a repository is protected stays
+in its own `pubrules.json`'s protect block. `pubrules protect [--check] --repos
+FILE` reads it; pubfleet reads the same file, and makes it from an owner's state
+file.
 
 A repository's `pubrules.json` may name the GitHub variables it reads, never an org's
 values, the default each takes when nothing sets it, and the workflow that takes them in:
