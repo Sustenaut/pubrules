@@ -84,3 +84,25 @@ def heal(root: Path) -> list[str]:
         text += "".join(f"# {REQUIRED[name]}\n{name}\n" for name in appended)
         path.write_text(text, encoding="utf-8")
     return added
+
+
+def unignored_built(root: Path, paths: list[str]) -> list[str]:
+    """The built files (pubrules.json derived) .gitignore does not ignore."""
+    path = root / GITIGNORE
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    return [p for p in paths if not ignores(text, p)]
+
+
+def heal_built(root: Path, paths: list[str]) -> list[str]:
+    """Each built file .gitignore does not ignore, appended, anchored, under one comment.
+    Returns what it added."""
+    added = unignored_built(root, paths)
+    if added:
+        path = root / GITIGNORE
+        text = path.read_text(encoding="utf-8") if path.exists() else ""
+        if text and not text.endswith("\n"):
+            text += "\n"
+        text += ("\n" if text else "") + "# Made by builds and CI (pubrules derived), never committed.\n"
+        text += "".join(f"/{p}\n" for p in added)
+        path.write_text(text, encoding="utf-8")
+    return added

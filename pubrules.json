@@ -16,5 +16,6 @@
     ]
   },
   "pubtest": {"cassettes": true},
-  "wheel": {"pypi": true, "release_commit": "src/pubrules/release-commit"}
+  "wheel": {"pypi": true, "release_commit": "src/pubrules/release-commit"},
+  "derived": {"files": [{"path": "src/pubrules/standard.json", "write": ["python", "-m", "pubrules.standard"]}]}
 }

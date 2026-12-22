@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import sys
 from importlib import resources
 from pathlib import Path
@@ -589,8 +590,12 @@ def sync(root: Path, check: bool) -> int:
     filled = values(config, root, frozenset(owned) & {PUBSEC, PUBDEPLOY})
     wanted = [(path, render(every[path], filled)) for path in owned]
     wanted += workflows(config, root)
+    from . import derived  # noqa: PLC0415
+    if bad := derived.problems(config.get(derived.BLOCK, {})):
+        sys.exit(f"pubrules: {CONFIG}: {'; '.join(bad)}")
+    built = [d.path for d in derived.files(root, config) if d.built]
     if wheel_block is not None:
-        wanted.append((wheel.PATH, wheel.render(wheel_block)))
+        wanted.append((wheel.PATH, wheel.render(wheel_block, built)))
     from . import crates  # noqa: PLC0415
     if (crates_block := crates.block(config)) is not None:
         if bad := crates.problems(crates_block, config, root):
@@ -644,6 +649,22 @@ def sync(root: Path, check: bool) -> int:
     unignored = missing(root) if check else heal(root)
     if unignored and not check:
         print(f"updated  {GITIGNORE} (now ignores {', '.join(unignored)})")
+    from .ignores import heal_built, unignored_built  # noqa: PLC0415
+    for path in unignored_built(root, built) if check else heal_built(root, built):
+        if check:
+            print(f"pubrules: {GITIGNORE} does not ignore {path}, which builds make (pubrules.json derived): "
+                  "run `pubrules sync`", file=sys.stderr)
+            stale.append(GITIGNORE)
+        else:
+            print(f"updated  {GITIGNORE} (now ignores {path}, which builds make)")
+    for path in derived.tracked(root, built):
+        if check:
+            print(f"pubrules: {path} is built (pubrules.json derived), but the commit carries it: "
+                  "run `pubrules sync`, which stops tracking it", file=sys.stderr)
+            stale.append(path)
+        else:
+            subprocess.run(["git", "rm", "--cached", "--quiet", "--", path], cwd=root, check=True)
+            print(f"untracked {path} (builds make it now)")
     for path, want in wanted:
         target = root / path
         have = target.read_text(encoding="utf-8") if target.exists() else None

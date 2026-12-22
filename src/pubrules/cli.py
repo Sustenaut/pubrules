@@ -121,7 +121,7 @@ from .repository import (  # noqa: F401
 # to this pubrules (bump, pins, nightly), start one (init, new), or act on
 # other repositories run as whichever pubrules is installed.
 PINNED_COMMANDS = {"sync", "lock", "supply-chain", "doc-coverage", "required", "conform", "gherkin", "audit",
-                   "record"}
+                   "record", "derived"}
 
 
 def wrong_pubrules(root: Path, command: str) -> str | None:
@@ -194,6 +194,13 @@ def main(argv: list[str] | None = None) -> int:
     p = commands.add_parser("sync", help="rewrite, or with --check verify, the managed files")
     p.add_argument("--check", action="store_true")
     commands.add_parser("lock", help="pin tests/requirements.txt with hashes")
+    p = commands.add_parser("derived", help="the generated files: make them, check them, or list them")
+    mode = p.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--write", action="store_true", help="make every generated file")
+    mode.add_argument("--check", action="store_true",
+                      help="make them, then fail where a committed one changed or a check failed")
+    mode.add_argument("--list", action="store_true", help="print them, as JSON")
+    p.add_argument("--built", action="store_true", help="with --write: only the files builds make")
     p = commands.add_parser("supply-chain",
                             help="write, or with --check verify, each crate's SUPPLY-CHAIN.md")
     p.add_argument("--check", action="store_true")
@@ -309,6 +316,17 @@ def main(argv: list[str] | None = None) -> int:
                    key=not args.no_key, lock=not args.no_lock)
     if args.command == "sync":
         return sync(root, args.check)
+    if args.command == "derived":
+        from . import derived  # noqa: PLC0415
+        config = read_config(root)
+        if bad := derived.problems(config.get(derived.BLOCK, {})):
+            sys.exit(f"pubrules: pubrules.json: {'; '.join(bad)}")
+        if args.list:
+            print(derived.listed(root, config))
+            return 0
+        if args.built and not args.write:
+            sys.exit("pubrules: derived --built goes with --write")
+        return derived.write(root, config, built_only=args.built) if args.write else derived.check(root, config)
     if args.command == "supply-chain":
         from .supply_chain import run
         return run(root, args.crates, args.check)
