@@ -47,18 +47,18 @@ def tag_pinned(repo):
     assert pins[0]["commit"] is None and pins[0]["version"] == __version__, pins[0][0]
 
 
-@when("a workflow pinning pubrules' release workflow at a tag and job-osv at a commit is repinned as a bump does",
-      target_fixture="repinned")
-def repinned():
-    text = ("uses: Sustenaut/pubrules/.github/workflows/release.yml@v0.1.0\n"
+@when(parsers.parse("a workflow pinning pubrules' release workflow at {pin} and job-osv at a commit is repinned "
+                    "as a bump does"), target_fixture="repinned")
+def repinned(pin):
+    at = "v0.1.0" if pin == "a tag" else f"{'1' * 40} # v0.1.0"
+    text = (f"uses: Sustenaut/pubrules/.github/workflows/release.yml@{at}\n"
             f"uses: Sustenaut/pubrules/.github/workflows/job-osv.yml@{'1' * 40} # v0.1.0\n")
-    return repin(PUBRULES_PIN, text, "Sustenaut", "0.2.0", "2" * 40,
-                 keep=lambda m: m["name"] == LABEL_RELEASE and not m["commit"])
+    return repin(PUBRULES_PIN, text, "Sustenaut", "0.2.0", "2" * 40, by_tag=lambda m: m["name"] == LABEL_RELEASE)
 
 
-@then("the release workflow keeps its tag, and job-osv moves to the release's commit")
+@then("the release workflow moves to the new release's tag, and job-osv to the release's commit")
 def kept_tag(repinned):
-    assert "release.yml@v0.1.0\n" in repinned, repinned
+    assert "release.yml@v0.2.0\n" in repinned, repinned
     assert f"job-osv.yml@{'2' * 40} # v0.2.0" in repinned, repinned
 
 
