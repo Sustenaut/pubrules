@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.67.0 is released as v0.67.0 from commit c5abc8d0074ac09cd2972a99796eeb34d0d3ca9e.",
+      "content": "pubrules 0.68.0 is released as v0.68.0 from commit 552929c34177bdb29b06bf1f5be421b5db8d5119.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.67.0",
+            "0.68.0",
             "pubrules --version",
-            "pubrules 0.67.0",
-            "v0.67.0",
-            "c5abc8d0074ac09cd2972a99796eeb34d0d3ca9e"
+            "pubrules 0.68.0",
+            "v0.68.0",
+            "552929c34177bdb29b06bf1f5be421b5db8d5119"
           ]
         ]
       },
-      "scope": "the published release v0.67.0 of pubrules",
+      "scope": "the published release v0.68.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "c5abc8d0074ac09cd2972a99796eeb34d0d3ca9e"
+          "revision": "552929c34177bdb29b06bf1f5be421b5db8d5119"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.67.0 was released on 2026-12-21 from commit c5abc8d0074ac09cd2972a99796eeb34d0d3ca9e with these changes.",
+      "content": "pubrules 0.68.0 was released on 2026-12-22 from commit 552929c34177bdb29b06bf1f5be421b5db8d5119 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,32 +57,32 @@
         ],
         "rows": [
           [
-            "added",
-            "A Python package whose pyproject.toml has a [tool.pubdep] table keeps an items record, and pubrules now checks it and keeps it current: `pubrules sync` pins pubdep 0.1.0 in tests/requirements-pubrules.txt, `sync --check` fails until the lock pins it (`pubrules lock`), and the functional job runs `pubdep items --check` after set-up, so the record cannot drift from the code. `pubrules lock` (the nightly's relock too) writes the record again from the new lock, since an item's id hashes the installed versions of what it imports; a new `make items` target and an AGENTS.md rule have a code change carry its record. A package without the table is unchanged. pubrules ships its own record, src/pubrules/items.json."
+            "fixed",
+            "The repos file takes `queue` (true or false), which pubfleet 0.13 writes for a repository whose deploying pull requests the nightly queues, so `pubfleet cycles` and `pubrules protect --repos` read that file again."
+          ],
+          [
+            "fixed",
+            "The nightly's and `pubrules bump`'s pin mover moves a pin of pubrules' release workflow to the new release's tag, never its commit, as the convergence engine takes a label release only from that workflow at a release tag; a commit pin (as the nightly made pubrules' own on 2026-12-22) moves back to a tag"
           ],
           [
             "changed",
-            "A release pull request (changelog, corpus records and version lines only) takes the tests of its merge base's run, as a pull request of non-code files does, so its CI passes in seconds; job-tested checks that every changed manifest line is a version line and that no file the tests read names the new version"
-          ],
-          [
-            "added",
-            "Where the convergence engine cuts on runners, the release workflow's approve job cuts the release itself: `label-release ask --hand-off FILE` takes the cut's tokens the engine hands it once, the job runs `pubrel prepare --no-pr` with each object signed by the engine, and `label-release bundle` hands the commit back as a git bundle, which the engine checks, pushes and opens; the job then follows the release to its end"
+            "`pubrules label-release cut` cuts a release on the approving run's runner, as release.yml's approve job did in shell: the base corpus at the engine's commit (the one the hand-off names, if it names one), `make venv`, `pubrel prepare --no-pr` for one package with each object signed by the engine, and a git bundle of the release commit. release.yml runs it; a wave's cut legs will too"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.67.0 of pubrules",
+      "scope": "the published release v0.68.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "c5abc8d0074ac09cd2972a99796eeb34d0d3ca9e"
+          "revision": "552929c34177bdb29b06bf1f5be421b5db8d5119"
         }
       ]
     }
   },
-  "created": "2026-12-21T00:00:00Z",
+  "created": "2026-12-22T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
