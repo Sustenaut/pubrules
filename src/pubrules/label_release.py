@@ -8,6 +8,8 @@ member of the squad to approve it in GitHub, and asks the convergence engine to 
                                  [--comment FILE]
     pubrules label-release bundle --package P --release ID --cut FILE --ready FILE --bundle FILE [--engine URL]
                                  [--comment FILE]
+    pubrules label-release cut   --package P --plan SHA256 --release ID --cut FILE --approval URL
+                                 --approved-sha SHA --ready FILE --bundle FILE [--engine URL] [--comment FILE]
 
 The workflow makes the GitHub calls itself (`gh api`, with the job's own token) and hands
 this command what GitHub said, so each stage is a function of files and answers:
@@ -29,6 +31,9 @@ this command what GitHub said, so each stage is a function of files and answers:
   FILE`, an engine that cuts on the run's own runner (convergence-engine's runner_cuts.py)
   hands the cut's tokens to the first look: they are written to FILE (mode 0600, never
   printed), the step output `cut` is `true`, and the step ends there so the job can cut.
+- `cut` cuts it on this runner, as the engine's cut Job did (release_cut.py): the base
+  corpus at the engine's commit, `make venv`, `pubrel prepare --no-pr` with each object
+  signed by the engine, and a git bundle of the release commit.
 - `bundle` posts that cut to the engine (`POST /releases/ID/bundle`, with the release's
   own token from the hand-off): the plan `pubrel ready --json` printed and the git bundle
   of the commit `pubrel prepare --no-pr` made. The engine checks it, pushes it and opens
@@ -46,11 +51,14 @@ import json
 import os
 import re
 import sys
+import tempfile
 import urllib.parse
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from .paths import confined
+from .release_cut import CutFailed, Run, cut
 from .service_needs import (
     ENGINE,
     EVERY,
@@ -295,7 +303,7 @@ def _read_json(path: str, what: str) -> Any:
 
 
 def main(argv: list[str], env: dict[str, str] | None = None,
-         http: Http | None = None) -> int:
+         http: Http | None = None, run: Run | None = None) -> int:
     parser = argparse.ArgumentParser(prog="pubrules label-release", description=__doc__.split("\n")[0])
     stages = parser.add_subparsers(dest="stage", required=True)
     one = stages.add_parser("label", help="the merged pull request's release label")
@@ -319,7 +327,17 @@ def main(argv: list[str], env: dict[str, str] | None = None,
     four.add_argument("--ready", required=True, help="what `pubrel ready --json` printed")
     four.add_argument("--bundle", required=True, help="the git bundle of the release commit")
     four.add_argument("--engine", default=ENGINE)
-    for each in (one, two, three, four):
+    five = stages.add_parser("cut", help="cut the release the engine handed this run, on this runner")
+    five.add_argument("--package", required=True, action="append", help="a package to cut; repeat for several")
+    five.add_argument("--plan", required=True, help="the approved plan's SHA-256")
+    five.add_argument("--release", required=True, help="the release's id, the ask step's output")
+    five.add_argument("--cut", required=True, help="the file the ask step wrote with --hand-off")
+    five.add_argument("--approval", required=True, help="the approving run's address")
+    five.add_argument("--approved-sha", required=True, help="the approved commit")
+    five.add_argument("--ready", required=True, help="write what `pubrel ready --json` prints here")
+    five.add_argument("--bundle", required=True, help="write the git bundle of the release commit here")
+    five.add_argument("--engine", default=ENGINE)
+    for each in (one, two, three, four, five):
         each.add_argument("--comment", default="", help="write the pull request's comment here")
     args = parser.parse_args(argv)
     env = dict(os.environ) if env is None else env
@@ -341,6 +359,22 @@ def main(argv: list[str], env: dict[str, str] | None = None,
     elif args.stage == "plan":
         code, outputs, comment = plan(_read_json(args.ready, "the --ready file"), args.package,
                                       env.get("GITHUB_REPOSITORY_OWNER", ""), args.pubrel)
+    elif args.stage == "cut":
+        handed = _read_json(args.cut, "the --cut file")
+        try:
+            if not isinstance(handed, dict):
+                raise CutFailed("this run holds no hand-off")
+            cut(workdir=Path.cwd(), temp=Path(env.get("RUNNER_TEMP") or tempfile.gettempdir()), handed=handed,
+                packages=args.package, plan=args.plan, release=args.release, engine=args.engine,
+                approval=args.approval, approved_sha=args.approved_sha,
+                ready=confined(args.ready, "the --ready file"), bundle=confined(args.bundle, "the --bundle file"),
+                http=http or Http(send=send, token=lambda _audience: ""), env=env, **({"run": run} if run else {}))
+            code, comment = 0, ""
+        except CutFailed as e:
+            print(f"label-release: {e}")
+            code = 1
+            comment = f"{TOP} of {clean(', '.join(args.package))}: not cut\n\nThe cut on this runner stopped: {e}.\n"
+        outputs = {}
     elif args.stage == "bundle":
         if http is None:  # pragma: no cover - the network: the engine checks, pushes and opens before it answers
             http = Http(send=lambda *call: send(*call, timeout=BUNDLE_SECONDS), token=lambda _audience: "")

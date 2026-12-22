@@ -1,0 +1,109 @@
+Feature: A release cut on the approving run's runner
+  Where the convergence engine cuts on runners, it hands the approving run the cut's tokens
+  once, and the run cuts the release itself (`pubrules label-release cut`, release_cut.py),
+  as the engine's cut Job did: the base corpus at the engine's commit, the repository's own
+  pubrules, `pubrel prepare --no-pr` with each object signed by the engine, and a git bundle
+  of the release commit alone, which `label-release bundle` hands the engine.
+
+  Scenario: The cut clones the corpus, prepares the release signed by the engine, and bundles its commit
+    Given the run holds a hand-off from the engine for the approver "schryer"
+    When the run cuts pubrel on this runner
+    Then it ends with 0
+    And the commands ran in this order:
+      | command                                                         |
+      | git clone the base corpus Sustenaut/publet-corpus beside the checkout |
+      | git checkout the corpus commit                                  |
+      | git config user.name schryer                                    |
+      | git config user.email schryer@users.noreply.github.com          |
+      | make venv                                                       |
+      | pubrel signer --package pubrel schryer                          |
+      | pubrel ready --json                                             |
+      | pubrel prepare --no-pr --package pubrel                         |
+      | git for-each-ref                                                |
+      | git rev-parse release/v0.9.7^                                   |
+      | git bundle create the bundle of release/v0.9.7 less its parent  |
+    And the corpus was cloned with the corpus token, as a header and not in the address
+    And pubrel prepare signed through the engine with the release's token, for the approved plan and commit
+    And the corpus signs as the approver's key, at the key reference the engine named
+    And nothing printed holds a token
+
+  Scenario: The cut clones the base corpus the engine names
+    Given the run holds a hand-off from the engine for the approver "schryer", naming the corpus "example-org/base-corpus"
+    When the run cuts pubrel on this runner
+    Then it ends with 0
+    And the commands ran in this order:
+      | command                                                         |
+      | git clone the base corpus example-org/base-corpus beside the checkout |
+      | git checkout the corpus commit                                  |
+      | git config user.name schryer                                    |
+      | git config user.email schryer@users.noreply.github.com          |
+      | make venv                                                       |
+      | pubrel signer --package pubrel schryer                          |
+      | pubrel ready --json                                             |
+      | pubrel prepare --no-pr --package pubrel                         |
+      | git for-each-ref                                                |
+      | git rev-parse release/v0.9.7^                                   |
+      | git bundle create the bundle of release/v0.9.7 less its parent  |
+
+  Scenario: Packages released together are prepared in one commit
+    Given the run holds a hand-off from the engine for the approver "schryer"
+    When the run cuts pubrel and pubsign on this runner
+    Then it ends with 0
+    And pubrel prepare ran once, for "pubrel" and "pubsign"
+
+  Scenario: Packages whose keys for the approver differ are not cut together
+    Given the run holds a hand-off from the engine for the approver "schryer"
+    And pubrel signer names another key for pubsign
+    When the run cuts pubrel and pubsign on this runner
+    Then it ends with 1
+    And the comment file says "The cut on this runner stopped: release.json enrols no one key of schryer for every package cut together."
+    And pubrel prepare did not run
+
+  Scenario Outline: A failed step stops the cut, and nothing after it runs
+    Given the run holds a hand-off from the engine for the approver "schryer"
+    And <failing> fails
+    When the run cuts pubrel on this runner
+    Then it ends with 1
+    And the comment file says "The cut on this runner stopped: <reason>."
+    And the cut ran nothing after <failing>
+
+    Examples:
+      | failing                | reason                                  |
+      | git clone              | cloning the base corpus failed (exit 1) |
+      | make                   | make venv failed (exit 1)               |
+      | pubrel prepare         | pubrel prepare failed (exit 1)          |
+      | git bundle             | bundling the release commit failed (exit 1) |
+
+  Scenario: pubrel prepare making no release branch stops the cut
+    Given the run holds a hand-off from the engine for the approver "schryer"
+    And pubrel prepare makes no release branch
+    When the run cuts pubrel on this runner
+    Then it ends with 1
+    And the comment file says "The cut on this runner stopped: pubrel prepare made no release branch."
+
+  Scenario Outline: The engine naming no key stops the cut before anything is signed
+    Given the run holds a hand-off from the engine for the approver "schryer"
+    And the engine answers the key with <answer>
+    When the run cuts pubrel on this runner
+    Then it ends with 1
+    And the comment file says "The cut on this runner stopped: the engine named no key (<status>)."
+    And pubrel prepare did not run
+
+    Examples:
+      | answer      | status |
+      | 403         | 403    |
+      | not JSON    | 200    |
+      | no key_ref  | 200    |
+
+  Scenario Outline: A hand-off without what the cut needs is not cut
+    Given the run holds <hand-off>
+    When the run cuts pubrel on this runner
+    Then it ends with 1
+    And the comment file says "The cut on this runner stopped: <reason>."
+    And no command ran
+
+    Examples:
+      | hand-off                                   | reason                                                          |
+      | no hand-off                                | this run holds no hand-off                                      |
+      | a hand-off without the corpus token        | the hand-off lacks the approver, a token or the corpus commit   |
+      | a hand-off without an approver             | the hand-off lacks the approver, a token or the corpus commit   |
