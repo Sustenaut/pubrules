@@ -5,8 +5,9 @@
     ]}
 
 `protect` says it should carry pubrules' rulesets, `govern` that a nightly
-keeps it current, and `project` (optional) names a group on the board. How it
-is protected stays in its own pubrules.json's protect block. `pubrules board`,
+keeps it current, `queue` (optional) that the nightly may queue its pull requests
+though merging one deploys, and `project` (optional) names a group on the board.
+How it is protected stays in its own pubrules.json's protect block. `pubrules board`,
 `pubrules protect` and `pubrules freshness` take one with `--repos FILE`, and the
 reusable board.yml and nightly.yml take the same thing as a JSON input. pubrules
 doesn't care who writes it.
@@ -21,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
-KEYS = {"repo", "protect", "govern", "project"}
+KEYS = {"repo", "protect", "govern", "queue", "project"}
 
 
 def problem(entry: Any) -> str | None:
@@ -31,8 +32,8 @@ def problem(entry: Any) -> str | None:
     name = entry["repo"]
     if entry.keys() - KEYS:
         return f"{name}: {', '.join(sorted(entry.keys() - KEYS))} is not a setting; it takes " \
-               f"protect, govern and project"
-    for key in ("protect", "govern"):
+               f"protect, govern, queue and project"
+    for key in ("protect", "govern", "queue"):
         if not isinstance(entry.get(key, False), bool):
             return f"{name}: \"{key}\" must be true or false, not {json.dumps(entry[key])}"
     if not isinstance(entry.get("project", ""), str):

@@ -22,6 +22,11 @@ Feature: A repos file says which repositories pubrules protect acts on
     Then it does not succeed
     And it warns "--repos takes the place of --require"
 
+  Scenario: An entry may hold every setting at once
+    Given the repos file gives "o/one" every setting an entry may hold
+    When the repos file is read
+    Then its one entry comes back as written
+
   Scenario Outline: A repos file that is wrong is refused, saying why
     Given an empty repository
     And a file "repos.json" holding "<text>"
@@ -37,5 +42,6 @@ Feature: A repos file says which repositories pubrules protect acts on
       | {"repositories": [{"repo": "nope"}]}                       | needs a repo, OWNER/NAME    |
       | {"repositories": [{"repo": "a/b", "checks": []}]}          | checks is not a setting     |
       | {"repositories": [{"repo": "a/b", "protect": "yes"}]}      | "protect" must be true      |
+      | {"repositories": [{"repo": "a/b", "queue": "yes"}]}        | "queue" must be true        |
       | {"repositories": [{"repo": "a/b", "project": 1}]}          | "project" must be a name    |
       | {"repositories": [{"repo": "a/b"}, {"repo": "a/b"}]}       | a/b more than once          |
