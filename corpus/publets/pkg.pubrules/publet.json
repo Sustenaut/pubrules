@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.68.0 is released as v0.68.0 from commit 552929c34177bdb29b06bf1f5be421b5db8d5119.",
+      "content": "pubrules 0.68.1 is released as v0.68.1 from commit 7b2854039b4492800641143ee7d41d9649de1d64.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.68.0",
+            "0.68.1",
             "pubrules --version",
-            "pubrules 0.68.0",
-            "v0.68.0",
-            "552929c34177bdb29b06bf1f5be421b5db8d5119"
+            "pubrules 0.68.1",
+            "v0.68.1",
+            "7b2854039b4492800641143ee7d41d9649de1d64"
           ]
         ]
       },
-      "scope": "the published release v0.68.0 of pubrules",
+      "scope": "the published release v0.68.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "552929c34177bdb29b06bf1f5be421b5db8d5119"
+          "revision": "7b2854039b4492800641143ee7d41d9649de1d64"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.68.0 was released on 2026-12-22 from commit 552929c34177bdb29b06bf1f5be421b5db8d5119 with these changes.",
+      "content": "pubrules 0.68.1 was released on 2026-12-22 from commit 7b2854039b4492800641143ee7d41d9649de1d64 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,27 +57,27 @@
         ],
         "rows": [
           [
-            "fixed",
-            "The repos file takes `queue` (true or false), which pubfleet 0.13 writes for a repository whose deploying pull requests the nightly queues, so `pubfleet cycles` and `pubrules protect --repos` read that file again."
+            "added",
+            "`pubrules derived` makes (`--write`), checks (`--check`) or lists (`--list`) a repository's generated files: the items record where pyproject.toml has a [tool.pubdep] table, and the files pubrules.json's new `derived` block names. The functional job runs `derived --check` in place of `pubdep items --check`. With `\"built\": true` (to be switched on once pubrel records built files in the release it signs) sync has git ignore them and stops tracking them, `make venv` makes them, and wheel.yml makes them in the locked environment and checks the wheel holds them"
+          ],
+          [
+            "added",
+            "The release-wave workflow (`.github/workflows/release-wave.yml`) releases the night's packages in waves, one approval per wave: a job per repository runs `pubrel ready`, `pubfleet waves --next` picks the wave, the approve job in the environment `release-wave` posts its SHA-256 to the convergence engine, one cut leg per release takes its cut and cuts it at the commit the hand-off names, and the done job posts each release's tag and registry. `pubrules label-release` gains the stages `wave-plan`, `wave-approve`, `wave-take` and `wave-done`"
           ],
           [
             "fixed",
-            "The nightly's and `pubrules bump`'s pin mover moves a pin of pubrules' release workflow to the new release's tag, never its commit, as the convergence engine takes a label release only from that workflow at a release tag; a commit pin (as the nightly made pubrules' own on 2026-12-22) moves back to a tag"
-          ],
-          [
-            "changed",
-            "`pubrules label-release cut` cuts a release on the approving run's runner, as release.yml's approve job did in shell: the base corpus at the engine's commit (the one the hand-off names, if it names one), `make venv`, `pubrel prepare --no-pr` for one package with each object signed by the engine, and a git bundle of the release commit. release.yml runs it; a wave's cut legs will too"
+            "The nightly's and `pubrules bump`'s pin mover moves a pin of pubrules' release-wave workflow to the new release's tag, never its commit, as it does release.yml's: the convergence engine takes a wave's tokens only from that workflow at a release tag (ci.BY_TAG)"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.68.0 of pubrules",
+      "scope": "the published release v0.68.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "552929c34177bdb29b06bf1f5be421b5db8d5119"
+          "revision": "7b2854039b4492800641143ee7d41d9649de1d64"
         }
       ]
     }
