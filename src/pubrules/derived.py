@@ -18,7 +18,7 @@ pubrel records each built file's SHA-256 in the release it signs (the design's p
 a package whose dependents update on item hashes may not drop its tracked copy before then.
 
 `pubrules derived --write` makes every file (`--built`: only the built ones, as `make venv`
-and wheel.yml do); `--check` makes them, then fails where a committed one changed, a check
+and wheel.yml do); `--check` makes them, then fails where a committed one changed (its bytes before and after), a check
 command failed, or a built one is missing; `--list` prints them as JSON.
 """
 
@@ -144,13 +144,8 @@ def write(root: Path, config: dict[str, Any], *, built_only: bool = False) -> in
     return 1 if failed else 0
 
 
-def _changed(root: Path, paths: list[str]) -> list[str]:
-    """The committed paths whose working copy differs from the commit, new ones included."""
-    if not paths:
-        return []
-    done = subprocess.run(["git", "status", "--porcelain", "--", *paths], cwd=root,
-                          capture_output=True, text=True, check=False)
-    return [line[3:] for line in done.stdout.splitlines() if line[3:] in paths]
+def _read(path: Path) -> bytes | None:
+    return path.read_bytes() if path.is_file() else None
 
 
 def tracked(root: Path, paths: list[str]) -> list[str]:
@@ -165,6 +160,7 @@ def check(root: Path, config: dict[str, Any]) -> int:
     """Make every generated file, then fail where a committed one changed, a check failed,
     or a built one is missing."""
     found = files(root, config)
+    before = {d.path: _read(root / d.path) for d in found if not d.built}
     bad = []
     for d in found:
         if not _run(root, d.write):
@@ -173,7 +169,7 @@ def check(root: Path, config: dict[str, Any]) -> int:
             bad.append(f"{d.path}: its check failed (above)")
         elif d.built and not (root / d.path).is_file():
             bad.append(f"{d.path}: built, but its write command made no file")
-    for path in _changed(root, [d.path for d in found if not d.built]):
+    for path in [p for p, held in before.items() if _read(root / p) != held]:
         bad.append(f"{path}: out of date in the commit; run `pubrules derived --write` and commit it")
     for line in bad:
         print(f"pubrules: {line}", file=sys.stderr)

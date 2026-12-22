@@ -191,6 +191,12 @@
       "reason": "Not moved onto Caller.run yet: declaring local.tools would replay every program pubrules' suite runs, and its cassettes don't hold those calls yet"
     },
     {
+      "path": "src/pubrules/derived.py",
+      "program": "git",
+      "until": "2026-12-31",
+      "reason": "Not moved onto Caller.run yet: git as decisions.py runs it (which files a commit tracks; untracking a built file)"
+    },
+    {
       "path": "src/pubrules/doc_coverage.py",
       "program": "cargo",
       "until": "2026-12-31",
@@ -243,6 +249,12 @@
       "program": "git",
       "until": "2026-12-31",
       "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
+    },
+    {
+      "path": "src/pubrules/repository.py",
+      "program": "git",
+      "until": "2026-12-31",
+      "reason": "Not moved onto Caller.run yet: git as decisions.py runs it (which files a commit tracks; untracking a built file)"
     },
     {
       "path": "src/pubrules/standard.py",
