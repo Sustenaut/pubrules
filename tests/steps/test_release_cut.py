@@ -29,7 +29,7 @@ class Runner:
     def __init__(self) -> None:
         self.ran: list[tuple[list[str], dict[str, str]]] = []
         self.failing = ""
-        self.authors = {"pubrel": "pub:sha2-384:schryer-pubrel", "pubsign": "pub:sha2-384:schryer-pubrel"}
+        self.authors = {"pubrel": "pub:sha2-384:schryer-pubrel"}
         self.branches = "release/v0.9.7\n"
 
     def __call__(self, command, *, cwd, env=None, stdout=None):
@@ -85,12 +85,12 @@ def holds_odd(run_, what):
                      "a hand-off without an approver": dict(CUT)}[what])
 
 
-@given(parsers.parse("pubrel signer names another key for {package}"))
-def other_key(run_, package):
-    run_["runner"].authors[package] = "pub:sha2-384:someone-else"
+@given(parsers.parse("pubrel signer names no key for {package}"))
+def no_key(run_, package):
+    run_["runner"].authors[package] = ""
 
 
-@given(parsers.re(r"(?P<command>git clone|make|pubrel prepare|git bundle) fails$"))
+@given(parsers.re(r"(?P<command>git clone|make|pubrel signer|pubrel prepare|git bundle) fails$"))
 def fails(run_, command):
     run_["runner"].failing = command
 
@@ -198,12 +198,6 @@ def corpus_config(run_):
 @then("nothing printed holds a token")
 def no_token(run_):
     assert not any(t in line for line in run_["printed"] for t in (CUT["release_token"], CUT["corpus_token"]))
-
-
-@then(parsers.parse('pubrel prepare ran once, for "{a}" and "{b}"'))
-def prepared_once(run_, a, b):
-    ((command, _env),) = _prepares(run_)
-    assert command[3:7] == ["--package", a, "--package", b]
 
 
 @then("pubrel prepare did not run")

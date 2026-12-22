@@ -1,7 +1,7 @@
 """A release cut on the runner of the job the engine handed it to: what the engine's cut Job
 did, run by pubrules' release workflows (release.yml's approve job, and a wave's cut legs).
 
-    pubrules label-release cut --package P [--package Q] --plan SHA256 --release ID --cut FILE
+    pubrules label-release cut --package P --plan SHA256 --release ID --cut FILE
                                --approval URL --approved-sha SHA --ready FILE --bundle FILE [--engine URL]
 
 The job checked out the approved commit (with main's history and tags, and no token kept in
@@ -16,8 +16,8 @@ The job checked out the approved commit (with main's history and tags, and no to
    The corpus signs as the one ML-DSA-87 key release.json enrols for the approver
    (`pubrel signer`), whose key reference the engine names (`GET /releases/ID/key`).
 5. `pubrel ready --json` writes the plan the engine compares with the approved one, and
-   `pubrel prepare --no-pr` makes the release commit, for every package named (a repository
-   whose packages are released together makes one commit, one bundle and one pull request).
+   `pubrel prepare --no-pr` makes the release commit. One package: pubrel prepare takes the
+   first `--package` alone, so a cut of several is refused before anything is signed.
 6. The commit is bundled on its own (`git bundle`, the release branch less its parent) for
    `label-release bundle` to hand the engine.
 
@@ -76,6 +76,8 @@ def cut(*, workdir: Path, temp: Path, handed: dict[str, Any], packages: Sequence
     if not approver or not all(isinstance(x, str) and x for x in (token, corpus_token, commit)):
         raise CutFailed("the hand-off lacks the approver, a token or the corpus commit")
     corpus = str(handed.get("corpus_repository") or CORPUS)
+    if len(packages) != 1:  # pubrel prepare takes the first --package alone
+        raise CutFailed("a cut on a runner prepares one package; release several with `pubrel prepare` by hand")
 
     def step(what: str, command: Sequence[str], *, cwd: Path = workdir, extra: dict[str, str] | None = None,
              stdout: Any = None) -> subprocess.CompletedProcess:
@@ -111,11 +113,10 @@ def cut(*, workdir: Path, temp: Path, handed: dict[str, Any], packages: Sequence
     signing = {"RELEASE_TOKEN": token, "ENGINE": engine, "RELEASE": release}
     release_json = json.loads((workdir / "release.json").read_text(encoding="utf-8"))
     config = workdir / release_json.get("corpus", "corpus") / ".publet" / "config"
-    authors = {step("pubrel signer", ["pubrel", "signer", "--package", package, approver],
-                    stdout=subprocess.PIPE).stdout.strip() for package in packages}
-    if len(authors) != 1 or "" in authors:
-        raise CutFailed(f"release.json enrols no one key of {clean(approver)} for every package cut together")
-    author = authors.pop()
+    author = step("pubrel signer", ["pubrel", "signer", "--package", packages[0], approver],
+                  stdout=subprocess.PIPE).stdout.strip()
+    if not author:
+        raise CutFailed(f"release.json enrols no key of {clean(approver)} for {clean(packages[0])}")
     config.parent.mkdir(parents=True, exist_ok=True)
     kept = [line for line in (config.read_text(encoding="utf-8").splitlines() if config.exists() else [])
             if not line.startswith(("author=", "key-ref="))]

@@ -45,18 +45,19 @@ Feature: A release cut on the approving run's runner
       | git rev-parse release/v0.9.7^                                   |
       | git bundle create the bundle of release/v0.9.7 less its parent  |
 
-  Scenario: Packages released together are prepared in one commit
+  Scenario: A cut of several packages is refused before anything runs, as pubrel prepare takes one
     Given the run holds a hand-off from the engine for the approver "schryer"
-    When the run cuts pubrel and pubsign on this runner
-    Then it ends with 0
-    And pubrel prepare ran once, for "pubrel" and "pubsign"
-
-  Scenario: Packages whose keys for the approver differ are not cut together
-    Given the run holds a hand-off from the engine for the approver "schryer"
-    And pubrel signer names another key for pubsign
     When the run cuts pubrel and pubsign on this runner
     Then it ends with 1
-    And the comment file says "The cut on this runner stopped: release.json enrols no one key of schryer for every package cut together."
+    And the comment file says "The cut on this runner stopped: a cut on a runner prepares one package; release several with `pubrel prepare` by hand."
+    And no command ran
+
+  Scenario: pubrel signer naming no key for the approver stops the cut before anything is signed
+    Given the run holds a hand-off from the engine for the approver "schryer"
+    And pubrel signer names no key for pubrel
+    When the run cuts pubrel on this runner
+    Then it ends with 1
+    And the comment file says "The cut on this runner stopped: release.json enrols no key of schryer for pubrel."
     And pubrel prepare did not run
 
   Scenario Outline: A failed step stops the cut, and nothing after it runs
@@ -70,6 +71,7 @@ Feature: A release cut on the approving run's runner
     Examples:
       | failing                | reason                                  |
       | git clone              | cloning the base corpus failed (exit 1) |
+      | pubrel signer          | pubrel signer failed (exit 1)           |
       | make                   | make venv failed (exit 1)               |
       | pubrel prepare         | pubrel prepare failed (exit 1)          |
       | git bundle             | bundling the release commit failed (exit 1) |
