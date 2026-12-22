@@ -179,12 +179,14 @@ def ref(version: str, commit: str | None) -> str:
 
 
 def repin(pattern: re.Pattern[str], text: str, owner: str, version: str,
-          commit: str | None, keep: Callable[[re.Match[str]], bool] | None = None) -> str:
+          commit: str | None, keep: Callable[[re.Match[str]], bool] | None = None,
+          by_tag: Callable[[re.Match[str]], bool] | None = None) -> str:
     """`text` with every pin `pattern` matches (its `path`, after the
     owner, through `@`) moved to `owner`'s, at `version`; one `keep` says
-    stays as it is."""
+    stays as it is, and one `by_tag` says moves to the version's tag, not
+    its commit."""
     return pattern.sub(lambda m: m.group(0) if keep and keep(m)
-                       else f"{owner}/{m['path']}{ref(version, commit)}", text)
+                       else f"{owner}/{m['path']}{ref(version, None if by_tag and by_tag(m) else commit)}", text)
 
 
 def release_commit() -> str | None:
