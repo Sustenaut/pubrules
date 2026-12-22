@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "The nightly's and `pubrules bump`'s pin mover moves a pin of pubrules' release workflow to the new release's tag, never its commit, as the convergence engine takes a label release only from that workflow at a release tag; a commit pin (as the nightly made pubrules' own on 2026-12-22) moves back to a tag"
-}
