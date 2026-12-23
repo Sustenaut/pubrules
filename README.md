@@ -870,7 +870,10 @@ whose words and scope hashes are unchanged keeps its verdict and the
 findings that name it (`§7.1 ...`), under "Carried from VERSION", and needs
 nobody. A rule judged per file is marked again for the files that changed
 only, with the earlier verdict standing for the rest. A release that only
-moves dependencies carries every rule. A report that still marks a rule is
+moves dependencies carries every rule. In the workflows' hash, pins, versions
+(a version input's two-part one too) and the `release` file list of the plan
+pubrules writes into ci.yml are blanked; a job, step, command, event or any
+other input added, removed or changed still counts. A report that still marks a rule is
 never carried from.
 
 `--check` hashes the scopes again, so a change after the audit, such as a

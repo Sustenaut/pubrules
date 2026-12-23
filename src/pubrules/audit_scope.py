@@ -34,6 +34,13 @@ PIN = re.compile(r"(uses:\s*[^\s@]+)@\S+(?:\s+#.*)?")
 # tags a tool is installed from (`"tag": "publet-core-v0.2.1"`).
 TAG = re.compile(r"""(\btag\\?["']?\s*[:=]\s*\\?["']?)[\w./+-]+""")
 MOVES = re.compile(r"\b[0-9a-f]{40}\b|\bv?\d+\.\d+\.\d+(?:[-+][\w.]+)?\b")
+# The `release` block of the plan pubrules writes into ci.yml: the paths a
+# release pull request changes (ci.RELEASE_ONLY). Which jobs run is what CI
+# runs; that list of files is not, and it changes when pubrules does.
+PLAN_RELEASE = re.compile(r',\s*"release":\s*\{\s*"records":[^{}]*\}')
+# A two-part version given to a version input (`python-version: "3.14"`),
+# which moves as an x.y.z one does.
+VERSION_INPUT = re.compile(r"""(\b[\w-]*version\\?["']?[ \t]*:[ \t]*\\?["']?)v?\d+\.\d+(?![\w.])""")
 USAGE_CONST = re.compile(r"^\s*(?:pub(?:\([\w:]+\))?\s+)?(?:const|static)\s+\w*(?:USAGE|HELP)\w*\s*:\s*&(?:'static\s+)?str\s*=")
 NOT_TESTS = re.compile(r"(\.lock|requirements[\w.-]*\.txt|install-lock|\.pyc)$")
 # What a rule's block holds once judged: any status but the two that leave
@@ -213,8 +220,9 @@ def part(pkg, name: str) -> str:
         return read(next((p for p in (pkg.dir / "SECURITY.md", pkg.root / "SECURITY.md") if p.is_file()), None))
     if name == "workflows":
         flows = sorted((pkg.root / ".github" / "workflows").glob("*.y*ml"))
-        text = TAG.sub(r"\1<pin>", PIN.sub(r"\1@<pin>", files_text(pkg, flows)))
-        return MOVES.sub("<pin>", text)
+        text = PLAN_RELEASE.sub("", files_text(pkg, flows))
+        text = TAG.sub(r"\1<pin>", PIN.sub(r"\1@<pin>", text))
+        return VERSION_INPUT.sub(r"\1<pin>", MOVES.sub("<pin>", text))
     if name == "release-json:security":
         return json.dumps(release_field(pkg, "security"), sort_keys=True)
     if name == "release-json:semver-checks":

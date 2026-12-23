@@ -474,6 +474,70 @@ def release_tool(repo, run, env, tag, accepted, reworded="", finding=None):
     git(repo, "tag", tag)
 
 
+GENERATED = """name: ci
+on:
+  pull_request:
+  merge_group:
+jobs:
+  ci:
+    uses: Sustenaut/pubrules/.github/workflows/rust-ci.yml@{pin} # v{version}
+    with:
+      plan: |
+        {{
+          "nocode": ["audit/**"]{release}
+        }}
+      python-version: "{python}"
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - run: cargo deny check
+"""
+RELEASE_LIST = """,
+          "release": {
+            "records": [
+              "corpus/**"
+            ],
+            "versions": [
+              "Cargo.toml",
+              "**/Cargo.toml"
+            ]
+          }"""
+
+
+def generated(pin="a" * 40, version="0.59.0", release="", python="3.13") -> str:
+    return GENERATED.format(pin=pin, version=version, release=release, python=python)
+
+
+def workflow(repo) -> Path:
+    return repo / ".github" / "workflows" / "ci.yml"
+
+
+@given("the workflow is the one pubrules generates")
+def workflow_generated(repo):
+    workflow(repo).write_text(generated())
+    git(repo, "commit", "-q", "-am", "the generated workflow")
+
+
+@when("the nightly moves the workflow's pins, gives its plan a release list and moves its python-version")
+def workflow_moves(repo):
+    workflow(repo).write_text(generated("b" * 40, "0.60.0", RELEASE_LIST, "3.14"))
+
+
+@when("the workflow gains a job that fuzzes")
+def workflow_gains(repo):
+    workflow(repo).write_text(generated() + "  fuzz:\n    runs-on: ubuntu-latest\n    steps:\n      - run: cargo fuzz run parse\n")
+
+
+@when("the workflow loses its cargo deny job")
+def workflow_loses(repo):
+    workflow(repo).write_text(generated().split("  deny:")[0])
+
+
+@when("the workflow stops running on pull_request")
+def workflow_events(repo):
+    workflow(repo).write_text(generated().replace("  pull_request:\n", ""))
+
+
 @given(parsers.parse('the tool "demo-tool" released as "{tag}" with its audit accepted'))
 def tool_accepted(repo, run, env, tag):
     release_tool(repo, run, env, tag, accepted=True)
