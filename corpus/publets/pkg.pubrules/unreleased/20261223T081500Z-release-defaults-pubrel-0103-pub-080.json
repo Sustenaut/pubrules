@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "release.yml and release-wave.yml default to pubrel 0.10.3 and pub 0.8.0 (were pubrel 0.10.0 in release.yml, 0.10.2 in release-wave.yml, and pub 0.6.1): pubrel 0.10.3 drives pub up to 0.8, which signs and attests with ML-DSA-87, so a label release or wave can cut a corpus attested with an ML-DSA key"
-}
