@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "release.yml's approve job installs pubrules from the workflow's own commit (job_workflow_sha, read from the job's OIDC token), as release-wave.yml does, not from the repository's lock: pubrules' own repository locks no pubrules, so its first label release failed with `.pubrules/bin/pubrules` missing (exit 127)"
-}

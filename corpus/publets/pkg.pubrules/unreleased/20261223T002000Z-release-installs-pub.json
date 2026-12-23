@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "release.yml and release-wave.yml install publet's `pub` (crate publet-cli, new input `pub-version`, default 0.6.1 as the release image built it) beside pubrel, cargo-deny and cargo-vet: a cut on the runner runs `pubrel prepare`, which records and runs `pub`, and failed with \"cannot run `pub --version`\""
-}

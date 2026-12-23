@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.68.1 is released as v0.68.1 from commit 7b2854039b4492800641143ee7d41d9649de1d64.",
+      "content": "pubrules 0.69.0 is released as v0.69.0 from commit b202d7de6e8c3f652bc6f30ca30ce2da3e3c0267.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.68.1",
+            "0.69.0",
             "pubrules --version",
-            "pubrules 0.68.1",
-            "v0.68.1",
-            "7b2854039b4492800641143ee7d41d9649de1d64"
+            "pubrules 0.69.0",
+            "v0.69.0",
+            "b202d7de6e8c3f652bc6f30ca30ce2da3e3c0267"
           ]
         ]
       },
-      "scope": "the published release v0.68.1 of pubrules",
+      "scope": "the published release v0.69.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "7b2854039b4492800641143ee7d41d9649de1d64"
+          "revision": "b202d7de6e8c3f652bc6f30ca30ce2da3e3c0267"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.68.1 was released on 2026-12-22 from commit 7b2854039b4492800641143ee7d41d9649de1d64 with these changes.",
+      "content": "pubrules 0.69.0 was released on 2026-12-23 from commit b202d7de6e8c3f652bc6f30ca30ce2da3e3c0267 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,32 +57,32 @@
         ],
         "rows": [
           [
-            "added",
-            "`pubrules derived` makes (`--write`), checks (`--check`) or lists (`--list`) a repository's generated files: the items record where pyproject.toml has a [tool.pubdep] table, and the files pubrules.json's new `derived` block names. The functional job runs `derived --check` in place of `pubdep items --check`. With `\"built\": true` (to be switched on once pubrel records built files in the release it signs) sync has git ignore them and stops tracking them, `make venv` makes them, and wheel.yml makes them in the locked environment and checks the wheel holds them"
-          ],
-          [
-            "added",
-            "The release-wave workflow (`.github/workflows/release-wave.yml`) releases the night's packages in waves, one approval per wave: a job per repository runs `pubrel ready`, `pubfleet waves --next` picks the wave, the approve job in the environment `release-wave` posts its SHA-256 to the convergence engine, one cut leg per release takes its cut and cuts it at the commit the hand-off names, and the done job posts each release's tag and registry. `pubrules label-release` gains the stages `wave-plan`, `wave-approve`, `wave-take` and `wave-done`"
+            "changed",
+            "The ruleset on every repository's main lets a pull request land only as a merge commit, no longer by squash or GitHub's rebase, which replace the commit a quality audit names. `pubrules protect` applies it, and `protect --check` reports a ruleset that still allows them. AGENTS.md says to tidy a branch before its first push."
           ],
           [
             "fixed",
-            "The nightly's and `pubrules bump`'s pin mover moves a pin of pubrules' release-wave workflow to the new release's tag, never its commit, as it does release.yml's: the convergence engine takes a wave's tokens only from that workflow at a release tag (ci.BY_TAG)"
+            "release.yml and release-wave.yml install publet's `pub` (crate publet-cli, new input `pub-version`, default 0.6.1 as the release image built it) beside pubrel, cargo-deny and cargo-vet: a cut on the runner runs `pubrel prepare`, which records and runs `pub`, and failed with \"cannot run `pub --version`\""
+          ],
+          [
+            "fixed",
+            "release.yml's approve job installs pubrules from the workflow's own commit (job_workflow_sha, read from the job's OIDC token), as release-wave.yml does, not from the repository's lock: pubrules' own repository locks no pubrules, so its first label release failed with `.pubrules/bin/pubrules` missing (exit 127)"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.68.1 of pubrules",
+      "scope": "the published release v0.69.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "7b2854039b4492800641143ee7d41d9649de1d64"
+          "revision": "b202d7de6e8c3f652bc6f30ca30ce2da3e3c0267"
         }
       ]
     }
   },
-  "created": "2026-12-22T00:00:00Z",
+  "created": "2026-12-23T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
