@@ -22,6 +22,19 @@ README. The standard behind these rules is pubrules' README:
   (`pubdep items --write`) and commit items.json. The functional job's
   `pubdep items --check` fails a stale one.
 
+## Branches: tidy before the push
+
+- A pull request lands as a merge commit, never squashed or rebased by
+  GitHub, so every commit of its branch reaches main as it is.
+- Before a branch's first push, fold fixes into the commits they fix
+  (`git rebase -i --autosquash origin/main`), and take out any large file or
+  secret a commit added, even one a later commit removed. Each commit left
+  builds and says why.
+- Once pushed, add commits and don't rewrite. Only a branch nobody has
+  reviewed may be tidied once more and pushed with `--force-with-lease`.
+- An audit names a commit of its branch: after any rewrite, judge it again or
+  rescope it (`pubrules audit prepare --rescope`).
+
 ## Branches: up to date with main
 
 - Before each push, `git fetch origin main` and bring `origin/main` into

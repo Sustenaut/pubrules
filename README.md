@@ -1024,7 +1024,19 @@ one's organization plan) and leaves the queue out, with a note, for a
 personal account's repository or a private one off Enterprise Cloud, and
 should GitHub still refuse the `merge_queue` rule, it warns and tries once
 more without it. The generated `ci.yml`'s `merge_group` trigger then never
-fires, and does no harm. Which repositories carry it, and the checks each
+fires, and does no harm.
+
+A pull request lands as a merge commit, with or without the queue: the
+ruleset allows neither GitHub's squash nor its rebase. Both write new commits
+in place of the pull request's, and a quality audit names the commit it
+judged, which must be in main's history for a release to be checked against
+it. So every commit of a branch reaches main, and a branch is tidied before
+it is pushed ([below](#branches-tidy-before-the-push)). Read main one pull
+request at a time with `git log --first-parent`, search it with
+`git bisect start --first-parent`, and undo a pull request with
+`git revert -m 1 MERGE`.
+
+Which repositories carry it, and the checks each
 requires, is local configuration, not part of pubrules:
 
     pubrules protect [--check] [--no-tags] [--no-queue] [--repos FILE | --require CHECK...] [REPO...]
@@ -1125,6 +1137,18 @@ says what conflicts. A folder that only follows main fast-forwards. It
 runs when the branch gets new code, never on a timer, so a pull request
 arrives as up to date as the ruleset requires. The managed `AGENTS.md`
 carries this rule too.
+
+### Branches: tidy before the push
+
+A branch's commits land on main as they are, so it is tidied before its first
+push: `git rebase -i --autosquash origin/main` folds the fixes into the
+commits they fix, and each commit left builds and says why. A large file or a
+secret added and later removed is taken out here, since a merge keeps both
+commits. Once pushed, a branch gains commits and is not rewritten. If nobody
+has reviewed it yet, it may be tidied once more and pushed with
+`--force-with-lease`. An audit names a commit of its branch, so after any
+rewrite it is judged again or rescoped (`pubrules audit prepare --rescope`).
+The managed `AGENTS.md` carries this rule too.
 
 ## The release board
 

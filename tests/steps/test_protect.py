@@ -22,10 +22,11 @@ from pubrules import protect
 
 
 @pytest.fixture(autouse=True)
-def scanning_on(ctx):
-    """A repository protect meets already has secret scanning and push protection on, unless a
-    Given says otherwise; a new one in the test org has them off."""
-    usually(ctx, security_and_analysis={"secret_scanning": "enabled", "secret_scanning_push_protection": "enabled"})
+def scanning_and_graph_on(ctx):
+    """A repository protect meets already has secret scanning, push protection and its dependency
+    graph on, unless a Given says otherwise; a new one in the test org has them off."""
+    usually(ctx, vulnerability_alerts=True,
+            security_and_analysis={"secret_scanning": "enabled", "secret_scanning_push_protection": "enabled"})
 
 scenarios("protect.feature")
 
@@ -60,6 +61,12 @@ def blocks(built):
 @then("it takes changes only by pull request, with no approval needed")
 def by_pull_request(built):
     assert _rule(built, "pull_request")["parameters"]["required_approving_review_count"] == 0
+
+
+@then("a pull request lands only as a merge commit, never squashed or rebased")
+def by_merge_commit(built):
+    # An audit names a commit of its pull request; a squash or rebase would leave it out of main.
+    assert _rule(built, "pull_request")["parameters"]["allowed_merge_methods"] == ["merge"]
 
 
 @then(parsers.parse('it requires "{a}" from GitHub Actions and "{b}" from SonarCloud'))

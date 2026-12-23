@@ -11,6 +11,7 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
     Then it targets the default branch and nobody may bypass it
     And it blocks deleting and force-pushing the branch
     And it takes changes only by pull request, with no approval needed
+    And a pull request lands only as a merge commit, never squashed or rebased
     And it requires "ci / passed" from GitHub Actions and "SonarCloud Code Analysis" from SonarCloud
     And it merges through the merge queue, by merge commit, without asking the branch to be up to date
 
