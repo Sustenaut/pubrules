@@ -33,6 +33,7 @@ on:
       pubrel-version: { type: string, default: 0.10.0, description: "The pubrel `ready` runs with: the one the engine's release image carries, so the plan approved is the plan cut." }
       cargo-deny-version: { type: string, default: 0.22.3, description: "As the release image pins it." }
       cargo-vet-version: { type: string, default: 0.10.5, description: "As the release image pins it." }
+      pub-version: { type: string, default: 0.6.1, description: "The publet `pub` (crate publet-cli) pubrel prepare records and runs: the one the release image built." }
       engine: { type: string, default: 'https://convergence.sustenaut.eu', description: "The convergence engine's address, which is also the OIDC token's audience." }
       timeout-minutes: { type: number, default: 60, description: "How long approve waits for the engine once approved, at most 340; past it the job ends green, and the engine goes on." }
       runs-on: { type: string, default: ubuntu-latest, description: "The runner label the jobs run on, from pubrules.json's ci.runs-on." }
@@ -79,8 +80,9 @@ jobs:
             ~/.cargo/bin/pubrel
             ~/.cargo/bin/cargo-deny
             ~/.cargo/bin/cargo-vet
-          key: release-tools-${{ inputs.pubrel-version }}-${{ inputs.cargo-deny-version }}-${{ inputs.cargo-vet-version }}-${{ runner.os }}
-      - name: pubrel, cargo-deny and cargo-vet, as the release image has them
+            ~/.cargo/bin/pub
+          key: release-tools-${{ inputs.pubrel-version }}-${{ inputs.cargo-deny-version }}-${{ inputs.cargo-vet-version }}-${{ inputs.pub-version }}-${{ runner.os }}
+      - name: pubrel, cargo-deny, cargo-vet and pub, as the release image has them
         if: steps.label.outputs.package != ''
         run: |
           command -v pubrel >/dev/null && pubrel --version | grep -qx "pubrel $PUBREL" \
@@ -89,10 +91,13 @@ jobs:
             || cargo install --locked cargo-deny --version "$DENY"
           command -v cargo-vet >/dev/null && cargo vet --version | grep -q " ${VET}$" \
             || cargo install --locked cargo-vet --version "$VET"
+          command -v pub >/dev/null && pub --version | grep -q "^pub ${PUB}\b" \
+            || cargo install --locked publet-cli --version "$PUB"
         env:
           PUBREL: ${{ inputs.pubrel-version }}
           DENY: ${{ inputs.cargo-deny-version }}
           VET: ${{ inputs.cargo-vet-version }}
+          PUB: ${{ inputs.pub-version }}
       - name: what the release would be
         id: plan
         if: steps.label.outputs.package != ''
@@ -155,8 +160,9 @@ jobs:
             ~/.cargo/bin/pubrel
             ~/.cargo/bin/cargo-deny
             ~/.cargo/bin/cargo-vet
-          key: release-tools-${{ inputs.pubrel-version }}-${{ inputs.cargo-deny-version }}-${{ inputs.cargo-vet-version }}-${{ runner.os }}
-      - name: pubrel, cargo-deny and cargo-vet, as the check job had them
+            ~/.cargo/bin/pub
+          key: release-tools-${{ inputs.pubrel-version }}-${{ inputs.cargo-deny-version }}-${{ inputs.cargo-vet-version }}-${{ inputs.pub-version }}-${{ runner.os }}
+      - name: pubrel, cargo-deny, cargo-vet and pub, as the check job had them
         if: steps.ask.outputs.cut == 'true'
         run: |
           command -v pubrel >/dev/null && pubrel --version | grep -qx "pubrel $PUBREL" \
@@ -165,10 +171,13 @@ jobs:
             || cargo install --locked cargo-deny --version "$DENY"
           command -v cargo-vet >/dev/null && cargo vet --version | grep -q " ${VET}$" \
             || cargo install --locked cargo-vet --version "$VET"
+          command -v pub >/dev/null && pub --version | grep -q "^pub ${PUB}\b" \
+            || cargo install --locked publet-cli --version "$PUB"
         env:
           PUBREL: ${{ inputs.pubrel-version }}
           DENY: ${{ inputs.cargo-deny-version }}
           VET: ${{ inputs.cargo-vet-version }}
+          PUB: ${{ inputs.pub-version }}
       - name: cut the release on this runner, each object signed by the engine
         id: cut
         if: steps.ask.outputs.cut == 'true'

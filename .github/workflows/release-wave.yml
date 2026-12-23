@@ -34,6 +34,7 @@ on:
       pubrel-version: { type: string, default: 0.10.2, description: "The pubrel `ready` and the cut run with." }
       cargo-deny-version: { type: string, default: 0.22.3 }
       cargo-vet-version: { type: string, default: 0.10.5 }
+      pub-version: { type: string, default: 0.6.1, description: "The publet `pub` (crate publet-cli) pubrel prepare records and runs: the one the release image built." }
       engine: { type: string, default: 'https://convergence.sustenaut.eu', description: "The convergence engine's address, which is also the OIDC token's audience." }
       done-minutes: { type: number, default: 45, description: "How long the done job waits for the tags and registries." }
       runs-on: { type: string, default: ubuntu-latest }
@@ -67,7 +68,8 @@ jobs:
             ~/.cargo/bin/pubrel
             ~/.cargo/bin/cargo-deny
             ~/.cargo/bin/cargo-vet
-          key: release-tools-${{ inputs.pubrel-version }}-${{ inputs.cargo-deny-version }}-${{ inputs.cargo-vet-version }}-${{ runner.os }}
+            ~/.cargo/bin/pub
+          key: release-tools-${{ inputs.pubrel-version }}-${{ inputs.cargo-deny-version }}-${{ inputs.cargo-vet-version }}-${{ inputs.pub-version }}-${{ runner.os }}
       - name: pubrel, cargo-deny and cargo-vet
         run: |
           command -v pubrel >/dev/null && pubrel --version | grep -qx "pubrel $PUBREL" \
@@ -76,10 +78,13 @@ jobs:
             || cargo install --locked cargo-deny --version "$DENY"
           command -v cargo-vet >/dev/null && cargo vet --version | grep -q " ${VET}$" \
             || cargo install --locked cargo-vet --version "$VET"
+          command -v pub >/dev/null && pub --version | grep -q "^pub ${PUB}\b" \
+            || cargo install --locked publet-cli --version "$PUB"
         env:
           PUBREL: ${{ inputs.pubrel-version }}
           DENY: ${{ inputs.cargo-deny-version }}
           VET: ${{ inputs.cargo-vet-version }}
+          PUB: ${{ inputs.pub-version }}
       - name: what its release would be
         run: |
           if [ -f Makefile ] && grep -q '^venv:' Makefile pubrules-python.mk 2>/dev/null; then make venv; fi
@@ -266,7 +271,8 @@ jobs:
             ~/.cargo/bin/pubrel
             ~/.cargo/bin/cargo-deny
             ~/.cargo/bin/cargo-vet
-          key: release-tools-${{ inputs.pubrel-version }}-${{ inputs.cargo-deny-version }}-${{ inputs.cargo-vet-version }}-${{ runner.os }}
+            ~/.cargo/bin/pub
+          key: release-tools-${{ inputs.pubrel-version }}-${{ inputs.cargo-deny-version }}-${{ inputs.cargo-vet-version }}-${{ inputs.pub-version }}-${{ runner.os }}
       - name: pubrel, cargo-deny and cargo-vet
         run: |
           command -v pubrel >/dev/null && pubrel --version | grep -qx "pubrel $PUBREL" \
@@ -275,10 +281,13 @@ jobs:
             || cargo install --locked cargo-deny --version "$DENY"
           command -v cargo-vet >/dev/null && cargo vet --version | grep -q " ${VET}$" \
             || cargo install --locked cargo-vet --version "$VET"
+          command -v pub >/dev/null && pub --version | grep -q "^pub ${PUB}\b" \
+            || cargo install --locked publet-cli --version "$PUB"
         env:
           PUBREL: ${{ inputs.pubrel-version }}
           DENY: ${{ inputs.cargo-deny-version }}
           VET: ${{ inputs.cargo-vet-version }}
+          PUB: ${{ inputs.pub-version }}
       - name: cut the release on this runner, each object signed by the engine
         working-directory: work
         run: >-
