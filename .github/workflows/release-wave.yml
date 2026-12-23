@@ -31,10 +31,10 @@ on:
   workflow_call:
     inputs:
       repos: { type: string, required: true, description: "The repositories that release a package, as a JSON array of OWNER/NAME; public ones only." }
-      pubrel-version: { type: string, default: 0.10.2, description: "The pubrel `ready` and the cut run with." }
+      pubrel-version: { type: string, default: 0.10.3, description: "The pubrel `ready` and the cut run with." }
       cargo-deny-version: { type: string, default: 0.22.3 }
       cargo-vet-version: { type: string, default: 0.10.5 }
-      pub-version: { type: string, default: 0.6.1, description: "The publet `pub` (crate publet-cli) pubrel prepare records and runs: the one the release image built." }
+      pub-version: { type: string, default: 0.8.0, description: "The publet `pub` (crate publet-cli) pubrel prepare records and runs: the one the release image built." }
       engine: { type: string, default: 'https://convergence.sustenaut.eu', description: "The convergence engine's address, which is also the OIDC token's audience." }
       done-minutes: { type: number, default: 45, description: "How long the done job waits for the tags and registries." }
       runs-on: { type: string, default: ubuntu-latest }
