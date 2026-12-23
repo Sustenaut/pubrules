@@ -88,7 +88,11 @@ from .releases import (  # noqa: F401
     _github,
     latest_release,
     release_assets,
+    NOT_OWN,
+    WHEEL_PIN,
     release_wheel,
+    wheel_files,
+    wheel_sha256,
 )
 
 # A row's text, which must not start with '-' (pubrel has no `--`, so it
@@ -112,11 +116,6 @@ OTHER_PIN = re.compile(ANY_OWNER + r"(?P<repo>[A-Za-z0-9_.-]+)"
                        r"(?P<path>/(?:\.github/workflows/[\w.-]+\.ya?ml|actions/[\w.-]+)@)"
                        + AT + VERSION)
 RELEASE_TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
-# A Python package pinned by another repository's release wheel, in a requirements
-# file or pyproject.toml: the version is in the tag and in the file's name.
-WHEEL_PIN = re.compile(r"(?P<lead>(?P<name>[A-Za-z0-9][A-Za-z0-9_.-]*)(?:\[[^\]]*\])?\s*@\s*)https://github\.com/"
-                       r"(?P<owner>[A-Za-z0-9][A-Za-z0-9-]*)/(?P<repo>[A-Za-z0-9_.-]+)/releases/download/"
-                       r"v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)/(?P<file>[A-Za-z0-9_.+-]+\.whl)")
 # The command a `uv pip compile` lock was made with, in its header.
 UV_COMPILE = re.compile(r"^#\s+(uv pip compile .*)$", re.M)
 # A third-party action in a `uses:` line, pinned as Dependabot pins one: by
@@ -126,8 +125,6 @@ UV_COMPILE = re.compile(r"^#\s+(uv pip compile .*)$", re.M)
 ACTION_PIN = re.compile(r"(?P<lead>uses:[ \t]*['\"]?)" + ANY_OWNER + r"(?P<repo>[A-Za-z0-9_.-]+)"
                         r"(?P<path>(?:/[\w.-]+)*)@(?P<commit>[0-9a-f]{40})(?P<gap>[ \t]+#[ \t]*)"
                         r"v(?P<version>[0-9]+(?:\.[0-9]+)*)(?=[\s'\"]|$)", re.M)
-# Directories a repository's own composite actions are never in.
-NOT_OWN = ("node_modules", "target")
 
 
 
@@ -360,55 +357,63 @@ def branches_by_release(text: str, name: str, skip: set[str], changes: list[str]
     return BRANCH_PIN.sub(move, text)
 
 
-def wheel_files(root: Path) -> list[Path]:
-    """The files that can pin a release wheel: requirements files (*.txt, *.in
-    with "requirements" in the name) and pyproject.toml, outside dot-directories,
-    node_modules and target; never a lock, which follows its input, nor the
-    requirements pubrules sync writes."""
-    out = []
-    for path in sorted(root.rglob("*")):
-        rel = path.relative_to(root)
-        if any(part.startswith(".") or part in NOT_OWN for part in rel.parts[:-1]) or not path.is_file():
-            continue
-        base = path.name
-        if base == "pyproject.toml" or ("requirements" in base and base.endswith((".txt", ".in"))
-                                        and base != "requirements-pubrules.txt"):
-            out.append(path)
-    return out
-
-
 def wheels_by_release(root: Path, skip: set[str], changes: list[str]) -> list[Path]:
     """Each release wheel pin (WHEEL_PIN) of another repository moved to that
-    repository's latest release, when that release is newer: the tag and the
-    file's version both. The moves said in `changes`; the files moved returned.
-    One whose latest release cannot be read, or is not newer, stays."""
+    repository's latest release, when that release is newer: the tag, the
+    file's version and its #sha256= all. A pin that stays and has no
+    #sha256= gets its wheel's. The moves said in `changes`; the files moved
+    returned. One whose latest release cannot be read, or is not newer,
+    stays, and so does one whose new wheel's sha256 cannot be had."""
     moved_files = []
 
-    def move(m: re.Match[str], rel: str) -> str:
-        if m["repo"].lower() in skip or m["version"] not in m["file"]:
-            return m.group(0)
-        slug = f"{m['owner']}/{m['repo']}"
-        latest = latest_tag(slug)
-        if latest is None or release_key(latest[1:]) <= release_key(m["version"]):
-            return m.group(0)
-        version = latest[1:]
-        line = f"{rel}: {slug} {m['version']} -> {version}"
+    def say(line: str) -> None:
         if line not in changes:
             changes.append(line)
+
+    def pinned_by_sha256(m: re.Match[str], rel: str) -> str:
+        """The pin as it stands, with its wheel's sha256 added where it has none."""
+        if m["sha256"]:
+            return m.group(0)
+        slug = f"{m['owner']}/{m['repo']}"
+        digest = wheel_sha256(slug, m["version"], m["file"])
+        if digest is None:
+            print(f"pubrules: warning: no sha256 to be had of {m['file']}, so its pin in {rel} has none",
+                  file=sys.stderr)
+            return m.group(0)
+        say(f"{rel}: {slug} {m['version']} pinned by sha256")
+        return f"{m.group(0)}#sha256={digest}"
+
+    def move(m: re.Match[str], rel: str) -> str:
+        if m["repo"].lower() in skip:
+            return m.group(0)
+        slug = f"{m['owner']}/{m['repo']}"
+        latest = latest_tag(slug) if m["version"] in m["file"] else None
+        if latest is None or release_key(latest[1:]) <= release_key(m["version"]):
+            return pinned_by_sha256(m, rel)
+        version = latest[1:]
         # The new release's wheel, by the name it carries: a distribution
         # renamed since (pubtest's, as pubtestrules) takes the requirement's
         # name with it. A release that says nothing keeps the old file's name.
         file = release_wheel(slug, version) or m["file"].replace(m["version"], version, 1)
+        digest = wheel_sha256(slug, version, file)
+        if digest is None:
+            print(f"pubrules: warning: no sha256 to be had of {file}, so {rel} stays at {slug} {m['version']}",
+                  file=sys.stderr)
+            return m.group(0)
+        say(f"{rel}: {slug} {m['version']} -> {version}")
         lead = m["lead"]
         old, new = distribution(m["file"]), distribution(file)
         if not same_name(old, new) and same_name(m["name"], old):
             lead = new + lead[len(m["name"]):]
-        return f"{lead}https://github.com/{slug}/releases/download/v{version}/{file}"
+        return f"{lead}https://github.com/{slug}/releases/download/v{version}/{file}#sha256={digest}"
 
     for path in wheel_files(root):
         text = path.read_text(encoding="utf-8")
         rel = path.relative_to(root).as_posix()
-        new = WHEEL_PIN.sub(lambda m, rel=rel: move(m, rel), text)
+        # A commented-out pin is left as it is.
+        new = "".join(line if line.lstrip().startswith("#")
+                      else WHEEL_PIN.sub(lambda m, rel=rel: move(m, rel), line)
+                      for line in text.splitlines(keepends=True))
         if new != text:
             path.write_text(new, encoding="utf-8")
             moved_files.append(path)

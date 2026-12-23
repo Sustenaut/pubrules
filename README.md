@@ -244,6 +244,16 @@ files, and needs no `--project`.
   pubrules, its lock, the workflows' and actions' pins, any release wheel
   its requirements files pin and any pub* package they pin by name.
 
+### Release wheel pins carry their sha256
+
+A pin of another repository's release wheel in a requirements file or
+pyproject.toml ends in `#sha256=<digest of the wheel>`, so pip installs those
+bytes or nothing. `pubrules pins` writes the new wheel's digest when it moves a
+pin, in place of the old one's, and adds it to a pin that has none: the digest
+GitHub records for the release asset, or else that of the downloaded file. A
+wheel whose digest cannot be had is not moved. `sync --check` refuses a wheel
+pin without one; pubrules' own pins, which sync writes, are left to the lock.
+
 ## The Python standard: Ruff, and the lint job
 
 A Python package or a service turns the Python standard on with one setting, a

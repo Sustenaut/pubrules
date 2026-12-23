@@ -734,6 +734,11 @@ def sync(root: Path, check: bool) -> int:
                   file=sys.stderr)
         unreported = unreported_checks(root, config)
         python_bad = (python_checks(root) if python else []) + (lint_checks(root) if linted else [])
+        from .releases import unhashed_wheels  # noqa: PLC0415
+        unhashed = unhashed_wheels(root)
+        for pin in unhashed:
+            print(f"pubrules: {pin} has no #sha256=, so pip installs whatever that URL serves; run "
+                  "`pubrules pins`, which adds the wheel's", file=sys.stderr)
         from .gherkin import run as gherkin  # noqa: PLC0415
         gherkin_lines, gherkin_bad = gherkin(root, config)
         for problem in gherkin_bad:
@@ -748,7 +753,7 @@ def sync(root: Path, check: bool) -> int:
         for problem in floored:
             print(f"pubrules: {problem}", file=sys.stderr)
         if (stale or lock_stale or ruff_stale or pubdep_stale or replaced or actions or unignored or deploy_failed or unreported or renamed
-                or python_bad or gherkin_bad or literal or floored):
+                or python_bad or gherkin_bad or literal or floored or unhashed):
             return 1
         print(f"in step with pubrules {__version__}")
         for line in gherkin_lines:

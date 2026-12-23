@@ -338,8 +338,8 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
     And it prints "requirements.in: o/somelib 0.2.1 -> 0.3.0"
-    And the file "requirements.in" includes "somelib[extra] @ https://github.com/o/somelib/releases/download/v0.3.0/somelib-0.3.0-py3-none-any.whl"
-    And the file "pyproject.toml" includes "/releases/download/v0.3.0/somelib-0.3.0-py3-none-any.whl"
+    And the file "requirements.in" includes "somelib[extra] @ https://github.com/o/somelib/releases/download/v0.3.0/somelib-0.3.0-py3-none-any.whl#sha256=cd31b2a8814189b5b5ab4372f960b925257992015911516bf5da0a7ec65f29e2"
+    And the file "pyproject.toml" includes "/releases/download/v0.3.0/somelib-0.3.0-py3-none-any.whl#sha256=cd31b2a8814189b5b5ab4372f960b925257992015911516bf5da0a7ec65f29e2"
 
   Scenario: A content repository is governed like any other: pins moves its pubrules and its release wheels
     Given a repository initialised as "content"
@@ -356,7 +356,7 @@ Feature: The nightly keeps every pub* repository current, through a pull request
 
   Scenario: pins never moves a release wheel back, and leaves files that are not requirements
     Given "o/somelib" releases "v0.2.0"
-    And a file "tests/requirements.txt" holding "somelib @ https://github.com/o/somelib/releases/download/v0.2.1/somelib-0.2.1-py3-none-any.whl"
+    And a file "tests/requirements.txt" holding "somelib @ https://github.com/o/somelib/releases/download/v0.2.1/somelib-0.2.1-py3-none-any.whl#sha256=1111111111111111111111111111111111111111111111111111111111111111"
     And a file "README.md" holding "somelib @ https://github.com/o/somelib/releases/download/v0.1.0/somelib-0.1.0-py3-none-any.whl"
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
