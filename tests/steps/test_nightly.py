@@ -224,6 +224,60 @@ def fake_cargo(tmp_path, env):
     env["PATH"] = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
 
 
+IMPORTS = '[[publisher.my-core]]\nversion = "1.0.0"\n'
+MOVES = """#!/bin/sh
+case "$1" in
+  update) sed -i.bak '/name = "my-core"/{n;s/1\\.0\\.0/1.0.1/;}' Cargo.lock; rm Cargo.lock.bak ;;
+  vet) VET ;;
+  metadata) echo '{"packages": [], "workspace_members": []}' ;;
+esac
+"""
+
+
+def _moving_cargo(repo, tmp_path, env, vet):
+    (repo / "supply-chain").mkdir()
+    (repo / "supply-chain" / "imports.lock").write_text(IMPORTS)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "cargo").write_text(MOVES.replace("VET", vet))
+    (bin_dir / "cargo").chmod(0o755)
+    env["PATH"] = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
+
+
+# cargo vet writes what it fetched to imports.lock whether or not it passes.
+RECORDS = "echo '[[publisher.my-core]]' > supply-chain/imports.lock; " \
+          "echo 'version = \"1.0.1\"' >> supply-chain/imports.lock"
+
+
+@given('cargo stands in, moving "my-core" to 1.0.1, which cargo vet covers by its publisher')
+def cargo_covered(repo, tmp_path, env):
+    _moving_cargo(repo, tmp_path, env, RECORDS)
+
+
+@given('cargo stands in, moving "my-core" to 1.0.1, which cargo vet does not cover')
+def cargo_uncovered(repo, tmp_path, env):
+    _moving_cargo(repo, tmp_path, env,
+                  RECORDS + """; echo '  my-core:1.0.1 missing ["safe-to-deploy"]'; exit 255""")
+
+
+@given('cargo stands in, moving "my-core" to 1.0.1, while cargo vet misses "serde"')
+def cargo_misses_another(repo, tmp_path, env):
+    _moving_cargo(repo, tmp_path, env, """echo '  serde:1.0.0 missing ["safe-to-deploy"]'; exit 255""")
+
+
+@then(parsers.parse('Cargo.lock has "{crate}" at "{version}", and imports.lock its publisher at "{recorded}"'))
+def lock_and_publisher(repo, crate, version, recorded):
+    assert nightly.locked(repo)[crate] == version
+    assert f'version = "{recorded}"' in (repo / "supply-chain" / "imports.lock").read_text()
+
+
+@when(parsers.parse('the nightly writes a body with the pinned crate "{crate}" kept back because "{why}"'),
+      target_fixture="body")
+def body_kept_back(crate, why):
+    return nightly.body([], [], [], update=False,
+                        held=[{"crate": crate, "from": "1.9.0", "to": "1.9.1", "why": why}])
+
+
 def _updated(tmp_path):
     asked = tmp_path / "cargo-asked"
     return re.findall(r"-p (\S+)", asked.read_text()) if asked.exists() else []
