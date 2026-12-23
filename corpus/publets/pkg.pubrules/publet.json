@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.70.0 is released as v0.70.0 from commit 8de5a41094931741e65506d22bf50dc8c6d4713f.",
+      "content": "pubrules 0.71.0 is released as v0.71.0 from commit c48313941f14fbfe69e19a8c86a04e8b8578e0ad.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.70.0",
+            "0.71.0",
             "pubrules --version",
-            "pubrules 0.70.0",
-            "v0.70.0",
-            "8de5a41094931741e65506d22bf50dc8c6d4713f"
+            "pubrules 0.71.0",
+            "v0.71.0",
+            "c48313941f14fbfe69e19a8c86a04e8b8578e0ad"
           ]
         ]
       },
-      "scope": "the published release v0.70.0 of pubrules",
+      "scope": "the published release v0.71.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "8de5a41094931741e65506d22bf50dc8c6d4713f"
+          "revision": "c48313941f14fbfe69e19a8c86a04e8b8578e0ad"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.70.0 was released on 2026-12-23 from commit 8de5a41094931741e65506d22bf50dc8c6d4713f with these changes.",
+      "content": "pubrules 0.71.0 was released on 2026-12-23 from commit c48313941f14fbfe69e19a8c86a04e8b8578e0ad with these changes.",
       "data": {
         "columns": [
           {
@@ -57,27 +57,27 @@
         ],
         "rows": [
           [
-            "internal",
-            "Move GitHub Actions to their latest releases"
+            "changed",
+            "A quality audit's workflows hash leaves out the release file list of the plan pubrules writes into ci.yml, and two-part versions given to version inputs (python-version \"3.14\"), so the nightly no longer stales an audit by moving them. A report recorded before this release, of a repository whose workflows hold either, is stale once on the rules that depend on the workflows: judge them and run `pubrules audit prepare --rescope`; the next release's prepare marks them for review once"
+          ],
+          [
+            "fixed",
+            "`pubrules pins` writes the new wheel's #sha256= on each release wheel pin it moves, in place of the old one (which pip would then have refused), and adds it to a pin that has none; `sync --check` refuses a release wheel pin without one"
           ],
           [
             "changed",
-            "The nightly runs cargo vet after moving a crate that nightly.pins.crates names, and commits the publisher record it fetches in supply-chain/imports.lock. Where cargo vet does not cover the new version, the crate now stays and the pull request says why; before, it moved whatever cargo vet said."
-          ],
-          [
-            "changed",
-            "release.yml and release-wave.yml default to pubrel 0.10.3 and pub 0.8.0 (were pubrel 0.10.0 in release.yml, 0.10.2 in release-wave.yml, and pub 0.6.1): pubrel 0.10.3 drives pub up to 0.8, which signs and attests with ML-DSA-87, so a label release or wave can cut a corpus attested with an ML-DSA key"
+            "`pubrules audit --check` refuses a report whose audited commit is not an ancestor of HEAD, as after a rebase or a squash, and one a shallow clone cannot check: fetch the history, or check what was judged still holds and run `pubrules audit prepare --rescope`"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.70.0 of pubrules",
+      "scope": "the published release v0.71.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "8de5a41094931741e65506d22bf50dc8c6d4713f"
+          "revision": "c48313941f14fbfe69e19a8c86a04e8b8578e0ad"
         }
       ]
     }

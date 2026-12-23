@@ -1,4 +1,0 @@
-{
- "category": "fixed",
- "change": "`pubrules pins` writes the new wheel's #sha256= on each release wheel pin it moves, in place of the old one (which pip would then have refused), and adds it to a pin that has none; `sync --check` refuses a release wheel pin without one"
-}
