@@ -135,11 +135,31 @@ jobs:
         with: { ref: '${{ github.sha }}', fetch-depth: 0, persist-credentials: false }
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: '${{ inputs.python-version }}' }
-      - name: pubrules, as the repository locks it
+      # pubrules from this workflow's own commit (job_workflow_sha, from the job's OIDC token),
+      # as release-wave.yml does: the code that talks to the engine is the release tag's, and
+      # it works in pubrules' own repository too, which locks no pubrules of its own.
+      - name: this workflow's own commit
+        id: self
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import base64, json, os, urllib.request
+          url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"] + "&audience=pubrules-release"
+          request = urllib.request.Request(url, headers={"Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
+          token = json.load(urllib.request.urlopen(request))["value"]
+          part = token.split(".")[1]
+          claims = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
+          print("repository=" + claims["job_workflow_ref"].split("/.github/")[0])
+          print("sha=" + claims["job_workflow_sha"])
+          PY
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { repository: '${{ steps.self.outputs.repository }}', ref: '${{ steps.self.outputs.sha }}', path: .pubrules-src, persist-credentials: false }
+      - name: pubrules, at this workflow's own commit
         run: |
           python3 -m venv .pubrules
           # Tried three times, then from the wheel mirror: a release download can time out.
-          tests/install-lock .pubrules/bin/pip
+          (cd .pubrules-src && tests/install-lock "$GITHUB_WORKSPACE/.pubrules/bin/pip")
+          .pubrules/bin/pip install --quiet --no-deps ./.pubrules-src
+          rm -rf .pubrules-src
       - name: the engine cuts the release
         id: ask
         run: >-
