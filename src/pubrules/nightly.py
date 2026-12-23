@@ -16,7 +16,9 @@ latest release, every pub* package a requirements file pins by name
 (`name==X`, pubtestrules' in tests/requirements.txt among them) to its newest
 release on PyPI, or on the PyPI mirror, forward only, with each `uv pip compile` lock made from a moved file
 compiled again, and the crates `nightly.pins.crates` names in
-`Cargo.lock`, within their requirements. When the integrations scan's pin moves,
+`Cargo.lock`, within their requirements: each with the publisher record
+`cargo vet` fetches for its new version, or not at all where `cargo vet` does
+not cover that version. When the integrations scan's pin moves,
 integrations.json moves with it, by that release's own `integrations migrate`
 (integrations_file.py).
 
@@ -664,7 +666,34 @@ def actions(root: Path) -> list[str]:
     return changes
 
 
-def pins(root: Path, pubrel: str, lock: bool = True) -> list[str]:
+def move_pinned(root: Path, crate: str) -> dict | None:
+    """Update a crate `nightly.pins.crates` names, with what `cargo vet` records
+    for its new version: a crate trusted by its publisher passes `cargo vet
+    --locked` only once supply-chain/imports.lock says who published it. Where
+    `cargo vet` misses an audit for what moved, everything goes back, and the
+    move is returned as `crates` reports one it skips."""
+    saved, old = snapshot(root), locked(root)
+    cargo(root, "update", "--quiet", "-p", crate)
+    new = locked(root)
+    if new == old or not (root / "supply-chain").is_dir():
+        return None
+    vet = cargo(root, "vet")
+    if not vet.returncode:
+        return None
+    said = vet.stdout + vet.stderr
+    if not any(new.get(c) != old.get(c) for c in failing(said)):
+        # Not about this move: the lock was failing already, or cargo vet did not run.
+        print(f"pubrules: warning: cargo vet fails, though not for want of an audit of {crate}'s move:\n"
+              + tail(vet), file=sys.stderr)
+        return None
+    restore(saved)
+    return {"crate": crate, "from": old[crate], "to": new[crate],
+            "why": "not covered by an audit; cargo vet recommends:\n" + recommended(said)}
+
+
+def pins(root: Path, pubrel: str, lock: bool = True, held: list[dict] | None = None) -> list[str]:
+    """Move the pub* pins, and say what moved. The crates that stay, because
+    `cargo vet` does not cover their new version, go to `held` and stderr."""
     from .freshness import pinned, pinned_package  # noqa: PLC0415
 
     changes = []
@@ -774,7 +803,12 @@ def pins(root: Path, pubrel: str, lock: bool = True) -> list[str]:
     moving = pin_crates(root)
     for crate in moving:
         if crate in old:
-            cargo(root, "update", "--quiet", "-p", crate)
+            stays = move_pinned(root, crate)
+            if stays:
+                print(f"pubrules: warning: {crate} stays at {stays['from']}: {stays['to']} is "
+                      + stays["why"], file=sys.stderr)
+                if held is not None:
+                    held.append(stays)
     new_lock = locked(root)
     changes += [f"{c} {old[c]} -> {new_lock[c]}" for c in moving
                 if c in old and new_lock.get(c) != old[c]]
@@ -1059,14 +1093,29 @@ def commit(root: Path, title: str, lines: list[str]) -> bool:
     return True
 
 
+def details(skipped: list[dict]) -> list[str]:
+    """Each crate not taken, with why, folded."""
+    out = []
+    for s in skipped:
+        out += [f"<details><summary>{s['crate']} {s['from']} -> {s['to']}</summary>", "",
+                "```", s["why"], "```", "", "</details>", ""]
+    return out
+
+
 def body(pinned: list[str], updated: list[str], skipped: list[dict],
-         others: dict[str, list[str]] | None = None, update: bool = True) -> str:
-    """The pull request's body. `others` is each further section's lines,
+         others: dict[str, list[str]] | None = None, update: bool = True,
+         held: list[dict] | None = None) -> str:
+    """The pull request's body. `held` is the pinned crates that stay for
+    want of an audit. `others` is each further section's lines,
     by heading; with `update` off, the body says the repository takes no
     third-party updates instead of listing them."""
     out = ["Opened by pubrules' nightly workflow, which updates this pull request each night "
            "rather than opening another. Nothing merges it: merge it when CI is green.", ""]
-    out += ["## 1. pub* pins", ""] + ([f"- {line}" for line in pinned] or ["Nothing outdated."])
+    out += ["## 1. pub* pins", ""] + ([f"- {line}" for line in pinned] or
+                                    ([] if held else ["Nothing outdated."]))
+    if held:
+        out += [""] if pinned else []
+        out += ["Kept back, until `cargo vet` covers the new version:", ""] + details(held)
     if not update:
         out += ["", "## Other dependencies", "",
                 "None: this repository takes no third-party updates; its pubrules.json sets `\"update\": false`."]
@@ -1085,9 +1134,7 @@ def body(pinned: list[str], updated: list[str], skipped: list[dict],
     if skipped:
         out += ["", "### Skipped", "",
                 "Each needs an audit before the nightly takes it. cargo vet recommends, as `cargo vet suggest` would:", ""]
-        for s in skipped:
-            out += [f"<details><summary>{s['crate']} {s['from']} -> {s['to']}</summary>", "",
-                    "```", s["why"], "```", "", "</details>", ""]
+        out += details(skipped)
     return "\n".join(out).rstrip("\n") + "\n"
 
 
@@ -1099,7 +1146,8 @@ def nightly(root: Path, pubrel: str, body_path: Path) -> int:
 
     body_path = confined(body_path, "the --body file")
     update = settings(root)["update"]
-    pinned = pins(root, pubrel)
+    held: list[dict] = []
+    pinned = pins(root, pubrel, held=held)
     made = ["pins"] if commit(root, "Move to the latest pub* releases", pinned) else []
     result: dict = {"updated": [], "skipped": []}
     others: dict[str, list[str]] = {}
@@ -1126,7 +1174,7 @@ def nightly(root: Path, pubrel: str, body_path: Path) -> int:
             if commit(root, title, others[heading]):
                 made.append(name)
     body_path.write_text(body(pinned, result["updated"], result["skipped"], others,
-                              any(update.values())),
+                              any(update.values()), held),
                          encoding="utf-8")
     print(" ".join(made))
     return 0

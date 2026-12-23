@@ -494,6 +494,38 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     And cargo was asked to update "my-core" alone
     And stderr does not mention "nightly.pins.crates"
 
+  Scenario: pins keeps the publisher record cargo vet fetches for a crate it moves
+    Given a file "pubrules.json" holding "{"nightly": {"pins": {"crates": ["my-core"]}}}"
+    And Cargo.lock locks "my-core"
+    And cargo stands in, moving "my-core" to 1.0.1, which cargo vet covers by its publisher
+    When I run pubrules "pins" "--no-lock"
+    Then it succeeds
+    And it prints "my-core 1.0.0 -> 1.0.1"
+    And Cargo.lock has "my-core" at "1.0.1", and imports.lock its publisher at "1.0.1"
+
+  Scenario: pins leaves a crate whose new version cargo vet does not cover, and says why
+    Given a file "pubrules.json" holding "{"nightly": {"pins": {"crates": ["my-core"]}}}"
+    And Cargo.lock locks "my-core"
+    And cargo stands in, moving "my-core" to 1.0.1, which cargo vet does not cover
+    When I run pubrules "pins" "--no-lock"
+    Then it succeeds
+    And stderr mentions "my-core stays at 1.0.0: 1.0.1 is not covered by an audit"
+    And Cargo.lock has "my-core" at "1.0.0", and imports.lock its publisher at "1.0.0"
+
+  Scenario: pins moves a crate where cargo vet fails for another reason, and warns
+    Given a file "pubrules.json" holding "{"nightly": {"pins": {"crates": ["my-core"]}}}"
+    And Cargo.lock locks "my-core, serde"
+    And cargo stands in, moving "my-core" to 1.0.1, while cargo vet misses "serde"
+    When I run pubrules "pins" "--no-lock"
+    Then it succeeds
+    And it prints "my-core 1.0.0 -> 1.0.1"
+    And stderr mentions "cargo vet fails, though not for want of an audit of my-core's move"
+
+  Scenario: The body says which pinned crate stays, even where the repository takes no other updates
+    When the nightly writes a body with the pinned crate "my-core" kept back because "cargo vet diff my-core 1.9.0 1.9.1"
+    Then the body shows "my-core 1.9.0 -> 1.9.1" with "cargo vet diff my-core 1.9.0 1.9.1"
+    And the body says "Kept back" and lists no "Nothing outdated"
+
   Scenario: pins moves no crates when pubrules.json names none
     Given a file "pubrules.json" holding "{"nightly": {"pins": {"crates": []}}}"
     And Cargo.lock locks "publet-core"
