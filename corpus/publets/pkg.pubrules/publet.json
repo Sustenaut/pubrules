@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.69.0 is released as v0.69.0 from commit b202d7de6e8c3f652bc6f30ca30ce2da3e3c0267.",
+      "content": "pubrules 0.70.0 is released as v0.70.0 from commit 8de5a41094931741e65506d22bf50dc8c6d4713f.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.69.0",
+            "0.70.0",
             "pubrules --version",
-            "pubrules 0.69.0",
-            "v0.69.0",
-            "b202d7de6e8c3f652bc6f30ca30ce2da3e3c0267"
+            "pubrules 0.70.0",
+            "v0.70.0",
+            "8de5a41094931741e65506d22bf50dc8c6d4713f"
           ]
         ]
       },
-      "scope": "the published release v0.69.0 of pubrules",
+      "scope": "the published release v0.70.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "b202d7de6e8c3f652bc6f30ca30ce2da3e3c0267"
+          "revision": "8de5a41094931741e65506d22bf50dc8c6d4713f"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.69.0 was released on 2026-12-23 from commit b202d7de6e8c3f652bc6f30ca30ce2da3e3c0267 with these changes.",
+      "content": "pubrules 0.70.0 was released on 2026-12-23 from commit 8de5a41094931741e65506d22bf50dc8c6d4713f with these changes.",
       "data": {
         "columns": [
           {
@@ -57,27 +57,27 @@
         ],
         "rows": [
           [
+            "internal",
+            "Move GitHub Actions to their latest releases"
+          ],
+          [
             "changed",
-            "The ruleset on every repository's main lets a pull request land only as a merge commit, no longer by squash or GitHub's rebase, which replace the commit a quality audit names. `pubrules protect` applies it, and `protect --check` reports a ruleset that still allows them. AGENTS.md says to tidy a branch before its first push."
+            "The nightly runs cargo vet after moving a crate that nightly.pins.crates names, and commits the publisher record it fetches in supply-chain/imports.lock. Where cargo vet does not cover the new version, the crate now stays and the pull request says why; before, it moved whatever cargo vet said."
           ],
           [
-            "fixed",
-            "release.yml and release-wave.yml install publet's `pub` (crate publet-cli, new input `pub-version`, default 0.6.1 as the release image built it) beside pubrel, cargo-deny and cargo-vet: a cut on the runner runs `pubrel prepare`, which records and runs `pub`, and failed with \"cannot run `pub --version`\""
-          ],
-          [
-            "fixed",
-            "release.yml's approve job installs pubrules from the workflow's own commit (job_workflow_sha, read from the job's OIDC token), as release-wave.yml does, not from the repository's lock: pubrules' own repository locks no pubrules, so its first label release failed with `.pubrules/bin/pubrules` missing (exit 127)"
+            "changed",
+            "release.yml and release-wave.yml default to pubrel 0.10.3 and pub 0.8.0 (were pubrel 0.10.0 in release.yml, 0.10.2 in release-wave.yml, and pub 0.6.1): pubrel 0.10.3 drives pub up to 0.8, which signs and attests with ML-DSA-87, so a label release or wave can cut a corpus attested with an ML-DSA key"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.69.0 of pubrules",
+      "scope": "the published release v0.70.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "b202d7de6e8c3f652bc6f30ca30ce2da3e3c0267"
+          "revision": "8de5a41094931741e65506d22bf50dc8c6d4713f"
         }
       ]
     }

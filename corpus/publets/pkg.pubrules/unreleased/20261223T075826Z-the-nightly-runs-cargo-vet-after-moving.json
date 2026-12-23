@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "The nightly runs cargo vet after moving a crate that nightly.pins.crates names, and commits the publisher record it fetches in supply-chain/imports.lock. Where cargo vet does not cover the new version, the crate now stays and the pull request says why; before, it moved whatever cargo vet said."
-}
