@@ -30,7 +30,8 @@ check, so no report passes until a person has judged every rule. A report
 `prepare` wrote ends in a scopes block: the hashes of what each judged rule
 depends on, and the words of each rule it judged. The check hashes the tree
 again and refuses the report when any of those changed after the commit it
-audited. A standard changed elsewhere since, in rules the report did not
+audited. The commit a report names must be an ancestor of HEAD: a rebase or a
+squash puts another in its place, and nobody can then find what was judged. A standard changed elsewhere since, in rules the report did not
 judge, does not stale it; a report with no scopes block must name the
 current standard's sha256.
 """
@@ -38,6 +39,7 @@ current standard's sha256.
 from __future__ import annotations
 
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -83,6 +85,9 @@ def check(root: Path, package: str, version: str) -> tuple[str | None, str]:
                 f"review each, record what you find, and remove its mark"), rel
     if blocking:
         return f"{rel} lists {blocking} finding(s) that block a release: resolve them and audit again", rel
+    lost = unreachable_commit(root, fields.get("commit", ""), text)
+    if lost:
+        return f"{rel} {lost}", rel
     changed = stale_scopes(root, package, version, text)
     if changed:
         return (f"{rel} is stale: what {len(changed)} of its judged rule(s) depend on changed after "
@@ -93,6 +98,32 @@ def check(root: Path, package: str, version: str) -> tuple[str | None, str]:
     return None, (f"{rel}: {package} {version} audited on {fields['date']} by "
                   f"{fields['auditor']} against the current standard ({current()[:12]}); "
                   f"0 findings block a release")
+
+
+def unreachable_commit(root: Path, named: str, text: str) -> str | None:
+    """Why the commit a report audited (its header's, and its scopes block's)
+    cannot be found from HEAD, or None when it can: the report names none, or
+    this is no git repository."""
+    from . import audit_scope
+    git = audit_scope.git
+    if git(root, "rev-parse", "--verify", "--quiet", "HEAD").returncode:
+        return None
+    block = (audit_scope.parse(text) or {}).get("commit", "")
+    for commit in dict.fromkeys(c for c in (named, block) if c):
+        if not re.fullmatch(r"[0-9a-f]{7,64}", str(commit)):
+            return f"names {commit!r} as the commit it audited, which is no commit's hash"
+        if not git(root, "merge-base", "--is-ancestor", commit, "HEAD").returncode:
+            continue
+        if git(root, "rev-parse", "--is-shallow-repository").stdout.strip() == "true":
+            return (f"audited commit {commit[:12]}, which this shallow clone cannot show is an ancestor "
+                    f"of HEAD: fetch more history (`git fetch --unshallow`; in a workflow, "
+                    f"actions/checkout with `fetch-depth: 0`)")
+        return (f"audited commit {commit[:12]}, which is not an ancestor of HEAD: a rebase, or a "
+                f"squash or rebase merge, put another commit in its place (main takes merge commits "
+                f"only, by the ruleset `pubrules protect` applies). Check that what was judged still "
+                f"holds, then `pubrules audit prepare --rescope` with this report's --package and "
+                f"--version records the commit at HEAD")
+    return None
 
 
 def reworded_rules(text: str) -> list[str] | None:

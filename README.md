@@ -886,6 +886,12 @@ pubrules writes into ci.yml are blanked; a job, step, command, event or any
 other input added, removed or changed still counts. A report that still marks a rule is
 never carried from.
 
+`--check` also refuses a report whose `commit:` is not an ancestor of HEAD:
+after a rebase, or a squash, nobody can find from the release what was
+judged. A shallow clone that cannot tell is refused too, so fetch the history
+(`fetch-depth: 0`). Main takes merge commits only, so what a pull request's
+audit names reaches main.
+
 `--check` hashes the scopes again, so a change after the audit, such as a
 doc fixed during review, makes the report stale. Once a person has judged
 what changed, `prepare --rescope` writes the tree's hashes, and the commit,
