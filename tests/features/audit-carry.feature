@@ -136,3 +136,29 @@ Feature: A release's audit carries the verdicts nothing has changed under
     When I run pubrules "audit" "--check" "demo-tool" "0.1.1"
     Then it fails
     And stderr mentions "audited against another version of the standard"
+
+  Scenario: An audit stays current when pubrules moves its pin, its generated release list and a version input
+    Given the tool "demo-tool" released as "v0.1.0" with its audit accepted
+    And since then "src/words.rs" changed
+    And the workflow is the one pubrules generates
+    And the audit of "demo-tool" "0.1.1" has been prepared and accepted
+    When the nightly moves the workflow's pins, gives its plan a release list and moves its python-version
+    And I run pubrules "audit" "--check" "demo-tool" "0.1.1"
+    Then it succeeds
+
+  Scenario Outline: An audit goes stale when what CI runs changes
+    Given the tool "demo-tool" released as "v0.1.0" with its audit accepted
+    And since then "src/words.rs" changed
+    And the workflow is the one pubrules generates
+    And the audit of "demo-tool" "0.1.1" has been prepared and accepted
+    When <change>
+    And I run pubrules "audit" "--check" "demo-tool" "0.1.1"
+    Then it fails
+    And stderr mentions "workflows changed"
+
+    Examples:
+      | change                                  |
+      | the workflow gains a job that fuzzes    |
+      | the workflow loses its cargo deny job   |
+      | the workflow stops running on pull_request |
+

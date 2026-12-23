@@ -1,0 +1,4 @@
+{
+ "category": "changed",
+ "change": "`pubrules audit --check` refuses a report whose audited commit is not an ancestor of HEAD, as after a rebase or a squash, and one a shallow clone cannot check: fetch the history, or check what was judged still holds and run `pubrules audit prepare --rescope`"
+}

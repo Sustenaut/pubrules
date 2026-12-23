@@ -54,3 +54,23 @@ Feature: A release cites a current quality audit
     When I run pubrules "audit" "--standard"
     Then it succeeds
     And it prints the sha256 of the standard pubrules ships
+
+  Scenario: An audit whose pull request landed by a merge commit is current
+    Given an audit of "demo" "0.2.0" naming a commit of a branch that main took by a merge commit
+    When I run pubrules "audit" "--check" "demo" "0.2.0"
+    Then it succeeds
+
+  Scenario: An audit whose pull request was squashed is refused
+    Given an audit of "demo" "0.2.0" naming a commit of a branch that main took squashed
+    When I run pubrules "audit" "--check" "demo" "0.2.0"
+    Then it fails
+    And stderr mentions "which is not an ancestor of HEAD"
+    And stderr mentions "main takes merge commits only, by the ruleset `pubrules protect` applies"
+    And stderr mentions "pubrules audit prepare --rescope"
+
+  Scenario: A shallow clone that cannot show the audited commit says to fetch more history
+    Given an audit of "demo" "0.2.0" naming a commit older than a shallow clone holds
+    When I run pubrules "audit" "--check" "demo" "0.2.0"
+    Then it fails
+    And stderr mentions "fetch more history"
+

@@ -192,6 +192,7 @@ Feature: Other packages' releases are each repository's own pins
 
   Scenario: The nightly follows a release whose wheel is named by another distribution
     Given a repository initialised as "utility"
+    And each wheel fetched hashes to "4444444444444444444444444444444444444444444444444444444444444444"
     And a file "tests/requirements.txt" holding "pubfoo @ https://github.com/Sustenaut/pubfoo/releases/download/v0.1.0/pubfoo-0.1.0-py3-none-any.whl"
     And GitHub's latest release of "Sustenaut/pubfoo" is "v0.2.0"
     And release "v0.2.0" of "Sustenaut/pubfoo" carries "pubfoorules-0.2.0-py3-none-any.whl"
@@ -202,6 +203,7 @@ Feature: Other packages' releases are each repository's own pins
 
   Scenario: A release that names no wheel keeps the name the pin had
     Given a repository initialised as "utility"
+    And each wheel fetched hashes to "4444444444444444444444444444444444444444444444444444444444444444"
     And a file "tests/requirements.txt" holding "pubfoo @ https://github.com/Sustenaut/pubfoo/releases/download/v0.1.0/pubfoo-0.1.0-py3-none-any.whl"
     And GitHub's latest release of "Sustenaut/pubfoo" is "v0.2.0"
     And release "v0.2.0" of "Sustenaut/pubfoo" carries "pubfoo-0.2.0.tar.gz"
@@ -242,3 +244,34 @@ Feature: Other packages' releases are each repository's own pins
     Then stderr does not mention "pin pubtest"
     When I run pubrules "sync"
     Then the file "tests/requirements.txt" does not include "pubtest"
+
+  Scenario: The nightly gives a wheel pin it moves the new release's sha256, in place of the old one's
+    Given GitHub's latest release of "o/somelib" is "v0.3.0"
+    And release "v0.3.0" of "o/somelib" has the asset "somelib-0.3.0-py3-none-any.whl" with the sha256 "3333333333333333333333333333333333333333333333333333333333333333"
+    And a file "requirements.txt" holding "somelib @ https://github.com/o/somelib/releases/download/v0.2.1/somelib-0.2.1-py3-none-any.whl#sha256=2222222222222222222222222222222222222222222222222222222222222222  # why"
+    When the nightly moves the repository's pins
+    Then the moves include "requirements.txt: o/somelib 0.2.1 -> 0.3.0"
+    And the file "requirements.txt" includes "somelib-0.3.0-py3-none-any.whl#sha256=3333333333333333333333333333333333333333333333333333333333333333  # why"
+    And the file "requirements.txt" does not include "2222222222222222222222222222222222222222222222222222222222222222"
+
+  Scenario: The nightly gives a pin that stays and has no sha256 its wheel's, and leaves a comment
+    Given GitHub's latest release of "o/somelib" is "v0.2.1"
+    And release "v0.2.1" of "o/somelib" has the asset "somelib-0.2.1-py3-none-any.whl" with no sha256
+    And each wheel fetched hashes to "4444444444444444444444444444444444444444444444444444444444444444"
+    And a file "requirements.txt" holding:
+      """
+      # somelib @ https://github.com/o/somelib/releases/download/v0.1.0/somelib-0.1.0-py3-none-any.whl
+      somelib @ https://github.com/o/somelib/releases/download/v0.2.1/somelib-0.2.1-py3-none-any.whl
+      """
+    When the nightly moves the repository's pins
+    Then the moves include "requirements.txt: o/somelib 0.2.1 pinned by sha256"
+    And the file "requirements.txt" includes "somelib-0.2.1-py3-none-any.whl#sha256=4444444444444444444444444444444444444444444444444444444444444444"
+    And the file "requirements.txt" does not include "somelib-0.1.0-py3-none-any.whl#"
+
+  Scenario: Sync check refuses a wheel pin without its sha256
+    Given a repository initialised as "utility"
+    And a file "requirements.txt" holding "somelib @ https://github.com/o/somelib/releases/download/v0.2.1/somelib-0.2.1-py3-none-any.whl"
+    When I run pubrules "sync" "--check"
+    Then it fails
+    And stderr mentions "requirements.txt: https://github.com/o/somelib/releases/download/v0.2.1/somelib-0.2.1-py3-none-any.whl has no #sha256="
+

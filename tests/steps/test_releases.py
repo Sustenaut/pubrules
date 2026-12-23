@@ -25,7 +25,24 @@ def latest(monkeypatch, slug, tag):
 
 @given(parsers.parse('release "{tag}" of "{slug}" carries "{file}"'))
 def carries(monkeypatch, tag, slug, file):
-    monkeypatch.setattr(releases_module, "release_assets", lambda repo, at: [file] if (repo, at) == (slug, tag) else None)
+    assets(monkeypatch, tag, slug, {file: ""})
+
+
+@given(parsers.parse('release "{tag}" of "{slug}" has the asset "{file}" with the sha256 "{sha}"'))
+def asset_digest(monkeypatch, tag, slug, file, sha):
+    assets(monkeypatch, tag, slug, {file: sha})
+
+
+@given(parsers.parse('release "{tag}" of "{slug}" has the asset "{file}" with no sha256'))
+def asset_bare(monkeypatch, tag, slug, file):
+    assets(monkeypatch, tag, slug, {file: ""})
+
+
+def assets(monkeypatch, tag, slug, files):
+    """Release `tag` of `slug` holds `files`, each with the sha256 GitHub records for it."""
+    monkeypatch.setattr(releases_module, "release_assets",
+                        lambda repo, at: files if (repo, at) == (slug, tag) else None)
+    releases_module.release_files.cache_clear()
     nightly.release_wheel.cache_clear()
 
 

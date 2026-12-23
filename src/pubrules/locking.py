@@ -20,7 +20,7 @@ REQUIREMENTS = Path("tests/requirements.txt")
 
 def sha256_of(url: str) -> str:
     digest = hashlib.sha256()
-    with urllib.request.urlopen(url) as response:  # noqa: S310 - a URL the requirements name
+    with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310 - a URL the requirements name
         for chunk in iter(lambda: response.read(1 << 16), b""):
             digest.update(chunk)
     return digest.hexdigest()

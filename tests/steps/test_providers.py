@@ -226,6 +226,9 @@ def nightly_pins(pubtest_ctx, repo, hooks, monkeypatch, releases):
     for module in (nightly, releases_module):
         monkeypatch.setattr(module, "latest_release", releases.get)
     monkeypatch.setattr(releases_module, "release_assets", lambda repo, tag: None)
+    monkeypatch.setattr(releases_module, "wheel_sha256", lambda slug, version, file: "5" * 64)
+    monkeypatch.setattr(nightly, "wheel_sha256", lambda slug, version, file: "5" * 64)
+    releases_module.release_files.cache_clear()
     nightly.latest_tag.cache_clear()
     nightly.release_wheel.cache_clear()
     pubtest_ctx.attempt(lambda: nightly.pins(repo, ""))

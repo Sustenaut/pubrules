@@ -126,15 +126,24 @@ def latest_release(repo: str) -> str | None:
     return tag if isinstance(tag, str) and tag else None
 
 
-def release_assets(repo: str, tag: str) -> list[str] | None:
-    """The file names release `tag` of `repo` carries, or None when GitHub does not say."""
+def release_assets(repo: str, tag: str) -> dict[str, str] | None:
+    """The files release `tag` of `repo` carries, each name with the sha256 GitHub
+    records for it ("" where it records none), or None when GitHub does not say."""
     try:
         found = gh_api(_github(), "GET", f"repos/{repo}/releases/tags/{tag}", operation="release-read")
     except (GhRefused, Unavailable):
         return None
     if not isinstance(found, dict):
         return None
-    return [str(a.get("name", "")) for a in found.get("assets") or [] if isinstance(a, dict)]
+    return {str(a.get("name", "")): str(a.get("digest") or "").removeprefix("sha256:")
+            if str(a.get("digest") or "").startswith("sha256:") else ""
+            for a in found.get("assets") or [] if isinstance(a, dict)}
+
+
+@functools.cache
+def release_files(slug: str, version: str) -> dict[str, str]:
+    """release_assets of release vVERSION of `slug`, asked once; none when GitHub does not say."""
+    return release_assets(slug, f"v{version}") or {}
 
 
 @functools.cache
@@ -144,6 +153,64 @@ def release_wheel(slug: str, version: str) -> str | None:
     carries none or GitHub does not say. A repository's distribution may be
     named otherwise than the repository (pubtest's is pubtestrules), so the
     release itself says what its wheel is called."""
-    wheels = [name for name in release_assets(slug, f"v{version}") or []
+    wheels = [name for name in release_files(slug, version)
               if name.endswith(f"-{version}-py3-none-any.whl")]
     return wheels[0] if len(wheels) == 1 else None
+
+
+def wheel_sha256(slug: str, version: str, file: str) -> str | None:
+    """The sha256 of the wheel `file` of release vVERSION of `slug`: the digest
+    GitHub records for the asset, or else that of the file, downloaded (from
+    PUBRULES_GIT_BASE where set, as its tags are read); None when neither says."""
+    from .locking import sha256_of  # noqa: PLC0415
+    digest = release_files(slug, version).get(file)
+    if digest:
+        return digest
+    base = os.environ.get("PUBRULES_GIT_BASE", "https://github.com")
+    url = f"{base if '://' in base else Path(base).as_uri()}/{slug}/releases/download/v{version}/{file}"
+    try:
+        return sha256_of(url)
+    except OSError:
+        return None
+
+
+# Directories a repository's own files are never in.
+NOT_OWN = ("node_modules", "target")
+# A Python package pinned by another repository's release wheel, in a requirements
+# file or pyproject.toml: the version is in the tag and in the file's name.
+WHEEL_PIN = re.compile(r"(?P<lead>(?P<name>[A-Za-z0-9][A-Za-z0-9_.-]*)(?:\[[^\]]*\])?\s*@\s*)https://github\.com/"
+                       r"(?P<owner>[A-Za-z0-9][A-Za-z0-9-]*)/(?P<repo>[A-Za-z0-9_.-]+)/releases/download/"
+                       r"v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)/(?P<file>[A-Za-z0-9_.+-]+\.whl)"
+                       r"(?:#sha256=(?P<sha256>[0-9a-fA-F]{64}))?(?![#\w])")
+
+
+def wheel_files(root: Path) -> list[Path]:
+    """The files that can pin a release wheel: requirements files (*.txt, *.in
+    with "requirements" in the name) and pyproject.toml, outside dot-directories,
+    node_modules and target; never a lock, which follows its input, nor the
+    requirements pubrules sync writes."""
+    out = []
+    for path in sorted(root.rglob("*")):
+        rel = path.relative_to(root)
+        if any(part.startswith(".") or part in NOT_OWN for part in rel.parts[:-1]) or not path.is_file():
+            continue
+        base = path.name
+        if base == "pyproject.toml" or ("requirements" in base and base.endswith((".txt", ".in"))
+                                        and base != "requirements-pubrules.txt"):
+            out.append(path)
+    return out
+
+
+def unhashed_wheels(root: Path) -> list[str]:
+    """Each release wheel pin (WHEEL_PIN) without the wheel's #sha256=, as
+    "file: URL", pubrules' own aside (sync writes those): pip installs
+    whatever such a URL serves. Comment lines are not pins."""
+    out = []
+    for path in wheel_files(root):
+        rel = path.relative_to(root).as_posix()
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.lstrip().startswith("#"):
+                continue
+            out += [f"{rel}: {m.group(0)[len(m['lead']):]}" for m in WHEEL_PIN.finditer(line)
+                    if not m["sha256"] and m["repo"].lower() != "pubrules"]
+    return out

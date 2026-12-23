@@ -424,6 +424,12 @@ def _released(ctx, tmp_path, env, released, slug, tag):
     subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", tag], check=True)
     if tag.startswith("v"):
         subprocess.run([*git, "tag", "-a", tag, "-m", tag], check=True)
+    if tag.startswith("v"):
+        # The release's wheel, where a sha256 GitHub records none of is read from.
+        name = slug.split("/")[1]
+        asset = stand_in / "releases" / "download" / tag / f"{name}-{tag[1:]}-py3-none-any.whl"
+        asset.parent.mkdir(parents=True)
+        asset.write_text(f"the wheel of {name} {tag}\n")
     released[slug] = subprocess.run(
         [*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
     env["PUBRULES_GIT_BASE"] = str(tmp_path / "remotes")

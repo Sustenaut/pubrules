@@ -75,6 +75,7 @@ def no_release_assets(monkeypatch):
     says otherwise."""
     from pubrules import releases  # noqa: PLC0415
     monkeypatch.setattr(releases, "release_assets", lambda repo, tag: None)
+    releases.release_files.cache_clear()
     releases.release_wheel.cache_clear()
 
 

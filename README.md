@@ -244,6 +244,16 @@ files, and needs no `--project`.
   pubrules, its lock, the workflows' and actions' pins, any release wheel
   its requirements files pin and any pub* package they pin by name.
 
+### Release wheel pins carry their sha256
+
+A pin of another repository's release wheel in a requirements file or
+pyproject.toml ends in `#sha256=<digest of the wheel>`, so pip installs those
+bytes or nothing. `pubrules pins` writes the new wheel's digest when it moves a
+pin, in place of the old one's, and adds it to a pin that has none: the digest
+GitHub records for the release asset, or else that of the downloaded file. A
+wheel whose digest cannot be had is not moved. `sync --check` refuses a wheel
+pin without one; pubrules' own pins, which sync writes, are left to the lock.
+
 ## The Python standard: Ruff, and the lint job
 
 A Python package or a service turns the Python standard on with one setting, a
@@ -870,8 +880,17 @@ whose words and scope hashes are unchanged keeps its verdict and the
 findings that name it (`§7.1 ...`), under "Carried from VERSION", and needs
 nobody. A rule judged per file is marked again for the files that changed
 only, with the earlier verdict standing for the rest. A release that only
-moves dependencies carries every rule. A report that still marks a rule is
+moves dependencies carries every rule. In the workflows' hash, pins, versions
+(a version input's two-part one too) and the `release` file list of the plan
+pubrules writes into ci.yml are blanked; a job, step, command, event or any
+other input added, removed or changed still counts. A report that still marks a rule is
 never carried from.
+
+`--check` also refuses a report whose `commit:` is not an ancestor of HEAD:
+after a rebase, or a squash, nobody can find from the release what was
+judged. A shallow clone that cannot tell is refused too, so fetch the history
+(`fetch-depth: 0`). Main takes merge commits only, so what a pull request's
+audit names reaches main.
 
 `--check` hashes the scopes again, so a change after the audit, such as a
 doc fixed during review, makes the report stale. Once a person has judged
