@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "The ruleset on every repository's main lets a pull request land only as a merge commit, no longer by squash or GitHub's rebase, which replace the commit a quality audit names. `pubrules protect` applies it, and `protect --check` reports a ruleset that still allows them. AGENTS.md says to tidy a branch before its first push."
-}
