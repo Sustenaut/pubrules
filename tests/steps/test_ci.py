@@ -290,10 +290,11 @@ def github_holds(runs):
     """The answers job-tested's script gets: this commit ("queue") has tree T."""
     answers = {"/git/commits/queue": {"tree": {"sha": "T"}}, "/runs": {"workflow_runs": []}}
     listed = answers["/runs"]["workflow_runs"]
-    for m in re.finditer(r'(pull request|queue|push) run (\d+) of commit "(\w+)"(?: with tree "(\w)")?', runs):
+    for m in re.finditer(r'(pull request|queue|push|nightly) run (\d+) of commit "(\w+)"(?: with tree "(\w)")?', runs):
         kind, run, commit, tree = m.groups()
         listed.append({"id": int(run), "head_sha": commit,
-                       "event": {"pull request": "pull_request", "queue": "merge_group", "push": "push"}[kind]})
+                       "event": {"pull request": "pull_request", "queue": "merge_group", "push": "push",
+                                 "nightly": "schedule"}[kind]})
         if tree:
             answers[f"/git/commits/{commit}"] = {"tree": {"sha": tree}}
         jobs = [{"id": 900 + int(run), "name": "ci / tested / tested", "conclusion": "success"}]
@@ -346,6 +347,12 @@ def manifest_lines(github, manifest, lines):
 @given(parsers.parse('the commit holds a file that mentions "{text}"'), target_fixture="github")
 def commit_mentions(github, text):
     github.setdefault("_code", {})["src/reader.rs"] = f'include_str!("../{text}");\n'
+    return github
+
+
+@given(parsers.parse('the commit\'s "{path}" mentions "{text}"'), target_fixture="github")
+def commit_file_mentions(github, path, text):
+    github.setdefault("_code", {})[path] = f"see {text}\n"
     return github
 
 
