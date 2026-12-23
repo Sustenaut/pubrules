@@ -1,4 +1,0 @@
-{
- "category": "changed",
- "change": "A quality audit's workflows hash leaves out the release file list of the plan pubrules writes into ci.yml, and two-part versions given to version inputs (python-version \"3.14\"), so the nightly no longer stales an audit by moving them. A report recorded before this release, of a repository whose workflows hold either, is stale once on the rules that depend on the workflows: judge them and run `pubrules audit prepare --rescope`; the next release's prepare marks them for review once"
-}
