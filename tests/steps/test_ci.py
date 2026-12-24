@@ -300,7 +300,7 @@ def github_holds(runs):
         jobs = [{"id": 900 + int(run), "name": "ci / tested / tested", "conclusion": "success"}]
         answers[f"/runs/{run}/jobs"] = {"jobs": jobs}
         answers[f"/check-runs/{900 + int(run)}/annotations"] = []
-        # Kept a day, then expired, then gone from the list altogether.
+        # Kept a week, then expired, then gone from the list altogether.
         answers[f"/runs/{run}/artifacts"] = {"artifacts": [] if "artifacts gone" in runs else
                                              [{"name": "coverage-test", "expired": "expired" in runs}]}
     took = re.search(r"took its tests from run (\d+)", runs)
@@ -325,6 +325,8 @@ def commit_changes(github, commit, files, base):
     github[f"/compare/main...{commit}"] = {"merge_base_commit": {"sha": base},
                                           "files": [{"filename": n} for n in names]}
     github.setdefault(f"/git/commits/{base}", {"tree": {"sha": "B"}})
+    if "floors.json" in names:  # changed, not removed: the script asks the checkout for it
+        github.setdefault("_code", {})["floors.json"] = "{}\n"
     return github
 
 
@@ -388,6 +390,16 @@ def run_job_tested(tmp_path, github, event, commit):
 def says_tested(tested, flag, run):
     assert tested.get("tested") == flag, tested
     assert tested.get("run-id", "") == run, tested
+
+
+@then(parsers.parse('it checks the floors "{checks}"'))
+def checks_floors(tested, checks):
+    """The steps after the script, whose condition is what the script put out."""
+    steps = declared("job-tested.yml")[0]["jobs"]["tested"]["steps"]
+    after = steps[[s.get("id") for s in steps].index("earlier") + 1:]
+    assert after[-1]["run"].rstrip().endswith("pubrules floors check")
+    assert {s["if"] for s in after} == {"steps.earlier.outputs.tested == 'true' && steps.earlier.outputs.floors == 'true'"}
+    assert (tested["tested"] == "true" and tested.get("floors") == "true") == (checks == "yes"), tested
 
 
 @when("I read pubrules' own ci.yml", target_fixture="own")

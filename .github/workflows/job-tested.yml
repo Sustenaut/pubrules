@@ -29,6 +29,13 @@
 # `tested` is "true" and `run-id` names that run: the plan skips the tests
 # on it, and the scan, the gates and the release run as they always do.
 #
+# So does a change to the advisory floors alone (floors.json, and the
+# tests/constraints.txt `pubrules floors apply` writes from it): no lock moved,
+# so the code and all it runs with are what main tested. No file but prose,
+# records and workflows may name either file. The one check that reads them,
+# `pubrules floors check`, runs in this job then, as the jobs that would have
+# run it are skipped: a lock below a new floor fails it, and so the CI.
+#
 # A release pull request (pubrel prepare's) gets the same, with `release` from the
 # plan: besides non-code files it may change the release records (`records`, the
 # corpus) and manifests (`versions`) in which every changed line is a `version`
@@ -84,7 +91,7 @@ jobs:
                   | sed -n 's/.*[Ii]n run \([0-9][0-9]*\).*/\1/p;T;q')
                 run=${from:-$run}
               fi
-              # Its coverage must still be there: kept a day, then expired, then gone from the list.
+              # Its coverage must still be there: kept a week, then expired, then gone from the list.
               live=$(gh api "repos/$REPO/actions/runs/$run/artifacts?per_page=100" \
                 --jq '[.artifacts[] | select(.name | startswith("coverage"))] as $c
                       | if ($c | length) > 0 and all($c[]; .expired | not) then "yes" else "no" end')
@@ -111,9 +118,13 @@ jobs:
           matches() { local g; for g in $2; do [[ $1 == $g ]] && return 0; done; return 1; }
           records=$(jq -r '.records // [] | .[]' <<< "$RELEASE")
           versions=$(jq -r '.versions // [] | .[]' <<< "$RELEASE")
-          patterns=() released=() moved=()
+          patterns=() released=() moved=() floors=false
           while read -r f; do
-            if matches "$f" "$globs"; then
+            if [ -f floors.json ] && { [ "$f" = floors.json ] || [ "$f" = tests/constraints.txt ]; }; then
+              # By its name alone: any suite names its tests/ directory. With no
+              # floors.json there are no floors to check, so everything runs.
+              floors=true patterns+=(-e "${f##*/}")
+            elif matches "$f" "$globs"; then
               patterns+=(-e "$f")
               [[ $f != */* ]] || patterns+=(-e "${f%/*}/")
             elif [ -n "$records" ] && matches "$f" "$records"; then
@@ -127,7 +138,8 @@ jobs:
           # Prose (*.md), the release records and the workflows name files without reading
           # them: the plan's own nocode list names audit/ and docs/, and changelogs and
           # records name audit reports. A test reads none of them.
-          excludes=(':(exclude,glob)**/*.md' ':(exclude,glob)*.md' ':(exclude,glob).github/**')
+          excludes=(':(exclude,glob)**/*.md' ':(exclude,glob)*.md' ':(exclude,glob).github/**'
+                    ':(exclude,glob)floors.json' ':(exclude,glob)tests/constraints.txt')
           for g in $globs $(jq -r '.records // [] | .[]' <<< "$RELEASE"); do excludes+=(":(exclude,glob)$g"); done
           if [ ${#patterns[@]} -gt 0 ] && git grep -qF "${patterns[@]}" -- . "${excludes[@]}"; then
             untested "A file of the commit names a changed non-code file"
@@ -157,6 +169,7 @@ jobs:
               fi
             done
           fi
+          [ "$floors" = false ] || echo floors=true >> "$GITHUB_OUTPUT"
           earlier "$(gh api "repos/$REPO/git/commits/$base" --jq .tree.sha)" '"push", "pull_request", "merge_group", "schedule"' \
             "This commit differs only in non-code files from a tree that was" || true
           untested "No successful run of $WORKFLOW tested this commit's tree or the merge base's"
@@ -169,3 +182,13 @@ jobs:
           WORKFLOW: ${{ inputs.workflow }}
           NOCODE: ${{ inputs.nocode }}
           RELEASE: ${{ inputs.release }}
+      # The floors changed and the jobs that check the locks against them are skipped.
+      - if: steps.earlier.outputs.tested == 'true' && steps.earlier.outputs.floors == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: '3.14' }
+      - if: steps.earlier.outputs.tested == 'true' && steps.earlier.outputs.floors == 'true'
+        name: no locked copy is below an advisory floor
+        run: |
+          python3 -m venv .pubrules
+          tests/install-lock .pubrules/bin/pip
+          .pubrules/bin/pubrules floors check
