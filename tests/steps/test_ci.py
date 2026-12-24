@@ -325,6 +325,8 @@ def commit_changes(github, commit, files, base):
     github[f"/compare/main...{commit}"] = {"merge_base_commit": {"sha": base},
                                           "files": [{"filename": n} for n in names]}
     github.setdefault(f"/git/commits/{base}", {"tree": {"sha": "B"}})
+    if "floors.json" in names:  # changed, not removed: the script asks the checkout for it
+        github.setdefault("_code", {})["floors.json"] = "{}\n"
     return github
 
 

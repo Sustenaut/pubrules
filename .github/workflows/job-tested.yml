@@ -120,8 +120,9 @@ jobs:
           versions=$(jq -r '.versions // [] | .[]' <<< "$RELEASE")
           patterns=() released=() moved=() floors=false
           while read -r f; do
-            if [ "$f" = floors.json ] || [ "$f" = tests/constraints.txt ]; then
-              # By its name alone: any suite names its tests/ directory.
+            if [ -f floors.json ] && { [ "$f" = floors.json ] || [ "$f" = tests/constraints.txt ]; }; then
+              # By its name alone: any suite names its tests/ directory. With no
+              # floors.json there are no floors to check, so everything runs.
               floors=true patterns+=(-e "${f##*/}")
             elif matches "$f" "$globs"; then
               patterns+=(-e "$f")
@@ -188,7 +189,6 @@ jobs:
       - if: steps.earlier.outputs.tested == 'true' && steps.earlier.outputs.floors == 'true'
         name: no locked copy is below an advisory floor
         run: |
-          [ -f floors.json ] || exit 0
           python3 -m venv .pubrules
           tests/install-lock .pubrules/bin/pip
           .pubrules/bin/pubrules floors check

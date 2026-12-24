@@ -80,7 +80,8 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
       | "floors.json"                          | README.md                | floors.json     | true   | 11  | yes    |
       | "floors.json"                          | .github/workflows/x.yml  | floors.json     | true   | 11  | yes    |
       | "floors.json"                          | tests/steps/test_x.py    | floors.json     | false  |     | no     |
-      | "tests/constraints.txt"                | setup.py                 | constraints.txt | false  |     | no     |
+      | "floors.json", "tests/constraints.txt" | setup.py               | constraints.txt | false  |     | no     |
+      | "tests/constraints.txt"                | Makefile                 | tests/          | false  |     | no     |
       | "floors.json", "package-lock.json"     | Makefile                 | tests/          | false  |     | no     |
       | "floors.json", "tests/requirements.lock" | Makefile               | tests/          | false  |     | no     |
       | "docs/guide.md"                        | Makefile                 | tests/          | true   | 11  | no     |
