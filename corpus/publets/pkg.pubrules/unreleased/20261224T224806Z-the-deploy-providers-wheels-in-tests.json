@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "The deploy.providers wheels in tests/requirements-pubrules.txt end in #sha256=, as the nightly writes a hand-written pin of the same wheel. pip refused the two as different, so a repository that pins pubdeploy or pubsec itself could not lock, and its nightly pull request failed sync --check."
-}
