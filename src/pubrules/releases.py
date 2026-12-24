@@ -126,6 +126,38 @@ def latest_release(repo: str) -> str | None:
     return tag if isinstance(tag, str) and tag else None
 
 
+def tag_prefix(tag: str) -> str | None:
+    """What a release tag has before its version: "v" of v1.2.3, "some-cli-v" of
+    some-cli-v1.2.3; None for a tag that ends in no version."""
+    m = re.fullmatch(r"(?P<prefix>.*?)[0-9]+\.[0-9]+\.[0-9]+", tag)
+    return m["prefix"] if m else None
+
+
+def latest_release_like(repo: str, tag: str) -> str | None:
+    """The tag of `repo`'s latest release of the package `tag` is a release of. A
+    repository that releases several packages tags each with a prefix of its own
+    (publet's `v`, `pub-store-v`), and GitHub calls whichever came last the
+    latest: when that one is another package's, the highest version with this
+    one's prefix, or None when GitHub lists none."""
+    latest = latest_release(repo)
+    prefix = tag_prefix(tag)
+    if latest is None or prefix is None or tag_prefix(latest) in (None, prefix):
+        return latest
+    alike = [t for t in release_tags(repo) if tag_prefix(t) == prefix]
+    return max(alike, key=lambda t: tuple(int(n) for n in t[len(prefix):].split(".")), default=None)
+
+
+def release_tags(repo: str) -> list[str]:
+    """The tags of `repo`'s last hundred releases, drafts and prereleases aside;
+    none when GitHub does not say."""
+    try:
+        found = gh_api(_github(), "GET", f"repos/{repo}/releases?per_page=100", operation="release-read")
+    except (GhRefused, Unavailable):
+        return []
+    return [r["tag_name"] for r in found if isinstance(r, dict) and isinstance(r.get("tag_name"), str)
+            and not r.get("draft") and not r.get("prerelease")] if isinstance(found, list) else []
+
+
 def release_assets(repo: str, tag: str) -> dict[str, str] | None:
     """The files release `tag` of `repo` carries, each name with the sha256 GitHub
     records for it ("" where it records none), or None when GitHub does not say."""

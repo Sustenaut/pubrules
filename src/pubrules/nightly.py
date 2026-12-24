@@ -87,6 +87,7 @@ from .refs import (
 from .releases import (  # noqa: F401
     _github,
     latest_release,
+    latest_release_like,
     release_assets,
     NOT_OWN,
     WHEEL_PIN,
@@ -255,7 +256,8 @@ def written_pubrel(root: Path) -> str | None:
 
 def tools_by_config(root: Path, changes: list[str]) -> bool:
     """Move each tool pubrules.json's ci.tools pins by tag to the latest release
-    of its git repository; True when one moved. One whose latest release
+    of its git repository whose tag has the same prefix, as a repository may
+    release several packages; True when one moved. One whose latest release
     cannot be read stays as it is, with a warning."""
     from .ci import GITHUB_REPO, TOOL_TAG, tools  # noqa: PLC0415
 
@@ -267,7 +269,7 @@ def tools_by_config(root: Path, changes: list[str]) -> bool:
     moved = False
     for tool in listed:
         m = GITHUB_REPO.fullmatch(tool["git"])
-        latest = latest_release(m["repo"]) if m else None
+        latest = latest_release_like(m["repo"], tool["tag"]) if m else None
         if not latest or not TOOL_TAG.fullmatch(latest):
             print(f"pubrules: warning: no latest release of {tool['git']} to read, "
                   f"so {tool['crate']} stays at {tool['tag']}", file=sys.stderr)

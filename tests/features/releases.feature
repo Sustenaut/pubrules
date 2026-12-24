@@ -268,6 +268,22 @@ Feature: Other packages' releases are each repository's own pins
     And the file "requirements.txt" includes "somelib-0.2.1-py3-none-any.whl#sha256=4444444444444444444444444444444444444444444444444444444444444444"
     And the file "requirements.txt" does not include "somelib-0.1.0-py3-none-any.whl#"
 
+  Scenario Outline: The nightly keeps a tool to its own package's releases, where a repository releases several
+    GitHub calls the release that came last the latest, whichever package's it is.
+    Given GitHub's latest release of "o/several" is "store-v0.7.0"
+    And "o/several" has the releases "store-v0.7.0", "v0.9.0", "v0.10.0", "v0.8.0", "lint-v0.6.2"
+    And a repository initialised as "rust"
+    And its ci tools pin the crate "some-cli" of "o/several" at "<pinned>"
+    When the nightly moves the repository's pins
+    Then the tool "some-cli" is pinned at "<then>"
+
+    Examples:
+      | pinned       | then         |
+      | v0.8.0       | v0.10.0      |
+      | store-v0.6.2 | store-v0.7.0 |
+      | lint-v0.6.2  | lint-v0.6.2  |
+      | gone-v0.1.0  | gone-v0.1.0  |
+
   Scenario: Sync check refuses a wheel pin without its sha256
     Given a repository initialised as "utility"
     And a file "requirements.txt" holding "somelib @ https://github.com/o/somelib/releases/download/v0.2.1/somelib-0.2.1-py3-none-any.whl"
