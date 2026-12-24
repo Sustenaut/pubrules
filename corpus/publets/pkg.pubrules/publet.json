@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.71.0 is released as v0.71.0 from commit c48313941f14fbfe69e19a8c86a04e8b8578e0ad.",
+      "content": "pubrules 0.72.0 is released as v0.72.0 from commit 3dbe489e767db2f01d83103aab09446a06d7ce40.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.71.0",
+            "0.72.0",
             "pubrules --version",
-            "pubrules 0.71.0",
-            "v0.71.0",
-            "c48313941f14fbfe69e19a8c86a04e8b8578e0ad"
+            "pubrules 0.72.0",
+            "v0.72.0",
+            "3dbe489e767db2f01d83103aab09446a06d7ce40"
           ]
         ]
       },
-      "scope": "the published release v0.71.0 of pubrules",
+      "scope": "the published release v0.72.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "c48313941f14fbfe69e19a8c86a04e8b8578e0ad"
+          "revision": "3dbe489e767db2f01d83103aab09446a06d7ce40"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.71.0 was released on 2026-12-23 from commit c48313941f14fbfe69e19a8c86a04e8b8578e0ad with these changes.",
+      "content": "pubrules 0.72.0 was released on 2026-12-24 from commit 3dbe489e767db2f01d83103aab09446a06d7ce40 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,32 +57,110 @@
         ],
         "rows": [
           [
+            "fixed",
+            "job-tested skips the tests for a pull request that changes only non-code files again, as for an audit report: its check that no file names a changed non-code file no longer searches *.md files, the workflows under .github/ or the release records, which name audit/ and docs/ without reading them, and it takes the tests of a nightly run of the merge base too"
+          ],
+          [
             "changed",
-            "A quality audit's workflows hash leaves out the release file list of the plan pubrules writes into ci.yml, and two-part versions given to version inputs (python-version \"3.14\"), so the nightly no longer stales an audit by moving them. A report recorded before this release, of a repository whose workflows hold either, is stale once on the rules that depend on the workflows: judge them and run `pubrules audit prepare --rescope`; the next release's prepare marks them for review once"
+            "A pull request that changes only the advisory floors (floors.json and tests/constraints.txt) takes the tests of main's run: the tested job runs pubrules floors check itself, and the other jobs that build, test or audit code are skipped. Coverage reports are kept seven days rather than one, so a quiet repository's last run can still be taken."
           ],
           [
             "fixed",
-            "`pubrules pins` writes the new wheel's #sha256= on each release wheel pin it moves, in place of the old one (which pip would then have refused), and adds it to a pin that has none; `sync --check` refuses a release wheel pin without one"
+            "The deploy.providers wheels in tests/requirements-pubrules.txt end in #sha256=, as the nightly writes a hand-written pin of the same wheel. pip refused the two as different, so a repository that pins pubdeploy or pubsec itself could not lock, and its nightly pull request failed sync --check."
           ],
           [
-            "changed",
-            "`pubrules audit --check` refuses a report whose audited commit is not an ancestor of HEAD, as after a rebase or a squash, and one a shallow clone cannot check: fetch the history, or check what was judged still holds and run `pubrules audit prepare --rescope`"
+            "fixed",
+            "The nightly moves a tool ci.tools pins by tag to the latest release with the same tag prefix, not to whichever release of its git repository came last. publet releases several packages, so pubrel's and publet's publet-cli went to pub-store-v0.7.0, whose pub is a version their pubrel does not drive."
+          ],
+          [
+            "fixed",
+            "release-wave.yml's ready leg makes the repository's venv wherever pubrules put its venv target, pubrules.mk in a Rust repository too, not only Makefile or pubrules-python.mk. pubrel's report said its security checks lacked .venv/bin/pubrules, so pubrel was never due in a wave."
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.71.0 of pubrules",
+      "scope": "the published release v0.72.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "c48313941f14fbfe69e19a8c86a04e8b8578e0ad"
+          "revision": "3dbe489e767db2f01d83103aab09446a06d7ce40"
+        }
+      ]
+    },
+    "security": {
+      "class": "archival",
+      "content": "pubrules 0.72.0 passed these security checks before release on 2026-12-24.",
+      "data": {
+        "columns": [
+          {
+            "name": "kind"
+          },
+          {
+            "name": "name"
+          },
+          {
+            "name": "command"
+          },
+          {
+            "name": "tool"
+          },
+          {
+            "name": "result"
+          }
+        ],
+        "rows": [
+          [
+            "approval",
+            "approved_by",
+            "",
+            "",
+            "schryer"
+          ],
+          [
+            "approval",
+            "approval",
+            "",
+            "",
+            "https://github.com/Sustenaut/pubrules/actions/runs/51687437040"
+          ],
+          [
+            "approval",
+            "approved_plan",
+            "",
+            "",
+            "7674c132869f07bb5252643f3fad317896bc89e08b3d2fc7150ef4aac81c6e92"
+          ],
+          [
+            "approval",
+            "approved_sha",
+            "",
+            "",
+            "3dbe489e767db2f01d83103aab09446a06d7ce40"
+          ],
+          [
+            "approval",
+            "cut_sha",
+            "",
+            "",
+            "3dbe489e767db2f01d83103aab09446a06d7ce40"
+          ]
+        ]
+      },
+      "depends": [
+        "#identity"
+      ],
+      "scope": "the published release v0.72.0 of pubrules",
+      "sources": [
+        {
+          "ref": "pubrules",
+          "revision": "3dbe489e767db2f01d83103aab09446a06d7ce40"
         }
       ]
     }
   },
-  "created": "2026-12-23T00:00:00Z",
+  "created": "2026-12-24T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
@@ -97,6 +175,14 @@
       "items": [
         {
           "ref": "#release"
+        }
+      ]
+    },
+    {
+      "heading": "Security",
+      "items": [
+        {
+          "ref": "#security"
         }
       ]
     }

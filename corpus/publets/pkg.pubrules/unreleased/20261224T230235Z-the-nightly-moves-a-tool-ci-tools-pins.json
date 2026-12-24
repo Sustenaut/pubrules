@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "The nightly moves a tool ci.tools pins by tag to the latest release with the same tag prefix, not to whichever release of its git repository came last. publet releases several packages, so pubrel's and publet's publet-cli went to pub-store-v0.7.0, whose pub is a version their pubrel does not drive."
-}
