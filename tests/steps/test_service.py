@@ -286,4 +286,5 @@ def lists_provider(repo, path):
     listed = {p["distribution"]: p for p in json.loads((repo / "pubrules.json").read_text())["deploy"]["providers"]}
     assert set(listed) == {"pubsec", "pubdeploy"}
     lines = (repo / path).read_text().splitlines()
-    assert f"pubsec @ {listed['pubsec']['wheel']}" in lines and f"pubdeploy @ {listed['pubdeploy']['wheel']}" in lines
+    for name in ("pubsec", "pubdeploy"):
+        assert f"{name} @ {listed[name]['wheel']}#sha256={listed[name]['sha256']}" in lines
