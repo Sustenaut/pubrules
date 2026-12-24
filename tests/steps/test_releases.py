@@ -23,6 +23,35 @@ def latest(monkeypatch, slug, tag):
     nightly.latest_tag.cache_clear()
 
 
+@given(parsers.re(r'"(?P<slug>[^"]+)" has the releases (?P<tags>".+")'))
+def has_releases(monkeypatch, slug, tags):
+    """GitHub's list of `slug`'s releases, with a draft and a prerelease newer than each, which don't count."""
+    listed = [{"tag_name": t} for t in re.findall(r'"([^"]+)"', tags)]
+    listed += [{"tag_name": "v9.0.0", "draft": True}, {"tag_name": "v9.0.1", "prerelease": True}]
+
+    def gh_api(_caller, _method, path, operation):
+        assert (path, operation) == (f"repos/{slug}/releases?per_page=100", "release-read")
+        return listed
+
+    monkeypatch.setattr(releases_module, "_github", lambda: None)
+    monkeypatch.setattr(releases_module, "gh_api", gh_api)
+
+
+@given(parsers.parse('its ci tools pin the crate "{crate}" of "{slug}" at "{tag}"'))
+def ci_tool(repo, crate, slug, tag):
+    path = repo / "pubrules.json"
+    config = json.loads(path.read_text())
+    config["ci"] = {**(config.get("ci") or {}),
+                    "tools": [{"crate": crate, "git": f"https://github.com/{slug}", "tag": tag}]}
+    path.write_text(json.dumps(config))
+
+
+@then(parsers.parse('the tool "{crate}" is pinned at "{tag}"'))
+def tool_pinned(repo, crate, tag):
+    (tool,) = json.loads((repo / "pubrules.json").read_text())["ci"]["tools"]
+    assert tool["crate"] == crate and tool["tag"] == tag, tool
+
+
 @given(parsers.parse('release "{tag}" of "{slug}" carries "{file}"'))
 def carries(monkeypatch, tag, slug, file):
     assets(monkeypatch, tag, slug, {file: ""})

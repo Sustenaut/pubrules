@@ -1249,7 +1249,8 @@ request per repository on its `pubrules-nightly` branch. The commits:
 1. every outdated pub* pin (`pubrules pins`): the latest pubrules in any of its
    `*-ci.yml` workflows, pubrel's release workflow and `pubrel-version`,
    each tool `ci.tools` pins by tag, to the latest release of
-   its git repository, every other repository's reusable workflow or
+   its git repository whose tag has the same prefix (a repository that
+   releases several packages tags each with its own), every other repository's reusable workflow or
    action a hand-written workflow pins at a release
    (`OWNER/REPO/.github/workflows/...@`, `OWNER/REPO/actions/...@`) and
    every other repository's Terraform module a `.tf` file sources at a
