@@ -22,8 +22,10 @@
 # files no test reads (`nocode`, from the plan: audit reports, docs, the
 # changelog and its fragments). The diff from the merge base must list only
 # such files, none of them named by any file of the commit that is not
-# itself non-code (an include_str!, a test reading a doc), and the merge
-# base's tree must have a passing run whose coverage is still there. Then
+# itself non-code (an include_str!, a test reading a doc). *.md files, the
+# workflows under .github/ and the release records are not searched: they
+# name files without reading them. The merge base's tree must have a passing
+# run whose coverage is still there, the nightly's included. Then
 # `tested` is "true" and `run-id` names that run: the plan skips the tests
 # on it, and the scan, the gates and the release run as they always do.
 #
@@ -31,7 +33,7 @@
 # plan: besides non-code files it may change the release records (`records`, the
 # corpus) and manifests (`versions`) in which every changed line is a `version`
 # line. The new versions those lines give must appear in no other file of the
-# commit outside the non-code files, the records, the manifests and *.md files,
+# commit outside the non-code files, the records, the manifests, the workflows and *.md files,
 # so no test reads the version it moves to. Its scan, gates and release run as
 # always; the release job checks what pubrel wrote. The records are outside the
 # name check, so no test may read the repository's own corpus.
@@ -122,9 +124,11 @@ jobs:
               untested "$f is not a non-code file"
             fi
           done <<< "$files"
-          excludes=(); for g in $globs; do excludes+=(":(exclude,glob)$g"); done
-          # In a release, what *.md files say about its records is documentation.
-          [ ${#released[@]} -eq 0 ] || excludes+=(':(exclude,glob)**/*.md' ':(exclude,glob)*.md')
+          # Prose (*.md), the release records and the workflows name files without reading
+          # them: the plan's own nocode list names audit/ and docs/, and changelogs and
+          # records name audit reports. A test reads none of them.
+          excludes=(':(exclude,glob)**/*.md' ':(exclude,glob)*.md' ':(exclude,glob).github/**')
+          for g in $globs $(jq -r '.records // [] | .[]' <<< "$RELEASE"); do excludes+=(":(exclude,glob)$g"); done
           if [ ${#patterns[@]} -gt 0 ] && git grep -qF "${patterns[@]}" -- . "${excludes[@]}"; then
             untested "A file of the commit names a changed non-code file"
           fi
@@ -153,7 +157,7 @@ jobs:
               fi
             done
           fi
-          earlier "$(gh api "repos/$REPO/git/commits/$base" --jq .tree.sha)" '"push", "pull_request", "merge_group"' \
+          earlier "$(gh api "repos/$REPO/git/commits/$base" --jq .tree.sha)" '"push", "pull_request", "merge_group", "schedule"' \
             "This commit differs only in non-code files from a tree that was" || true
           untested "No successful run of $WORKFLOW tested this commit's tree or the merge base's"
         env:

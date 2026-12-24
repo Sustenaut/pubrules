@@ -65,6 +65,23 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
       | a push run 11 of commit "other" with tree "O"                       | "docs/guide.md"               | nothing.txt   | pull_request | false  |     |
       | a push run 11 of commit "base" with tree "B", its artifacts gone    | "docs/guide.md"               | nothing.txt   | pull_request | false  |     |
 
+  Scenario Outline: A pull request that adds only audit/X.md takes main's tests
+    Given GitHub holds <runs>
+    And the plan names the non-code files
+    And the plan names a release's files
+    And the commit "queue" changes "audit/pubrel-0.9.5.md" since "base"
+    And the commit's "<file>" mentions "audit/"
+    When job-tested runs on a pull_request of commit "queue"
+    Then it says tested "<tested>", run "<run>"
+
+    Examples:
+      | runs                                            | file                                    | tested | run |
+      | a push run 11 of commit "base" with tree "B"    | .github/workflows/ci.yml                | true   | 11  |
+      | a push run 11 of commit "base" with tree "B"    | crates/demo/CHANGELOG.md                | true   | 11  |
+      | a push run 11 of commit "base" with tree "B"    | corpus/objects/a.cbor                   | true   | 11  |
+      | a nightly run 11 of commit "base" with tree "B" | README.md                               | true   | 11  |
+      | a push run 11 of commit "base" with tree "B"    | tests/steps/test_audit.py               | false  |     |
+
   Scenario Outline: job-tested takes the tests of the merge base's run for a release pull request
     Given GitHub holds a push run 11 of commit "base" with tree "B"
     And the plan names the non-code files
