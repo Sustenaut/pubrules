@@ -113,4 +113,6 @@ jobs:
           name: coverage-browser
           path: ${{ inputs.browser-coverage-report }}
           if-no-files-found: ignore
-          retention-days: 1
+          # A week: a change that no test reads takes the tests, and this report, of an
+          # earlier run on main (job-tested.yml), which in a quiet repository is days old.
+          retention-days: 7

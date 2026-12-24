@@ -65,6 +65,26 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
       | a push run 11 of commit "other" with tree "O"                       | "docs/guide.md"               | nothing.txt   | pull_request | false  |     |
       | a push run 11 of commit "base" with tree "B", its artifacts gone    | "docs/guide.md"               | nothing.txt   | pull_request | false  |     |
 
+  Scenario Outline: A pull request that changes only the advisory floors takes main's tests, and checks the locks against them
+    Given GitHub holds a push run 11 of commit "base" with tree "B"
+    And the plan names the non-code files
+    And the commit "queue" changes <changes> since "base"
+    And the commit's "<file>" mentions "<text>"
+    When job-tested runs on a pull_request of commit "queue"
+    Then it says tested "<tested>", run "<run>"
+    And it checks the floors "<checks>"
+
+    Examples:
+      | changes                                | file                     | text            | tested | run | checks |
+      | "floors.json", "tests/constraints.txt" | Makefile                 | tests/          | true   | 11  | yes    |
+      | "floors.json"                          | README.md                | floors.json     | true   | 11  | yes    |
+      | "floors.json"                          | .github/workflows/x.yml  | floors.json     | true   | 11  | yes    |
+      | "floors.json"                          | tests/steps/test_x.py    | floors.json     | false  |     | no     |
+      | "tests/constraints.txt"                | setup.py                 | constraints.txt | false  |     | no     |
+      | "floors.json", "package-lock.json"     | Makefile                 | tests/          | false  |     | no     |
+      | "floors.json", "tests/requirements.lock" | Makefile               | tests/          | false  |     | no     |
+      | "docs/guide.md"                        | Makefile                 | tests/          | true   | 11  | no     |
+
   Scenario Outline: A pull request that adds only audit/X.md takes main's tests
     Given GitHub holds <runs>
     And the plan names the non-code files
