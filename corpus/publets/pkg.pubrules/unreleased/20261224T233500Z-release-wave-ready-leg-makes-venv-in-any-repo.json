@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "release-wave.yml's ready leg makes the repository's venv wherever pubrules put its venv target, pubrules.mk in a Rust repository too, not only Makefile or pubrules-python.mk. pubrel's report said its security checks lacked .venv/bin/pubrules, so pubrel was never due in a wave."
+}
