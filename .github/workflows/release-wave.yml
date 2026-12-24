@@ -87,7 +87,9 @@ jobs:
           PUB: ${{ inputs.pub-version }}
       - name: what its release would be
         run: |
-          if [ -f Makefile ] && grep -q '^venv:' Makefile pubrules-python.mk 2>/dev/null; then make venv; fi
+          # Any Makefile with a venv target, wherever pubrules put it (pubrules-python.mk, or
+          # pubrules.mk in a Rust repository such as pubrel's): pubrel ready's checks run .venv.
+          if [ -f Makefile ] && make -n venv >/dev/null 2>&1; then make venv; fi
           # Not ready exits non-zero; the report says why.
           pubrel ready --json > "$RUNNER_TEMP/ready.json" || true
           mkdir -p "$RUNNER_TEMP/report"
