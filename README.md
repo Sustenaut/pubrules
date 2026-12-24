@@ -253,6 +253,8 @@ pin, in place of the old one's, and adds it to a pin that has none: the digest
 GitHub records for the release asset, or else that of the downloaded file. A
 wheel whose digest cannot be had is not moved. `sync --check` refuses a wheel
 pin without one; pubrules' own pins, which sync writes, are left to the lock.
+The `deploy.providers` wheels sync lists in `tests/requirements-pubrules.txt`
+carry theirs too: pip refuses two pins of one wheel whose URLs differ.
 
 ## The Python standard: Ruff, and the lint job
 

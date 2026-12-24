@@ -301,12 +301,13 @@ def providers(config: dict) -> list[dict[str, str]]:
 def provider_requirements(wheels: list[dict[str, str]]) -> str:
     """deploy.providers' wheels, as requirements: `pubrules sync --check` runs in
     the tests' environment, and reads the need types these packages offer.
-    `pubrules lock` pins each with its hash, which is the provider's sha256."""
+    Each URL ends in #sha256=, the provider's, as `pins` writes a hand-written
+    pin: pip takes two pins of one wheel only when their URLs are the same."""
     named = [p for p in wheels if isinstance(p.get("distribution"), str)]
     if not named:
         return ""
     return ("# deploy.providers' packages, whose need types `pubrules sync --check` reads:\n"
-            + "".join(f"{p['distribution']} @ {p['wheel']}\n" for p in named))
+            + "".join(f"{p['distribution']} @ {p['wheel']}#sha256={p['sha256']}\n" for p in named))
 
 
 MIRRORS = {

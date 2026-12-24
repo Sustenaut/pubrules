@@ -110,6 +110,16 @@ Feature: What sync and bump do for a deploy, now that the walk is pubdeploy's
     Then it succeeds
     And "uvx" was run with "--from cache/pubrules/providers/fe7bb78d115e16240d35e7990fc029399a1d2023d77541fb1cee658edac4b081/pubdeploy-9.0.0-py3-none-any.whl --with cache/pubrules/providers/c71bff738d91630386010f388ac9252cc2c1926f0e3753242dec9c136c75272a/pubsec-9.0.0-py3-none-any.whl pubdeploy --version"
 
+  Scenario: Sync pins a provider's wheel by the URL and sha256 a hand-written pin of it has
+    pip refuses two pins of one wheel whose URLs differ, also when they differ
+    only in the #sha256= the nightly writes on a hand-written pin.
+    Given a repository with a deploy block whose deploy.providers is:
+      """
+      [{"distribution": "pubdeploy", "wheel": "https://github.com/example-org/pubdeploy/releases/download/v9.0.0/pubdeploy-9.0.0-py3-none-any.whl", "sha256": "fe7bb78d115e16240d35e7990fc029399a1d2023d77541fb1cee658edac4b081"}]
+      """
+    When I call pubrules with "sync"
+    Then the file "tests/requirements-pubrules.txt" includes "pubdeploy @ https://github.com/example-org/pubdeploy/releases/download/v9.0.0/pubdeploy-9.0.0-py3-none-any.whl#sha256=fe7bb78d115e16240d35e7990fc029399a1d2023d77541fb1cee658edac4b081"
+
   Scenario: Without a deploy block there is no pubdeploy
     Given a "service" repository
     When I call pubrules with "sync"
@@ -246,6 +256,7 @@ Feature: What sync and bump do for a deploy, now that the walk is pubdeploy's
     Then the result includes "requirements.in: example-org/pubdeploy 9.1.0 -> 9.2.0"
     And the repository was locked 1 times
     And when it was locked, "requirements.in" held "v9.2.0/pubdeploy-9.2.0-py3-none-any.whl"
+    And the file "tests/requirements-pubrules.txt" includes "pubdeploy @ https://github.com/example-org/pubdeploy/releases/download/v9.2.0/pubdeploy-9.2.0-py3-none-any.whl#sha256=3333333333333333333333333333333333333333333333333333333333333333"
 
   Scenario: The nightly says a lock pip cannot resolve, and still moves the pins
     Given a repository with a deploy block that lists both providers at their releases
