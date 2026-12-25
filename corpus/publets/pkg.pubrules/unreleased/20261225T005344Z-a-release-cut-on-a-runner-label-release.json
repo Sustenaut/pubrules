@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "A release cut on a runner (label-release cut) runs make venv only where the repository has a venv target (make -n venv), as the wave's ready legs do: an npm package (theme, pubpr) has none, and its cut stopped with \"make venv failed (exit 2)\"."
-}
