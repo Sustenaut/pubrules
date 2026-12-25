@@ -100,8 +100,8 @@ for name in done:
     print(name, chosen[name]["version"])
 """
 
-# The binaries of the crates to publish, as `crate binary` lines: each bin target of each
-# crate crates.txt lists.
+# The binaries of the crates to publish, as `crate binary version` lines: each bin target
+# of each crate crates.txt lists, with that crate's version.
 BINS = r"""import json, subprocess
 meta = json.loads(subprocess.run(["cargo", "metadata", "--no-deps", "--locked", "--format-version", "1"],
                                  check=True, capture_output=True, text=True).stdout)
@@ -110,7 +110,7 @@ for p in meta["packages"]:
     if p["name"] in listed:
         for t in p["targets"]:
             if "bin" in t["kind"]:
-                print(p["name"], t["name"])
+                print(p["name"], t["name"], p["version"])
 """
 
 # Whether crates.io holds NAME VERSION, and its record (with the checksum of the .crate it
@@ -257,7 +257,7 @@ jobs:
         run: |
           rustup toolchain install "$TOOLCHAIN" --profile minimal --no-self-update --target "$TARGET"
           rustup default "$TOOLCHAIN"
-          case "$TARGET" in *-linux-musl) sudo apt-get install -y -qq musl-tools ;; esac
+          case "$TARGET" in *-linux-musl) sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools ;; esac
       - name: The binaries of the crates to publish
         shell: bash
         run: |
@@ -279,12 +279,17 @@ jobs:
           TAG: ${{{{ needs.package.outputs.tag }}}}
           TARGET: ${{{{ matrix.target }}}}
         run: |
-          version="${{TAG#v}}"
           crates=()
-          while read -r crate bin; do crates+=(-p "$crate"); done < "$RUNNER_TEMP/bins.txt"
+          while read -r crate bin version; do crates+=(-p "$crate"); done < "$RUNNER_TEMP/bins.txt"
           cargo build --locked --release --target "$TARGET" "${{crates[@]}}"
           mkdir -p "$RUNNER_TEMP/out"
-          while read -r crate bin; do
+          while read -r crate bin version; do
+            built="target/$TARGET/release/$bin"
+            # The binary says the version it is named by, and a musl build links nothing at run time.
+            "$built" --version | grep -qwF "$version" || {{ echo "$bin --version does not say $version"; exit 1; }}
+            case "$TARGET" in *-linux-musl)
+              file "$built" | grep -qE 'statically linked|static-pie linked' || {{ echo "$bin is not static: $(file "$built")"; exit 1; }} ;;
+            esac
             archive="$bin-$version-$TARGET.tar.gz"
             tar -czf "$RUNNER_TEMP/out/$archive" -C "target/$TARGET/release" "$bin"
             (cd "$RUNNER_TEMP/out" && sha256sum "$archive" > "$archive.sha256")

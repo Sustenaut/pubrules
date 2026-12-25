@@ -64,6 +64,7 @@ Feature: The crates workflow of a Rust repository whose releases go to crates.io
     And crates.yml's binaries job builds for "x86_64-unknown-linux-musl" from "refs/tags/${{ needs.package.outputs.tag }}"
     And crates.yml's binaries job's permissions are "contents: write, id-token: write, attestations: write"
     And crates.yml's binaries job packs "$bin-$version-$TARGET.tar.gz" with its ".sha256", attests the archives and attaches what the release lacks
+    And crates.yml's binaries job refuses a binary whose --version is not its crate's, or a musl one that is not static
     And crates.yml's checkouts keep no credentials
 
   Scenario: Without "binaries", crates.yml builds no binary
@@ -131,4 +132,4 @@ Feature: The crates workflow of a Rust repository whose releases go to crates.io
     And the crate "app" has a binary "app"
     When crates.yml's ordering runs there with no published list
     And crates.yml's binary listing reads what it lists
-    Then the binary listing names "app app" alone
+    Then the binary listing names "app app 0.3.0" alone

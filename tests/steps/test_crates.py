@@ -236,3 +236,10 @@ def binary_listing(tmp_path, ordering):
 def binary_names(ordering, line):
     run = ordering["bins"]
     assert run.returncode == 0 and run.stdout.splitlines() == [line], (run.stdout, run.stderr)
+
+
+@then("crates.yml's binaries job refuses a binary whose --version is not its crate's, or a musl one that is not static")
+def binaries_guards(repo):
+    text = "\n".join(s.get("run", "") for s in workflow(repo)["jobs"]["binaries"]["steps"])
+    assert '"$built" --version | grep -qwF "$version" ||' in text, text
+    assert "statically linked|static-pie linked" in text and "sudo apt-get update -qq && sudo apt-get install" in text
