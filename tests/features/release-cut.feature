@@ -15,6 +15,7 @@ Feature: A release cut on the approving run's runner
       | git checkout the corpus commit                                  |
       | git config user.name schryer                                    |
       | git config user.email schryer@users.noreply.github.com          |
+      | make -n venv                                                    |
       | make venv                                                       |
       | pubrel signer --package pubrel schryer                          |
       | pubrel ready --json                                             |
@@ -37,7 +38,27 @@ Feature: A release cut on the approving run's runner
       | git checkout the corpus commit                                  |
       | git config user.name schryer                                    |
       | git config user.email schryer@users.noreply.github.com          |
+      | make -n venv                                                    |
       | make venv                                                       |
+      | pubrel signer --package pubrel schryer                          |
+      | pubrel ready --json                                             |
+      | pubrel prepare --no-pr --package pubrel                         |
+      | git for-each-ref                                                |
+      | git rev-parse release/v0.9.7^                                   |
+      | git bundle create the bundle of release/v0.9.7 less its parent  |
+
+  Scenario: A repository with no venv target, such as an npm package's, is cut without one
+    Given the run holds a hand-off from the engine for the approver "schryer"
+    And the repository's Makefile has no venv target
+    When the run cuts pubrel on this runner
+    Then it ends with 0
+    And the commands ran in this order:
+      | command                                                         |
+      | git clone the base corpus Sustenaut/publet-corpus beside the checkout |
+      | git checkout the corpus commit                                  |
+      | git config user.name schryer                                    |
+      | git config user.email schryer@users.noreply.github.com          |
+      | make -n venv                                                    |
       | pubrel signer --package pubrel schryer                          |
       | pubrel ready --json                                             |
       | pubrel prepare --no-pr --package pubrel                         |
@@ -72,7 +93,7 @@ Feature: A release cut on the approving run's runner
       | failing                | reason                                  |
       | git clone              | cloning the base corpus failed (exit 1) |
       | pubrel signer          | pubrel signer failed (exit 1)           |
-      | make                   | make venv failed (exit 1)               |
+      | make venv              | make venv failed (exit 1)               |
       | pubrel prepare         | pubrel prepare failed (exit 1)          |
       | git bundle             | bundling the release commit failed (exit 1) |
 
