@@ -11,6 +11,9 @@ Feature: Publishing signed records: the publishing block and its make-public wor
     Given a repository initialised as "utility"
     And a file "integrations.json" holding "{"uses": []}"
 
+  @rule:publishing.one-writer
+  Rule: Signed records are made public only by the workflow, from a tenant nothing else writes
+
   Scenario: sync writes the make-public workflow, its check on pull requests and its copy on main
     Given pubrules.json has a publishing block for the tenants "example" and "example-public"
     And pubrules.json's deploy block declares both tenants, the public one written by the copy workflow alone

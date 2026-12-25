@@ -7,6 +7,9 @@ Feature: Label-triggered releases
 
   # --- sync: the caller ---------------------------------------------------------------
 
+  @rule:ci.label-release
+  Rule: Only release.label brings the label-release job, pinned by its tag
+
   Scenario: release.label adds the label-release job, pinned by tag, after ci and release on main
     Given a repository initialised as "utility"
     And pubrules.json's ci block releases with {"label": true}
@@ -45,6 +48,9 @@ Feature: Label-triggered releases
       | release-wave.yml | a commit |
 
   # --- label: the merged pull request's release label -----------------------------------
+
+  @rule:label_release.one-package
+  Rule: A release label releases the one package it names, from the pull request that merged it
 
   Scenario: A pull request without a release label releases nothing, and says nothing
     When the label stage reads a merged pull request 7 labelled "bug"
@@ -92,6 +98,9 @@ Feature: Label-triggered releases
 
   # --- plan: what pubrel ready said ------------------------------------------------------
 
+  @rule:label_release.ready
+  Rule: A release is asked for only with a ready report and the digest of its plan
+
   Scenario: A ready release gives its plan's SHA-256, and the comment names who approves it
     When the plan stage reads a ready report for pubrel 0.9.6 -> 0.9.7
     Then the plan stage succeeds with the plan's SHA-256
@@ -124,6 +133,9 @@ Feature: Label-triggered releases
     And the comment includes "`pubrel ready` printed no report"
 
   # --- ask: the engine cuts the approved release -----------------------------------------
+
+  @rule:label_release.engine-decides
+  Rule: The run ends as the engine's release does, and says why when it fails
 
   Scenario: A release the engine cuts and merges is released, approver and pull request named
     Given the engine answers the release with "cutting", then "merging", then "released"
@@ -190,6 +202,9 @@ Feature: Label-triggered releases
 
   # --- a cut on the run's own runner ----------------------------------------------------
 
+  @rule:label_release.hand-off
+  Rule: A cut the engine hands the run is masked, used by that job alone and answered for
+
   Scenario: An engine that cuts on runners hands the run its cut: written for the job alone, masked, and the step ends
     Given the engine answers the release with "cutting" handing the cut
     When the workflow runs pubrules "label-release" "ask" for pubrel, with a hand-off file
@@ -242,6 +257,9 @@ Feature: Label-triggered releases
       | a list      |
 
   # --- the command, as the workflow's steps run it ---------------------------------------
+
+  @rule:label_release.steps
+  Rule: Each step hands the next only its outputs, in files it may write
 
   Scenario: The label step writes its outputs and the comment file, and the summary
     Given GitHub lists a merged pull request 7 labelled "release-pubrel, release-pubsign" in a file

@@ -15,6 +15,9 @@ Feature: Advisory floors
 
   # --- The file --------------------------------------------------------------------
 
+  @rule:floors.judged
+  Rule: A locked copy in an advisory's affected range fails the check, each copy judged on its own
+
   Scenario: A sound floors file with nothing locked passes the check
     When I run pubrules "floors" "check" "floors-in.json"
     Then it succeeds
@@ -88,6 +91,9 @@ Feature: Advisory floors
     Then there are no floors problems
 
   # --- Raising them ----------------------------------------------------------------
+
+  @rule:floors.raised
+  Rule: A copy in an affected range is raised to the fix, within its own major and touching nothing else
 
   Scenario: npm copies in the affected range get an override scoped to them
     Given a package.json with the override "left-pad": "1.3.0"
@@ -192,6 +198,9 @@ Feature: Advisory floors
     When pubrules applies the floors
     Then the floors left "serde_json 1.0.157: needs a cargo vet audit (`cargo vet diff` or `cargo vet certify`; the nightly writes none)"
     And the supply-chain audits are as they were
+
+  @rule:floors.applied
+  Rule: The floors the check reads are the ones apply copied in
 
   Scenario: apply copies the floors in, which the check then reads
     When pubrules applies the floors

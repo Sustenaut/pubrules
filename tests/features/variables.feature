@@ -4,6 +4,9 @@ Feature: A repository's pubrules.json names the GitHub variables it reads, and t
   when nothing sets the variable. pubrules checks the block's shape, of version 1
   (names and deploy) or 2 (with its version and defaults), and reads version 1 as 2.
 
+  @rule:variables.block
+  Rule: A variables block of either version reads the same, and a wrong one is refused
+
   Scenario Outline: sync refuses a variables block of the wrong shape
     Given a repository initialised as "utility"
     And its pubrules.json's variables block is "<block>"

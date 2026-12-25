@@ -6,6 +6,9 @@ Feature: A Rust repository conforms to the standard, or says why not
   pubrules.json, with a reason and a date. It is skipped until that date, and
   fails after it.
 
+  @rule:conform.standard
+  Rule: A Rust repository keeps every rule of the standard, or has a dated exception for it
+
   Scenario: A conforming crate passes
     Given a Rust crate that meets the standard
     When I run pubrules "conform"

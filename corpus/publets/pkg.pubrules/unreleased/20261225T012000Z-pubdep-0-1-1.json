@@ -1,0 +1,4 @@
+{
+ "category": "changed",
+ "change": "A package with a [tool.pubdep] table pins pubdep 0.1.1, whose `pubdep rules --check` is what `make rules` runs"
+}

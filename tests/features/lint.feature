@@ -8,6 +8,9 @@ Feature: A repository that lints is held to one Python standard
   extend, and may make them stricter, never looser; sync --check holds
   every repository that lints to it.
 
+  @rule:repository.lint-standard
+  Rule: A repository that lints takes the shared Ruff rules, and may only make them stricter
+
   Scenario Outline: A lint command brings the shared rules and the Ruff that reads them
     Given a <kind> repository that lints with "make lint"
     And its pyproject.toml's [tool.ruff] is 'extend = "pubrules-ruff.toml"'

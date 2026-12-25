@@ -3,9 +3,12 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 export PATH := $(CURDIR)/.venv/bin:$(PATH)
 # The suite runs on every core (pytest-xdist); PYTEST_ARGS= runs it on one.
-PYTEST_ARGS ?= -n auto
+# Each test is noted by the line it runs, so `make rules` and `make retest` know
+# which tests run which code; the core is the one that tells each test's lines apart.
+PYTEST_ARGS ?= -n auto -p pubtest.trace
+export COVERAGE_CORE = ctrace
 
-.PHONY: help venv lock standard standard-check functional check wheel protect protect-check clean
+.PHONY: help venv lock standard standard-check functional links rules retest check wheel protect protect-check clean
 
 help: ## Show available targets
 	@grep -hE '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -38,7 +41,18 @@ functional: ## The Gherkin suite, with its coverage in coverage/coverage.xml
 	COVERAGE_FILE=coverage/.coverage coverage combine -q
 	COVERAGE_FILE=coverage/.coverage coverage xml -q
 
-check: standard-check functional ## Everything CI runs
+links: functional ## Link each function to the tests that ran it (coverage/links.json)
+	pubtest links
+
+rules: links ## Fail unless each rule with an id (@rule:ITEM.SLUG) has scenarios that run its item
+	pubdep rules --check
+
+retest: ## Run the tests of what changed since `make links`
+	pubtest tests
+	pubtest tests --args > coverage/tests.args
+	if [ -s coverage/tests.args ]; then cd tests && python -m pytest -q -n auto @../coverage/tests.args; fi
+
+check: standard-check rules ## Everything CI runs
 
 wheel: ## Build the wheel a release carries
 	.venv/bin/pip wheel --quiet --no-deps . -w dist

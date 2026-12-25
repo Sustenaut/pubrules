@@ -6,6 +6,9 @@ Feature: What sync and bump do for a deploy, now that the walk is pubdeploy's
   hooks it loads are the fakes; a provider's "release" in deploy.providers is
   its pin at the release the scenario's release state lists.
 
+  @rule:providers.launchers
+  Rule: Launchers run each provider only at the sha256 pinned for it
+
   Scenario: A utility whose bitwarden block names a project gets the managed with secrets
     Given a "utility" repository
     And a file "pubrules.json" holding "{"kind": "utility", "ci": {}, "bitwarden": {"version": 1, "project": "example"}}"
@@ -168,6 +171,9 @@ Feature: What sync and bump do for a deploy, now that the walk is pubdeploy's
       """
       [{"release": "pubsec"}, {"release": "pubdeploy"}]
       """
+
+  @rule:hooks.run
+  Rule: A provider's hooks run with sync, bump and the nightly, and a failure is said without its text
 
   Scenario: The sync hooks run and their lines are printed
     Given a repository with a deploy block that lists both providers at their releases

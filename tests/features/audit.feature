@@ -9,6 +9,9 @@ Feature: A release cites a current quality audit
   Background:
     Given an empty repository
 
+  @rule:audit.release-needs-audit
+  Rule: A release needs a current audit of its own commit, with every rule judged and nothing blocking
+
   Scenario: A current report with nothing blocking passes
     Given an audit report on "demo" "0.2.0" against the current standard with 0 blocking
     When I run pubrules "audit" "--check" "demo" "0.2.0"

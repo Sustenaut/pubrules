@@ -9,6 +9,9 @@ Feature: The audit asks crates.io for the newest release of each Related crate
   rows against Cargo.lock, not crates.io's answers, so a new release on
   crates.io makes no accepted report stale.
 
+  @rule:freshness.newest
+  Rule: A Related crate's newest release is what crates.io says when asked, or is left for a person
+
   Scenario: A newer release on crates.io than a row gives is worth considering, dated the day it was asked
     Given the crate "library" released as "v0.1.0" and changed since, with pubrel giving "0.1.1"
     When I run pubrules "audit" "prepare" "--package" "demo" "--quick"

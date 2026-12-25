@@ -11,6 +11,9 @@ Feature: pubrules audit draft has Claude draft the rules left for review
     And the audit of "demo" has been prepared
     And a fake Claude API that drafts every rule it is sent
 
+  @rule:audit_draft.person-decides
+  Rule: A drafted verdict is marked for a person, and never overwrites or completes a report by itself
+
   Scenario: Each rule left for review is drafted, and marked for a person
     When I run pubrules "audit" "draft" "--package" "demo"
     Then it succeeds

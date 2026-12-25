@@ -11,6 +11,9 @@ Feature: pubrules cache keeps what a build fetched or made, by the repository's 
     And a file "data/south/roads.txt" holding "south roads"
     And a file "build.py" holding "version 1"
 
+  @rule:cache.reuse
+  Rule: A kept build is reused only while nothing it depends on has changed
+
   Scenario: A unit is made once, then reused while nothing it depends on changes
     When I make the pack of "north"
     Then it succeeds
@@ -78,6 +81,9 @@ Feature: pubrules cache keeps what a build fetched or made, by the repository's 
     Then the exit code is 2
     And stderr mentions "cache entry packs is made per unit: give --unit"
 
+  @rule:cache.keys
+  Rule: Each cache entry has its own key, by its period or its run
+
   Scenario: Each entry gets its own key: a fetched one by its period, a made one by the run
     Given the cache entry "data" keeps "data" with refresh "week"
     And today is "2026-10-29"
@@ -98,6 +104,9 @@ Feature: pubrules cache keeps what a build fetched or made, by the repository's 
     Then it prints "data: path=data key=pubrules-cache-data-"
     And it prints "(refresh: not restored)"
     And it prints "packs: path=.packcache key=pubrules-cache-packs-"
+
+  @rule:cache.sound-block
+  Rule: A cache block or run that cannot work is refused, naming what is wrong
 
   Scenario: An entry with an unknown setting fails pubrules sync, naming it
     Given the cache entry "packs" has the setting "dir"
@@ -142,6 +151,9 @@ Feature: pubrules cache keeps what a build fetched or made, by the repository's 
       | "cache" "run" "packs" "--unit" "north" "--" "true" | give each file the command writes as --output |
       | "cache" "run" "notes" "--unit" "x" "--output" "x" "--" "true" | has no unit pattern, so it takes no --unit |
       | "cache" "run" "notes" "--output" "x" | no notes kept for this unit, and no command to make it |
+
+  @rule:cache.inputs
+  Rule: An entry's key covers every input file, a missing one too
 
   Scenario: An input glob counts every file it matches, and a missing input counts as missing
     Given the cache entry "notes" is made from the inputs "*.md" and "later/"

@@ -6,6 +6,9 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
   updates the rulesets through the GitHub API, and `pubrules protect --check`
   reports how a repository differs, changing nothing.
 
+  @rule:protect.main
+  Rule: Main takes only pull requests that passed their checks
+
   Scenario: The ruleset keeps main to pull requests that passed their checks
     When I build the ruleset requiring "ci / passed, SonarCloud Code Analysis"
     Then it targets the default branch and nobody may bypass it
@@ -19,6 +22,9 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
     When I build the ruleset requiring "ci / passed", without the merge queue
     Then it has no merge queue
     And it requires a branch to be up to date with main before it merges
+
+  @rule:protect.release-tags
+  Rule: Only the release app makes release tags, and tags are never kept without naming it
 
   Scenario: The tag ruleset leaves release tags to the release app alone
     When I build the tag ruleset for the release app 5925482
@@ -82,6 +88,9 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
       | {"checks": ["build"]}                        | no "release_app" is named               |
       | {"checks": ["build"], "tags": true}          | no "release_app" is named               |
 
+  @rule:protect.converge
+  Rule: protect makes GitHub's rulesets what the block says, and --check only reports
+
   Scenario: protect creates the ruleset where there is none
     Given "o/foo"'s pubrules.json on GitHub requires "ci / passed, release / release"
     And GitHub has no ruleset in "o/foo"
@@ -138,6 +147,9 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
     And it prints "o/foo: no ruleset on its release tags"
     And GitHub was sent nothing
 
+  @rule:protect.whose-block
+  Rule: Each repository is protected by its own protect block
+
   Scenario: A repository carrying no protect block is not protected
     Given GitHub has no ruleset in "o/bar"
     When I run pubrules "protect" "o/bar"
@@ -179,6 +191,9 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
     When I run pubrules "protect"
     Then it fails
     And stderr mentions "pass --repos FILE, or name the repositories with --require"
+
+  @rule:protect.queue
+  Rule: The merge queue is used unless the block leaves it out or GitHub does not offer it
 
   Scenario: A repository whose block has "tags": false gets only main's ruleset
     Given "o/site"'s pubrules.json on GitHub requires "ci / passed", without tags
@@ -260,6 +275,9 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
     Then it succeeds
     And GitHub was sent the ruleset for "o/site" requiring "ci / passed", without the merge queue
 
+  @rule:protect.auto-merge
+  Rule: Auto-merge is allowed only where the block says so, and otherwise left alone
+
   Scenario: A repository whose block has "auto_merge": true gets auto-merge allowed
     Given "o/site"'s pubrules.json on GitHub requires "ci / passed", with auto-merge
     And GitHub has only main's ruleset in "o/site" requiring "ci / passed"
@@ -302,6 +320,9 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
     When I run pubrules "protect"
     Then it succeeds
     And GitHub was asked to allow auto-merge in "o/site"
+
+  @rule:protect.sound-block
+  Rule: A block or argument that is not sound is refused before anything is sent, and GitHub's refusals are shown
 
   Scenario: --no-tags leaves out the tag ruleset
     Given GitHub has no ruleset in "o/baz"
@@ -388,6 +409,9 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
     Then it fails
     And stderr mentions "o/foo/../bar is not OWNER/NAME"
 
+  @rule:protect.unreadable
+  Rule: What a token cannot read is not taken for a difference
+
   Scenario: A read-only token can't see who may bypass a ruleset, and that's no difference
     Given pubrules' ruleset as a read-only token sees it, with no bypass_actors
     When I compare it with pubrules' ruleset
@@ -397,6 +421,9 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
     Given pubrules' ruleset, with a bypass actor added
     When I compare it with pubrules' ruleset
     Then it reports the bypass actors
+
+  @rule:protect.security-settings
+  Rule: A repository has secret scanning and the dependency graph on, unless its block opts out
 
   Scenario: A public repository gets secret scanning and push protection turned on
     Given "o/site"'s pubrules.json on GitHub requires "ci / passed"

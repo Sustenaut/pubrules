@@ -8,6 +8,9 @@ Feature: pubrules reads what pubrules.json says about secrets, and never a value
   write or back up those values are pubsec's, and the ones that were
   pubrules' say so.
 
+  @rule:secrets_config.no-values
+  Rule: A secrets setting is checked for its shape, and a value is never shown
+
   Scenario Outline: A wrong to_github list is refused by sync
     Given an empty repository
     And a file "pubrules.json" holding "{"kind": "utility", "bitwarden": {"version": 1, "to_github": <list>}}"
@@ -77,6 +80,9 @@ Feature: pubrules reads what pubrules.json says about secrets, and never a value
       | 5529889              | "is not a client id"     |
       | iv23liR3RvIw58sFy12M | "is not a client id"     |
       |                      | "is empty"               |
+
+  @rule:bitwarden_block.sound-block
+  Rule: Everything about Bitwarden is in one sound bitwarden block
 
   Scenario Outline: sync --check refuses signing_keys it can't use
     Given a repository initialised as "utility"
@@ -172,6 +178,9 @@ Feature: pubrules reads what pubrules.json says about secrets, and never a value
     Then it fails
     And stderr mentions "pubtest block records cassettes"
     And stderr mentions "name the Bitwarden project in pubrules.json's bitwarden block"
+
+  @rule:cli.moved-commands
+  Rule: A command that moved to pubsec says where, and fails
 
   Scenario Outline: A command that moved to pubsec says where, and fails
     Given a repository initialised as "utility"

@@ -4,6 +4,9 @@ Feature: pubrules.json's security block configures Dependabot and SonarQube Clou
   security.sonar.organization. The advisory checks have no
   setting.
 
+  @rule:security.dependabot
+  Rule: Dependabot updates what the nightly does not, as the security block says
+
   Scenario: Without settings, Dependabot updates the GitHub Actions weekly
     Given the security settings '{"kind": "utility"}'
     When pubrules writes dependabot.yml from them
@@ -78,6 +81,8 @@ Feature: pubrules.json's security block configures Dependabot and SonarQube Clou
       """
     And I run pubrules "sync" "--check"
     Then it fails
+
+  Rule: The scan has the properties the security block gives
 
   Scenario: The sonar job, which every entry workflow calls, adds the properties pubrules.json gives
     When I parse the workflow "job-sonar.yml"

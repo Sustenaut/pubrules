@@ -5,6 +5,9 @@ Feature: A release cut on the approving run's runner
   pubrules, `pubrel prepare --no-pr` with each object signed by the engine, and a git bundle
   of the release commit alone, which `label-release bundle` hands the engine.
 
+  @rule:release_cut.signed-by-approver
+  Rule: A cut is of one package, signed with the approver's key, and stops at the first failure
+
   Scenario: The cut clones the corpus, prepares the release signed by the engine, and bundles its commit
     Given the run holds a hand-off from the engine for the approver "schryer"
     When the run cuts pubrel on this runner

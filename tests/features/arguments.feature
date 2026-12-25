@@ -7,6 +7,9 @@ Feature: A command-line argument cannot reach outside the repository
   Background:
     Given an empty repository
 
+  @rule:paths.confined
+  Rule: A path given on the command line stays in the repository or a temporary directory, and no value is taken for an option
+
   Scenario Outline: A file outside the repository and the temporary directories is refused
     When I run pubrules <args>
     Then it fails
@@ -30,6 +33,9 @@ Feature: A command-line argument cannot reach outside the repository
     Given RUNNER_TEMP names the directory "runner-temp"
     When pubrules confines the file "runner-temp/changed-files"
     Then it is allowed
+
+  @rule:nightly.pubrel-arguments
+  Rule: What pubrel is given is a category it knows, a version read whole, or a row's text unchanged
 
   Scenario: A row in a category pubrel does not know is refused
     When pubrules records "Tidied" as a row in the category "tidied"

@@ -5,6 +5,9 @@ Feature: Every Python package runs its suite by the same make targets
   workers' and the programs' it starts, is combined into
   coverage/coverage.xml. sync --check holds every package to it.
 
+  @rule:repository.python-make
+  Rule: Every Python package has the same make targets, and keeps its workers' coverage
+
   Scenario: sync writes pubrules-python.mk and seeds a Makefile that includes it
     Given a Python package
     When I run pubrules "sync"

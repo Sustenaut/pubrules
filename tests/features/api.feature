@@ -7,6 +7,8 @@ Feature: pubrules.api is the one surface sibling packages import
   recorded with pubrel add (removed or changed for a name dropped or
   reshaped, added for a new one).
 
+  Rule: What sibling packages import from pubrules is one recorded surface
+
   Scenario: The surface is the one the fixture records
     When I read the shape of every name pubrules.api exports
     Then it is the shape tests/fixtures/api.txt records

@@ -4,6 +4,9 @@ Feature: Every public function has an example, and tests say what they cover
   `--check`, it fails when TESTING.md is stale, a public function has no
   example, or a test names an item that does not exist.
 
+  @rule:doc_coverage.examples
+  Rule: Every public function has an example, and TESTING.md says what covers it
+
   Scenario: TESTING.md lists each item with its examples and tests
     Given a library "demo" whose public function "twice" has an example and a test that covers it
     When I run pubrules "doc-coverage" "demo"
