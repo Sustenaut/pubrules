@@ -152,15 +152,15 @@ def main(argv: list[str] | None = None) -> int:
         return cache(given[1:])
     if given[:1] == ["service-needs"]:
         # Its own parser too: the service-needs workflow's step (service_needs.py).
-        from .service_needs import main as service_needs
+        from .service_needs import main as service_needs  # noqa: PLC0415
         return service_needs(given[1:])
     if given[:1] == ["label-release"]:
         # Its own parser too: the steps of pubrules' release workflow (label_release.py).
-        from .label_release import main as label_release
+        from .label_release import main as label_release  # noqa: PLC0415
         return label_release(given[1:])
     if given[:1] == ["tools"]:
         # Its own parser too: the release and CI tools, prebuilt where pinned (tools.py).
-        from .tools import main as tools
+        from .tools import main as tools  # noqa: PLC0415
         return tools(given[1:])
     if given[:1] in (["secrets"], *([c] for c in MOVED)):
         # Moved to pubsec: say where, whatever the arguments.
@@ -312,7 +312,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"pubrules: {why}", file=sys.stderr)
         return 2
     if args.command == "decisions":
-        from .decisions import main as decisions
+        from .decisions import main as decisions  # noqa: PLC0415
         return decisions(root, args.args)
     if args.command == "init":
         return init(root, args.kind, args.bin, args.project)
@@ -323,7 +323,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "sync":
         return sync(root, args.check)
     if args.command == "derived":
-        from . import derived
+        from . import derived  # noqa: PLC0415
         config = read_config(root)
         if bad := derived.problems(config.get(derived.BLOCK, {})):
             sys.exit(f"pubrules: pubrules.json: {'; '.join(bad)}")
@@ -345,7 +345,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "conform":
         return conform(root)
     if args.command == "gherkin":
-        from .gherkin import main as gherkin
+        from .gherkin import main as gherkin  # noqa: PLC0415
         return gherkin(root, read_config(root))
     if args.command == "pins":
         from .nightly import pins
@@ -366,10 +366,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"recorded for {package}")
         return 0
     if args.command == "floors":
-        from .floors import FILE as FLOORS
+        from .floors import FILE as FLOORS  # noqa: PLC0415
         from .floors import check as check_floors
         from .floors import main_apply
-        from .paths import confined
+        from .paths import confined  # noqa: PLC0415
         if args.action == "apply" and args.file is None:
             print("pubrules: floors apply takes the floors file", file=sys.stderr)
             return 2

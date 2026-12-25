@@ -272,6 +272,18 @@
       "program": "cargo",
       "until": "2026-12-31",
       "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
+    },
+    {
+      "path": "src/pubrules/tools.py",
+      "program": "cargo",
+      "until": "2026-12-31",
+      "reason": "Not moved onto Caller.run yet: declaring local.tools would replay every program pubrules' suite runs, and its cassettes don't hold those calls yet (as decisions.py)"
+    },
+    {
+      "path": "src/pubrules/tools.py",
+      "program": "gh",
+      "until": "2026-12-31",
+      "reason": "github.repo-ops declares no `gh attestation verify` operation yet; no pin in tools.json names attested_by until then"
     }
   ]
 }

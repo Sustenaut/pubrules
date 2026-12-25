@@ -18,7 +18,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import platform
 import shutil
 import subprocess
@@ -45,14 +44,15 @@ def target() -> str:
     return DEFAULT_TARGET if (sys.platform, platform.machine()) == ("linux", "x86_64") else ""
 
 
-def says(binary: Path, version: str) -> bool:
-    """Whether `binary --version` names `version` as a word of its first line."""
+def says(binary: Path, name: str, version: str) -> bool:
+    """Whether `binary --version`'s first line is exactly `NAME VERSION`, as the release
+    workflows' `grep -qx` asked before: `pubrel 0.11.0-dev` never passes as 0.11.0."""
     try:
         out = subprocess.run([str(binary), "--version"], capture_output=True, text=True, timeout=60, check=False)
     except OSError:
         return False
     first = (out.stdout or "").splitlines()[:1]
-    return out.returncode == 0 and bool(first) and version in (word.removeprefix("v") for word in first[0].split())
+    return out.returncode == 0 and bool(first) and first[0].strip() == f"{name} {version}"
 
 
 def problems(tools: dict[str, Any], schemes: tuple[str, ...] = ("https://",)) -> list[str]:
@@ -108,7 +108,7 @@ def downloaded(name: str, version: str, pin: dict[str, Any], dest: Path) -> None
                 shutil.copyfileobj(source, out)
         staged.chmod(0o755)
         dest.mkdir(parents=True, exist_ok=True)
-        if not says(staged, version):
+        if not says(staged, pin["bin"], version):
             raise SystemExit(f"pubrules tools: {name} {version}: the binary in {archive.name} does not say "
                              f"{version}, so it is not installed")
         shutil.move(str(staged), dest / pin["bin"])
@@ -123,7 +123,7 @@ def install(specs: list[str], tools: dict[str, Any], dest: Path, tgt: str) -> in
             raise SystemExit(f"pubrules tools: {spec} is no NAME@VERSION of a tool tools.json lists "
                              f"({', '.join(sorted(tools))})")
         binary = dest / tool["bin"]
-        if says(binary, version):
+        if says(binary, tool["bin"], version):
             print(f"{name} {version}: installed already")
             continue
         pin = (tool.get("versions") or {}).get(version, {}).get(tgt)
@@ -145,9 +145,9 @@ def main(argv: list[str]) -> int:
     p.add_argument("specs", nargs="+", metavar="NAME@VERSION")
     p.add_argument("--dir", default=str(Path.home() / ".cargo" / "bin"), help="where the binaries go (~/.cargo/bin)")
     p.add_argument("--target", default=None, help=f"the target whose pins apply ({DEFAULT_TARGET} on x86_64 Linux)")
-    p.add_argument("--tools", default=os.environ.get("PUBRULES_TOOLS"), help=argparse.SUPPRESS)
+    p.add_argument("--tools", help=argparse.SUPPRESS)
     p = commands.add_parser("check", help="check tools.json")
-    p.add_argument("--tools", default=os.environ.get("PUBRULES_TOOLS"), help=argparse.SUPPRESS)
+    p.add_argument("--tools", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     tools = table(args.tools)
     if bad := problems(tools, ("https://", "file://") if args.tools else ("https://",)):
