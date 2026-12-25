@@ -11,7 +11,7 @@ import pytest
 import yaml
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from pubrules.crates import ORDER
+from pubrules.crates import BINS, ORDER
 
 scenarios("crates.feature")
 
@@ -187,3 +187,59 @@ def lists(ordering, first, second):
 def stops(ordering, says):
     run = ordering["run"]
     assert run.returncode != 0 and says in run.stderr, run.stderr
+
+
+@then(parsers.parse('crates.yml\'s binaries job builds for "{target}" from "{ref}"'))
+def binaries_builds(repo, target, ref):
+    job = workflow(repo)["jobs"]["binaries"]
+    assert job["needs"] == "package" and job["strategy"]["matrix"]["target"] == [target], job
+    assert [s["with"]["ref"] for s in job["steps"] if str(s.get("uses", "")).startswith("actions/checkout@")] == [ref]
+    assert any('cargo build --locked --release --target "$TARGET"' in s.get("run", "") for s in job["steps"])
+
+
+@then(parsers.parse('crates.yml\'s binaries job\'s permissions are "{perms}"'))
+def binaries_permissions(repo, perms):
+    assert shown(workflow(repo)["jobs"]["binaries"]["permissions"]) == perms
+
+
+@then(parsers.parse('crates.yml\'s binaries job packs "{archive}" with its "{suffix}", attests the archives and attaches '
+                    'what the release lacks'))
+def binaries_attach(repo, archive, suffix):
+    steps = workflow(repo)["jobs"]["binaries"]["steps"]
+    text = "\n".join(s.get("run", "") for s in steps)
+    assert f'archive="{archive}"' in text and f'> "$archive{suffix}"' in text, text
+    attest = [s for s in steps if str(s.get("uses", "")).startswith("actions/attest-build-provenance@")]
+    assert len(attest) == 1 and attest[0]["with"]["subject-path"].endswith("/out/*.tar.gz"), attest
+    assert 'grep -qxF "$(basename "$file")" <<<"$attached" || gh release upload "$TAG" "$file"' in text
+
+
+@then("crates.yml has no binaries job")
+def no_binaries(repo):
+    assert "binaries" not in workflow(repo)["jobs"]
+
+
+@given(parsers.parse('the crate "{crate}" has a binary "{binary}"'))
+def crate_binary(tmp_path, crate, binary):
+    root = tmp_path / "ws" / "crates" / crate
+    (root / "src" / "bin").mkdir(parents=True, exist_ok=True)
+    (root / "src" / "bin" / f"{binary}.rs").write_text("fn main() {}\n")
+
+
+@when("crates.yml's binary listing reads what it lists")
+def binary_listing(tmp_path, ordering):
+    assert ordering["run"].returncode == 0, ordering["run"].stderr
+    ordering["bins"] = subprocess.run(["python3", "-c", BINS], cwd=tmp_path / "ws", input=ordering["run"].stdout,
+                                      capture_output=True, text=True, check=False)
+
+
+@then(parsers.parse('the binary listing names "{line}" alone'))
+def binary_names(ordering, line):
+    run = ordering["bins"]
+    assert run.returncode == 0 and run.stdout.splitlines() == [line], (run.stdout, run.stderr)
+
+
+@then("crates.yml's binaries job refuses a binary whose --version is not its crate's, or a musl one that is not static")
+def binaries_guards(repo):
+    text = "\n".join(s.get("run", "") for s in workflow(repo)["jobs"]["binaries"]["steps"])
+    assert '"$built" --version | grep -qwF "$version" ||' in text, text
+    assert "statically linked|static-pie linked" in text and "sudo apt-get update -qq && sudo apt-get install" in text
