@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "A pull request that changes only the advisory floors (floors.json and tests/constraints.txt) takes the tests of main's run: the tested job runs pubrules floors check itself, and the other jobs that build, test or audit code are skipped. Coverage reports are kept seven days rather than one, so a quiet repository's last run can still be taken."
-}
