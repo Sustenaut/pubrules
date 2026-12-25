@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.74.0 is released as v0.74.0 from commit a3f80ab40f03208af5e25ed55c2bd0150d4e2143.",
+      "content": "pubrules 0.74.1 is released as v0.74.1 from commit 2dc08df1566699e3a0f4d7dd5239b84ed2864ff2.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.74.0",
+            "0.74.1",
             "pubrules --version",
-            "pubrules 0.74.0",
-            "v0.74.0",
-            "a3f80ab40f03208af5e25ed55c2bd0150d4e2143"
+            "pubrules 0.74.1",
+            "v0.74.1",
+            "2dc08df1566699e3a0f4d7dd5239b84ed2864ff2"
           ]
         ]
       },
-      "scope": "the published release v0.74.0 of pubrules",
+      "scope": "the published release v0.74.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "a3f80ab40f03208af5e25ed55c2bd0150d4e2143"
+          "revision": "2dc08df1566699e3a0f4d7dd5239b84ed2864ff2"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.74.0 was released on 2026-12-25 from commit a3f80ab40f03208af5e25ed55c2bd0150d4e2143 with these changes.",
+      "content": "pubrules 0.74.1 was released on 2026-12-25 from commit 2dc08df1566699e3a0f4d7dd5239b84ed2864ff2 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,29 +57,25 @@
         ],
         "rows": [
           [
-            "changed",
-            "A package with a [tool.pubdep] table pins pubdep 0.1.1, whose `pubdep rules --check` is what `make rules` runs"
-          ],
-          [
-            "internal",
-            "pubrules' own rules have ids (@rule:ITEM.SLUG), and its functional job fails unless scenarios of each run its item"
+            "fixed",
+            "release-wave.yml's done job takes an npm release (release.json manifest kind npm, installed from its tag) as out once its tag is, and reports it \"on tag\": it looked only on PyPI and crates.io, so it waited its whole deadline for theme and pubpr."
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.74.0 of pubrules",
+      "scope": "the published release v0.74.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "a3f80ab40f03208af5e25ed55c2bd0150d4e2143"
+          "revision": "2dc08df1566699e3a0f4d7dd5239b84ed2864ff2"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrules 0.74.0 passed these security checks before release on 2026-12-25.",
+      "content": "pubrules 0.74.1 passed these security checks before release on 2026-12-25.",
       "data": {
         "columns": [
           {
@@ -111,39 +107,39 @@
             "approval",
             "",
             "",
-            "https://github.com/Sustenaut/release-controlplane/actions/runs/51759848916"
+            "https://github.com/Sustenaut/release-controlplane/actions/runs/51798056048"
           ],
           [
             "approval",
             "approved_plan",
             "",
             "",
-            "a95d58f2dec95afbe26d71547cf7879d1326a0d8ca8a6b7a4177b6dfe90d2bc6"
+            "e7c06c8b5589982d03c942fa3442ed2aa20dd30710d42eee7c2b60be03d96a30"
           ],
           [
             "approval",
             "approved_sha",
             "",
             "",
-            "a3f80ab40f03208af5e25ed55c2bd0150d4e2143"
+            "2dc08df1566699e3a0f4d7dd5239b84ed2864ff2"
           ],
           [
             "approval",
             "cut_sha",
             "",
             "",
-            "a3f80ab40f03208af5e25ed55c2bd0150d4e2143"
+            "2dc08df1566699e3a0f4d7dd5239b84ed2864ff2"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.74.0 of pubrules",
+      "scope": "the published release v0.74.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "a3f80ab40f03208af5e25ed55c2bd0150d4e2143"
+          "revision": "2dc08df1566699e3a0f4d7dd5239b84ed2864ff2"
         }
       ]
     }
