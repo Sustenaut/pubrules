@@ -44,7 +44,9 @@ Feature: The required checks come from the standard
       LLVM_PROFILE_FILE=/dev/null cargo build
       pytest -q -n auto -p pubtest.trace
       pubtest links --programs target/debug
+      || status=$?
       cargo build --workspace
+      exit $status
       """
 
   Scenario: make rules holds the rules against that run

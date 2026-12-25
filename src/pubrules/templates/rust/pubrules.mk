@@ -84,14 +84,14 @@ $(TRACED):
 	chmod +x $@
 
 # The suite runs the same paths as in `functional`, which hold the traced
-# programs meanwhile; the last line puts the plain ones back.
+# programs meanwhile; the plain ones are put back whether it passes or not.
 links: $(TRACED) $(VENV) ## Run the suite and link each function to the tests that ran it (pubtest's README, "Links")
 	rustup component add llvm-tools
 	rm -rf coverage/profiles && mkdir -p coverage/profiles
 	RUSTC_WORKSPACE_WRAPPER=$(CURDIR)/$(TRACED) LLVM_PROFILE_FILE=/dev/null $(CARGO) build $(CARGO_SCOPE)
-	cd tests && PUBTEST_PROFILES=$(CURDIR)/coverage/profiles pytest -q $(PYTEST_ARGS) -p pubtest.trace
-	.venv/bin/pubtest links --programs target/debug
-	$(CARGO) build $(CARGO_SCOPE)
+	status=0; { (cd tests && PUBTEST_PROFILES=$(CURDIR)/coverage/profiles pytest -q $(PYTEST_ARGS) -p pubtest.trace) \
+	  && .venv/bin/pubtest links --programs target/debug; } || status=$$?; \
+	  $(CARGO) build $(CARGO_SCOPE); exit $$status
 
 rules: links ## Fail unless each rule with an id (pubdep's README, "Rules") has scenarios that run the module it names
 	.venv/bin/pubdep rules --check
