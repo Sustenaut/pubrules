@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.74.1 is released as v0.74.1 from commit 2dc08df1566699e3a0f4d7dd5239b84ed2864ff2.",
+      "content": "pubrules 0.74.2 is released as v0.74.2 from commit b30fb89f7a09c7bb9b7a2fa91b74afff4a02753b.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.74.1",
+            "0.74.2",
             "pubrules --version",
-            "pubrules 0.74.1",
-            "v0.74.1",
-            "2dc08df1566699e3a0f4d7dd5239b84ed2864ff2"
+            "pubrules 0.74.2",
+            "v0.74.2",
+            "b30fb89f7a09c7bb9b7a2fa91b74afff4a02753b"
           ]
         ]
       },
-      "scope": "the published release v0.74.1 of pubrules",
+      "scope": "the published release v0.74.2 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "2dc08df1566699e3a0f4d7dd5239b84ed2864ff2"
+          "revision": "b30fb89f7a09c7bb9b7a2fa91b74afff4a02753b"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.74.1 was released on 2026-12-25 from commit 2dc08df1566699e3a0f4d7dd5239b84ed2864ff2 with these changes.",
+      "content": "pubrules 0.74.2 was released on 2026-12-25 from commit b30fb89f7a09c7bb9b7a2fa91b74afff4a02753b with these changes.",
       "data": {
         "columns": [
           {
@@ -58,24 +58,24 @@
         "rows": [
           [
             "fixed",
-            "release-wave.yml's done job takes an npm release (release.json manifest kind npm, installed from its tag) as out once its tag is, and reports it \"on tag\": it looked only on PyPI and crates.io, so it waited its whole deadline for theme and pubpr."
+            "release-wave.yml's done job waits for each release exactly where its configuration at the tag publishes it, and nowhere else: the tag; the GitHub release's wheel or .crate when pubrules.json has a wheel or crates block (asked of GitHub's releases API); PyPI when the wheel block's pypi is true; crates.io when the crates block's crates_io is true, under the manifest's name. It no longer guesses PyPI, then crates.io, and 0.74.1's npm special case is gone (npm now has no block, so only its tag is waited for), so a wheel only on the GitHub release (observability) no longer holds the done job to its deadline. The summary names the places, such as \"on tag, github-release, pypi\"."
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.74.1 of pubrules",
+      "scope": "the published release v0.74.2 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "2dc08df1566699e3a0f4d7dd5239b84ed2864ff2"
+          "revision": "b30fb89f7a09c7bb9b7a2fa91b74afff4a02753b"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrules 0.74.1 passed these security checks before release on 2026-12-25.",
+      "content": "pubrules 0.74.2 passed these security checks before release on 2026-12-25.",
       "data": {
         "columns": [
           {
@@ -107,39 +107,39 @@
             "approval",
             "",
             "",
-            "https://github.com/Sustenaut/release-controlplane/actions/runs/51798056048"
+            "https://github.com/Sustenaut/pubrules/actions/runs/51801789732"
           ],
           [
             "approval",
             "approved_plan",
             "",
             "",
-            "e7c06c8b5589982d03c942fa3442ed2aa20dd30710d42eee7c2b60be03d96a30"
+            "67affe604d1f5f7a0ab34832da8bedac47df9d1c86db01e88590fd006d575774"
           ],
           [
             "approval",
             "approved_sha",
             "",
             "",
-            "2dc08df1566699e3a0f4d7dd5239b84ed2864ff2"
+            "b30fb89f7a09c7bb9b7a2fa91b74afff4a02753b"
           ],
           [
             "approval",
             "cut_sha",
             "",
             "",
-            "2dc08df1566699e3a0f4d7dd5239b84ed2864ff2"
+            "b30fb89f7a09c7bb9b7a2fa91b74afff4a02753b"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.74.1 of pubrules",
+      "scope": "the published release v0.74.2 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "2dc08df1566699e3a0f4d7dd5239b84ed2864ff2"
+          "revision": "b30fb89f7a09c7bb9b7a2fa91b74afff4a02753b"
         }
       ]
     }
