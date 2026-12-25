@@ -95,6 +95,20 @@ def index(tmp_path, env, name, version, same):
     env.update(PIP_NO_INDEX="1", PIP_FIND_LINKS=str(links), PUBRULES_INDEX_JSON=(tmp_path / "index").as_uri())
 
 
+@given(parsers.parse('the package is pubdep itself, whose source records "{name}" as "{seen}"'))
+def own_source(repo, name, seen):
+    path = repo / "pyproject.toml"
+    path.write_text(path.read_text().replace('name = "demo"', 'name = "pubdep"'))
+    (repo / "src").mkdir()
+    (repo / "src" / "pubdep_stand_in.py").write_text(
+        STAND_IN.replace(f'importlib.metadata.version("{name}")', repr(seen)))
+
+
+@then(parsers.parse('the source tree\'s pubdep wrote the record, with "{name}" as "{seen}"'))
+def record_from_source(repo, name, seen):
+    assert json.loads((repo / "items.json").read_text())[name] == seen
+
+
 @then(parsers.parse('pubdep wrote the record, with "{name}" {version} installed beside it'))
 def record_written(repo, name, version):
     record = json.loads((repo / "items.json").read_text())

@@ -49,6 +49,20 @@ Feature: A package that keeps an items record has it checked
     And it prints "wrote the items record again"
     And pubdep wrote the record, with "demo" 1.0 installed beside it
 
+  Scenario: In pubdep's own repository lock writes the record with the source tree's pubdep
+    Given a Python repository that does not lint
+    And its pyproject.toml has a [tool.pubdep] table
+    And the package is pubdep itself, whose source records "demo" as "seen by the source tree"
+    And an index holding "demo" 1.0 and a pubdep that records the "demo" it finds installed
+    And a file "tests/requirements.txt" holding:
+      """
+      demo==1.0
+      pubdep
+      """
+    When I run pubrules "lock"
+    Then it succeeds
+    And the source tree's pubdep wrote the record, with "demo" as "seen by the source tree"
+
   Scenario: Without a [tool.pubdep] table lock writes no items record
     Given a Python repository that does not lint
     And an index holding "demo" 1.0 and a pubdep that records the "demo" it finds installed
