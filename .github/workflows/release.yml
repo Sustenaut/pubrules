@@ -71,13 +71,6 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" > "$RUNNER_TEMP/pulls.json"
           .venv/bin/pubrules label-release label --pulls "$RUNNER_TEMP/pulls.json" --comment "$RUNNER_TEMP/comment.md"
         env: { GH_TOKEN: '${{ github.token }}' }
-      # cargo-deny and cargo-vet only where release.json's security checks run them.
-      - name: the release tools this repository's checks run
-        id: tools
-        if: steps.label.outputs.package != ''
-        run: |
-          if grep -qsE 'cargo (deny|vet)' release.json; then set=cargo; else set=base; fi
-          echo "set=$set" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: tools-cache
         if: steps.label.outputs.package != ''
@@ -89,26 +82,31 @@ jobs:
             ~/.cargo/bin/cargo-deny
             ~/.cargo/bin/cargo-vet
             ~/.cargo/bin/pub
-          key: release-tools-${{ inputs.pubrel-version }}-${{ inputs.cargo-deny-version }}-${{ inputs.cargo-vet-version }}-${{ inputs.pub-version }}-${{ steps.tools.outputs.set }}-${{ runner.os }}
+          key: release-tools-${{ inputs.pubrel-version }}-${{ inputs.cargo-deny-version }}-${{ inputs.cargo-vet-version }}-${{ inputs.pub-version }}-${{ runner.os }}
+      # Prebuilt at the sha256 pubrules pins, attested where its pin says, else compiled
+      # (`pubrules tools install`); a pubrules from before `tools` compiles them all.
       - name: pubrel, cargo-deny, cargo-vet and pub, as the release image has them
         if: steps.label.outputs.package != ''
         run: |
-          command -v pubrel >/dev/null && pubrel --version | grep -qx "pubrel $PUBREL" \
-            || cargo install --locked pubrel --version "$PUBREL"
-          if [ "$SET" = cargo ]; then
+          if "$PUBRULES" tools --help >/dev/null 2>&1; then
+            "$PUBRULES" tools install "pubrel@$PUBREL" "cargo-deny@$DENY" "cargo-vet@$VET" "pub@$PUB"
+          else
+            command -v pubrel >/dev/null && pubrel --version | grep -qx "pubrel $PUBREL" \
+              || cargo install --locked pubrel --version "$PUBREL"
             command -v cargo-deny >/dev/null && cargo deny --version | grep -q " ${DENY}$" \
               || cargo install --locked cargo-deny --version "$DENY"
             command -v cargo-vet >/dev/null && cargo vet --version | grep -q " ${VET}$" \
               || cargo install --locked cargo-vet --version "$VET"
+            command -v pub >/dev/null && pub --version | grep -q "^pub ${PUB}\b" \
+              || cargo install --locked publet-cli --version "$PUB"
           fi
-          command -v pub >/dev/null && pub --version | grep -q "^pub ${PUB}\b" \
-            || cargo install --locked publet-cli --version "$PUB"
         env:
+          PUBRULES: ${{ github.workspace }}/.venv/bin/pubrules
+          GH_TOKEN: ${{ github.token }}
           PUBREL: ${{ inputs.pubrel-version }}
           DENY: ${{ inputs.cargo-deny-version }}
           VET: ${{ inputs.cargo-vet-version }}
           PUB: ${{ inputs.pub-version }}
-          SET: ${{ steps.tools.outputs.set }}
       # Saved as soon as installed, so a check that fails later still leaves them for the next run.
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.label.outputs.package != '' && steps.tools-cache.outputs.cache-hit != 'true'
@@ -120,7 +118,7 @@ jobs:
             ~/.cargo/bin/cargo-deny
             ~/.cargo/bin/cargo-vet
             ~/.cargo/bin/pub
-          key: release-tools-${{ inputs.pubrel-version }}-${{ inputs.cargo-deny-version }}-${{ inputs.cargo-vet-version }}-${{ inputs.pub-version }}-${{ steps.tools.outputs.set }}-${{ runner.os }}
+          key: release-tools-${{ inputs.pubrel-version }}-${{ inputs.cargo-deny-version }}-${{ inputs.cargo-vet-version }}-${{ inputs.pub-version }}-${{ runner.os }}
       - name: what the release would be
         id: plan
         if: steps.label.outputs.package != ''
@@ -194,13 +192,6 @@ jobs:
           ENGINE: ${{ inputs.engine }}
           MINUTES: ${{ inputs.timeout-minutes }}
       # Where the engine cuts on runners, it handed this job the cut: the rest runs here.
-      # cargo-deny and cargo-vet only where release.json's security checks run them.
-      - name: the release tools this repository's checks run
-        id: tools
-        if: steps.ask.outputs.cut == 'true'
-        run: |
-          if grep -qsE 'cargo (deny|vet)' release.json; then set=cargo; else set=base; fi
-          echo "set=$set" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: tools-cache
         if: steps.ask.outputs.cut == 'true'
@@ -212,26 +203,31 @@ jobs:
             ~/.cargo/bin/cargo-deny
             ~/.cargo/bin/cargo-vet
             ~/.cargo/bin/pub
-          key: release-tools-${{ inputs.pubrel-version }}-${{ inputs.cargo-deny-version }}-${{ inputs.cargo-vet-version }}-${{ inputs.pub-version }}-${{ steps.tools.outputs.set }}-${{ runner.os }}
+          key: release-tools-${{ inputs.pubrel-version }}-${{ inputs.cargo-deny-version }}-${{ inputs.cargo-vet-version }}-${{ inputs.pub-version }}-${{ runner.os }}
+      # Prebuilt at the sha256 pubrules pins, attested where its pin says, else compiled
+      # (`pubrules tools install`); a pubrules from before `tools` compiles them all.
       - name: pubrel, cargo-deny, cargo-vet and pub, as the check job had them
         if: steps.ask.outputs.cut == 'true'
         run: |
-          command -v pubrel >/dev/null && pubrel --version | grep -qx "pubrel $PUBREL" \
-            || cargo install --locked pubrel --version "$PUBREL"
-          if [ "$SET" = cargo ]; then
+          if "$PUBRULES" tools --help >/dev/null 2>&1; then
+            "$PUBRULES" tools install "pubrel@$PUBREL" "cargo-deny@$DENY" "cargo-vet@$VET" "pub@$PUB"
+          else
+            command -v pubrel >/dev/null && pubrel --version | grep -qx "pubrel $PUBREL" \
+              || cargo install --locked pubrel --version "$PUBREL"
             command -v cargo-deny >/dev/null && cargo deny --version | grep -q " ${DENY}$" \
               || cargo install --locked cargo-deny --version "$DENY"
             command -v cargo-vet >/dev/null && cargo vet --version | grep -q " ${VET}$" \
               || cargo install --locked cargo-vet --version "$VET"
+            command -v pub >/dev/null && pub --version | grep -q "^pub ${PUB}\b" \
+              || cargo install --locked publet-cli --version "$PUB"
           fi
-          command -v pub >/dev/null && pub --version | grep -q "^pub ${PUB}\b" \
-            || cargo install --locked publet-cli --version "$PUB"
         env:
+          PUBRULES: ${{ github.workspace }}/.pubrules/bin/pubrules
+          GH_TOKEN: ${{ github.token }}
           PUBREL: ${{ inputs.pubrel-version }}
           DENY: ${{ inputs.cargo-deny-version }}
           VET: ${{ inputs.cargo-vet-version }}
           PUB: ${{ inputs.pub-version }}
-          SET: ${{ steps.tools.outputs.set }}
       # Saved as soon as installed, so a check that fails later still leaves them for the next run.
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.ask.outputs.cut == 'true' && steps.tools-cache.outputs.cache-hit != 'true'
@@ -243,7 +239,7 @@ jobs:
             ~/.cargo/bin/cargo-deny
             ~/.cargo/bin/cargo-vet
             ~/.cargo/bin/pub
-          key: release-tools-${{ inputs.pubrel-version }}-${{ inputs.cargo-deny-version }}-${{ inputs.cargo-vet-version }}-${{ inputs.pub-version }}-${{ steps.tools.outputs.set }}-${{ runner.os }}
+          key: release-tools-${{ inputs.pubrel-version }}-${{ inputs.cargo-deny-version }}-${{ inputs.cargo-vet-version }}-${{ inputs.pub-version }}-${{ runner.os }}
       - name: cut the release on this runner, each object signed by the engine
         id: cut
         if: steps.ask.outputs.cut == 'true'

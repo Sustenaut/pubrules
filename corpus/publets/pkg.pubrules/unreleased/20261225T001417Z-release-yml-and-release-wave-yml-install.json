@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "release.yml and release-wave.yml install pubrel, cargo-deny, cargo-vet and pub with `pubrules tools install` (the approve job and cut legs with the pubrules at the workflow's own commit, the check job and ready legs with the repository's), so pinned versions download in seconds instead of compiling; a repository locking a pubrules without `tools` compiles all four as before. The cache key is the four versions again, and the wave's ready legs make the repository's venv before installing."
+}
