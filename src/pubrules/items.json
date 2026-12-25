@@ -251,7 +251,7 @@
     "cli": {
       "behaviour": "b8eb0b0a12aef46d489e60e5f7e25cd12f10796d3fa87c547dd2b0c72a2e8e58",
       "contract": null,
-      "implementation": "90ccc44f8834ad51785c60398d218e4ba0ff9ca368da7b34db87dc9e2e94dab7",
+      "implementation": "8e2bc653c411754174b9e04da4c22afb8a2ad476d44a672d6cc1941e1d2ac22b",
       "interface": "d564b20ebc8fbb07c2b5b3a313cd744b0db71bd9fbaf93877c0f0a9c96c142ae",
       "rules": [
         "cli.moved-commands"
@@ -497,7 +497,7 @@
     "label_release": {
       "behaviour": "6b2268f34e34a3e0db0ad51b7c953501f7311e58a0f2b8ee36dadbcbd2d6bff0",
       "contract": null,
-      "implementation": "f5ad0e554cf946e0c5c0d771a7fff6db5e50a1bb58857a7977f2a17306c78c36",
+      "implementation": "e9e17cfcd78b05f9b94ea541ad0e72635774d32fd103ce8bc2c417e942bea0f4",
       "interface": "bfeaa5d823ca794ecd7380d40e94d1300cd8ff9b3df67c780ac4d7d1e7365421",
       "rules": [
         "label_release.engine-decides",
@@ -724,22 +724,23 @@
       ]
     },
     "release_wave": {
-      "behaviour": "b616a4d4de882b0d64c84d2330cac1ee41619fbd5c59eb173ee4a1e6e236263a",
+      "behaviour": "a7e4db4308bd1071cb90f8e8f93f38610667c1e6e876a52bf734d9337fb6f51a",
       "contract": null,
-      "implementation": "9fa9b967238e05547c4543520315a1ac18e61694a32fe4069e893ad8c39b542c",
-      "interface": "26ef85e502f1cf923c088d17ccf1a86cdb1f0f3a8c4c1a075495214c90cb05d9",
+      "implementation": "5d96b5ea5c00d93a893924eb2534e0fcf3945bc77afae6ecc9404e969b2a6019",
+      "interface": "5c85cb676e4be3abe15c7ebfd9b292dd026ad482b7889dfa670f218e03b26e60",
       "rules": [
         "release_wave.approved",
         "release_wave.cut-leg",
         "release_wave.published"
       ],
-      "source": "4b5451a1576957ce17d3007153be95ec870f3bfc29dc1559dca1b4b36600b4bf",
+      "source": "63d9530ad229ed1b1801d28076ce2a6484e3176682bd6752912309f4bda131fc",
       "tests": [],
       "third_party": [],
       "tier": 2,
       "uses": [
         "engine_calls",
-        "service_needs"
+        "service_needs",
+        "wheel"
       ]
     },
     "releases": {

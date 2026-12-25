@@ -4,6 +4,7 @@ label-release` as the workflow runs them, against a fake engine and fake lookups
 from __future__ import annotations
 
 import json
+import re
 import os
 import stat
 
@@ -164,7 +165,7 @@ def cut_no_repository(stage, release):
 
 
 @given(parsers.re(r'the engine\'s wave "(?P<wave_id>[^"]+)" released (?P<what>pubrel 0\.10\.3 and pubfleet 0\.14\.0|'
-                  r"(?:pubrel 0\.10\.3|pubtest 0\.8\.10|theme 0\.1\.1|observability 0\.11\.0) alone|nothing)$"))
+                  r"(?:pubrel 0\.10\.3|pubtest 0\.8\.10|theme 0\.1\.1|observability 0\.11\.0|pg-backup 0\.4\.3) alone|nothing)$"))
 def wave_released(stage, wave_id, what):
     if what.endswith(" alone"):
         package, version = what.split()[:2]
@@ -195,13 +196,20 @@ CONFIGS = {  # what each configuration in the scenarios is: release.json's manif
                                      {"kind": "rust", "crates": {"crates_io": True}}),
     "Rust, with no crates block": ({"kind": "cargo-package", "path": "Cargo.toml"}, "[package]\nname = \"{name}\"\n",
                                    {"kind": "rust"}),
-    "Python, with no wheel block": ({"kind": "pyproject", "path": "pyproject.toml"}, "[project]\nname = \"{name}\"\n", {}),
+    "Python, with no wheel block and no wheel.yml": ({"kind": "pyproject", "path": "pyproject.toml"},
+                                                     "[project]\nname = \"{name}\"\n", {}),
+    "Python, with its wheel switched off": ({"kind": "pyproject", "path": "pyproject.toml"},
+                                            "[project]\nname = \"{name}\"\n", {"wheel": False}),
+    "Python, with no block but a managed wheel.yml": ({"kind": "pyproject", "path": "pyproject.toml"},
+                                                      "[project]\nname = \"{name}\"\n", {}),
+    "Python, with no block but a wheel.yml that uploads to PyPI": ({"kind": "pyproject", "path": "pyproject.toml"},
+                                                                    "[project]\nname = \"{name}\"\n", {}),
     "Python, with an unreadable manifest": ({"kind": "pyproject", "path": "pyproject.toml"}, "[project\nname =",
                                             {"wheel": {"pypi": True}}),
 }
 
 
-@given(parsers.re(r"(?P<package>\w+)'s configuration at v(?P<version>\S+) is (?P<config>.+)$"))
+@given(parsers.re(r"(?P<package>[\w-]+)'s configuration at v(?P<version>\S+) is (?P<config>.+)$"))
 def configured(stage, package, version, config):
     raw = f"https://raw.githubusercontent.com/Sustenaut/{package}/v{version}/"
     if config == "unreadable":
@@ -220,15 +228,18 @@ def configured(stage, package, version, config):
     stage.files[raw + "pubrules.json"] = json.dumps(pubrules)
     if text is not None:
         stage.files[raw + manifest["path"]] = text.format(name=name)
+    if "but a" in config:
+        uploads = "uses: pypa/gh-action-pypi-publish@v1\n" if "PyPI" in config else ""
+        stage.files[raw + ".github/workflows/wheel.yml"] = "name: wheel\n" + uploads
 
 
-@given(parsers.re(r"(?P<package>\w+) v(?P<version>\S+) is out on (?P<places>[a-z, -]+?)(?P<late> from the second look)?$"))
+@given(parsers.re(r"(?P<package>[\w-]+) v(?P<version>\S+) is out on (?P<places>[a-z, -]+?)(?P<late> from the second look)?$"))
 def out_on(stage, package, version, places, late):
     tag = f"v{version}"
     name = stage.names.get(package, package)
     places = [p.strip() for p in places.split(",")]
     stage.lookups[f"https://api.github.com/repos/Sustenaut/{package}/git/ref/tags/{tag}"] = [404, 200] if late else [200]
-    norm = name.replace("-", "_")
+    norm = re.sub(r"[-_.]+", "_", name).lower()
     assets = [{"name": f"{name}-{version}.crate"}, {"name": f"{norm}-{version}-py3-none-any.whl"}, "odd"]
     stage.files[f"https://api.github.com/repos/Sustenaut/{package}/releases/tags/{tag}"] = json.dumps(
         {"assets": assets if "github-release" in places else []})

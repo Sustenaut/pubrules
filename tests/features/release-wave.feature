@@ -125,7 +125,10 @@ Feature: The stages of the release-wave workflow
       | observability | 0.11.0  | Python, on the GitHub release only     | tag                          | not confirmed in time          |
       | pubrel        | 0.10.3  | Rust, published to crates.io           | tag, github-release, crates  | on tag, github-release, crates |
       | pubrel        | 0.10.3  | Rust, with no crates block             | tag                          | on tag                         |
-      | pubtest       | 0.8.10  | Python, with no wheel block            | tag                          | on tag                         |
+      | pg-backup     | 0.4.3   | Python, with no block but a managed wheel.yml | tag, github-release   | on tag, github-release         |
+      | pubtest       | 0.8.10  | Python, with no block but a wheel.yml that uploads to PyPI | tag, github-release, pypi | on tag, github-release, pypi |
+      | pubtest       | 0.8.10  | Python, with no wheel block and no wheel.yml | tag                    | on tag                         |
+      | pubtest       | 0.8.10  | Python, with its wheel switched off    | tag                          | on tag                         |
       | pubtest       | 0.8.10  | unreadable                             | tag                          | on tag                         |
       | pubtest       | 0.8.10  | Python, with an unreadable manifest    | tag                          | on tag                         |
 

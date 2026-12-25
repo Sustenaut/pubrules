@@ -29,6 +29,7 @@ import urllib.parse
 from collections.abc import Callable
 from typing import Any
 
+from . import wheel
 from .engine_calls import call, took
 from .service_needs import EVERY, Http, Refused, clean, retried
 
@@ -122,6 +123,7 @@ Read = Callable[[str], "str | None"]  # a GET's body, or None when it is not the
 
 
 SECTIONS = {"pyproject": "project", "cargo-package": "package"}  # where a manifest names its package
+WHEEL_PATH = wheel.PATH
 
 
 def _json(read: Read, url: str) -> dict[str, Any]:
@@ -154,11 +156,24 @@ def destinations(read: Read, repository: str, tag: str) -> tuple[list[str], str]
         name = None
     if not (isinstance(name, str) and name):
         return ["tag"], ""
-    block, registry = (config.get("wheel"), "pypi") if section == "project" else (config.get("crates"), "crates")
+    if section == "project":
+        block, registry = wheel_block(config, read(base + WHEEL_PATH)), "pypi"
+    else:
+        block, registry = config.get("crates"), "crates"
     if not isinstance(block, dict):
         return ["tag"], name
     upload = block.get("pypi" if registry == "pypi" else "crates_io") is True
     return ["tag", "github-release", *([registry] if upload else [])], name
+
+
+def wheel_block(config: dict[str, Any], workflow: str | None) -> dict[str, Any] | None:
+    """The wheel block a Python release goes by, as `pubrules sync` resolves it (wheel.block):
+    pubrules.json's, None for `"wheel": false`; with none there, a wheel.yml at the tag makes
+    the wheel (on PyPI too when it uploads there), and no wheel.yml makes none."""
+    given = config.get("wheel")
+    if given is not None:
+        return given if isinstance(given, dict) else None
+    return None if workflow is None else {"pypi": wheel.own(workflow)["pypi"]}
 
 
 def asset(name: str, version: str, registry: str) -> re.Pattern[str]:
@@ -166,8 +181,8 @@ def asset(name: str, version: str, registry: str) -> re.Pattern[str]:
     under its normalised name, or the .crate."""
     if registry == "crates":
         return re.compile(re.escape(f"{name}-{version}.crate"))
-    norm = re.sub(r"[-_.]+", "_", name).lower()
-    return re.compile(re.escape(f"{norm}-{version}-") + r".+\.whl")
+    norm = re.sub(r"[-_.]+", "_", name).lower()  # PEP 427: pg-backup's wheel is pg_backup-0.4.3-...
+    return re.compile(re.escape(f"{norm}-{version.replace('-', '_')}-") + r".+\.whl")
 
 
 def found(lookup: Lookup, repository: str, package: str, version: str,
