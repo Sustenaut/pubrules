@@ -14,9 +14,10 @@
   /releases/ID`): written to the --hand-off file as `ask --hand-off` writes it. Outputs
   `repository` and `approved_sha` from the hand-off: the leg checks out that repository at
   that commit, never its own `GITHUB_SHA`, which is the controlplane's.
-- `wave-done` waits, up to its own deadline, for each release's tag and its registry (PyPI,
-  else crates.io; an npm package is installed from its tag, so its tag is enough), and posts what it found (`POST /waves/ID/done`). A package not found in
-  time is posted as not found: "not confirmed", not failed.
+- `wave-done` waits, up to its own deadline, for each release to be everywhere its configuration
+  at the tag publishes it (`destinations`: the tag, the GitHub release, PyPI, crates.io), and
+  posts what it found (`POST /waves/ID/done`). A package not found everywhere in time is posted
+  as not found: "not confirmed", not failed.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ import urllib.parse
 from collections.abc import Callable
 from typing import Any
 
+from . import wheel
 from .engine_calls import call, took
 from .service_needs import EVERY, Http, Refused, clean, retried
 
@@ -120,56 +122,92 @@ Lookup = Callable[[str], int]  # the HTTP status of a GET
 Read = Callable[[str], "str | None"]  # a GET's body, or None when it is not there
 
 
-TAG_ONLY = frozenset({"npm"})  # manifests whose release is installed from its tag, on no registry
+SECTIONS = {"pyproject": "project", "cargo-package": "package"}  # where a manifest names its package
+WHEEL_PATH = wheel.PATH
 
 
-def manifest_of(read: Read, base: str) -> dict[str, Any]:
-    """release.json's manifest block at the tag, or {} when unreadable."""
+def _json(read: Read, url: str) -> dict[str, Any]:
+    """A JSON object read from `url`, or {} when it is not there or not one."""
     try:
-        manifest = json.loads(read(base + "release.json") or "{}").get("manifest") or {}
-    except (ValueError, AttributeError):
+        value = json.loads(read(url) or "{}")
+    except ValueError:
         return {}
-    return manifest if isinstance(manifest, dict) else {}
+    return value if isinstance(value, dict) else {}
 
 
-def registry_name(read: Read, repository: str, tag: str, package: str) -> str:
-    """The name the release's registry knows it by: its manifest's, at the tag, which is not
-    always release.json's (pubtest is pubtestrules on PyPI); release.json's when unreadable."""
+def destinations(read: Read, repository: str, tag: str) -> tuple[list[str], str, str]:
+    """Where the release at `tag` must appear, from its configuration at that tag, and the name
+    it is published under there, and the manifest's kind. The tag always; then what pubrules.json's blocks publish:
+    a `wheel` block puts the wheel on the GitHub release (wheel.yml), and on PyPI too with
+    `"pypi": true`; a `crates` block puts the .crate on the GitHub release (crates.yml), and
+    on crates.io too with `"crates_io": true`. An npm package is installed from its tag. The
+    name is the manifest's (pubtest is pubtestrules on PyPI). Configuration that can't be read
+    leaves the tag alone: nothing is guessed."""
     base = f"https://raw.githubusercontent.com/{repository}/{urllib.parse.quote(tag)}/"
-    manifest = manifest_of(read, base)
-    sections = {"pyproject": "project", "cargo-package": "package"}
-    section, path = sections.get(manifest.get("kind")), manifest.get("path")
-    if section and isinstance(path, str) and ".." not in path:
-        try:
-            name = tomllib.loads(read(base + path) or "").get(section, {}).get("name")
-        except (ValueError, AttributeError):
-            name = None
-        if isinstance(name, str) and name:
-            return name
-    return package
+    manifest = _json(read, base + "release.json").get("manifest") or {}
+    config = _json(read, base + "pubrules.json")
+    section = SECTIONS.get(manifest.get("kind")) if isinstance(manifest, dict) else None
+    path = manifest.get("path") if section else None
+    if not (isinstance(path, str) and ".." not in path):
+        return ["tag"], "", ""
+    try:
+        name = tomllib.loads(read(base + path) or "").get(section, {}).get("name")
+    except (ValueError, AttributeError):
+        name = None
+    if not (isinstance(name, str) and name):
+        return ["tag"], "", ""
+    if section == "project":
+        block, registry = wheel_block(config, read(base + WHEEL_PATH)), "pypi"
+    else:
+        block, registry = config.get("crates"), "crates"
+    if not isinstance(block, dict):
+        return ["tag"], name, section
+    upload = block.get("pypi" if registry == "pypi" else "crates_io") is True
+    return ["tag", "github-release", *([registry] if upload else [])], name, section
 
 
-def tag_only(read: Read, repository: str, tag: str) -> bool:
-    """Whether the release is installed from its tag alone (npm packages from GitHub, as
-    release.json's `install` says), so the tag is all there is to find."""
-    base = f"https://raw.githubusercontent.com/{repository}/{urllib.parse.quote(tag)}/"
-    return manifest_of(read, base).get("kind") in TAG_ONLY
+def wheel_block(config: dict[str, Any], workflow: str | None) -> dict[str, Any] | None:
+    """The wheel block a Python release goes by, as `pubrules sync` resolves it (wheel.block):
+    pubrules.json's, None for `"wheel": false`; with none there, a wheel.yml at the tag makes
+    the wheel (on PyPI too when it uploads there), and no wheel.yml makes none."""
+    given = config.get("wheel")
+    if given is not None:
+        return given if isinstance(given, dict) else None
+    return None if workflow is None else {"pypi": wheel.own(workflow)["pypi"]}
+
+
+def asset(name: str, version: str, section: str) -> re.Pattern[str]:
+    """The GitHub release asset wheel.yml or crates.yml attaches for a version: the wheel of a
+    Python package (pyproject's `project`), under its normalised name, or the .crate."""
+    if section == "package":
+        return re.compile(re.escape(f"{name}-{version}.crate"))
+    norm = re.sub(r"[-_.]+", "_", name).lower()  # PEP 427: a-b's wheel is a_b-0.4.3-...
+    return re.compile(re.escape(f"{norm}-{version.replace('-', '_')}-") + r".+\.whl")
 
 
 def found(lookup: Lookup, repository: str, package: str, version: str,
-          read: Read | None = None) -> dict[str, Any]:
-    """What is out of one release: its tag, and the registry that has its version."""
-    tag = f"v{version}"
-    if lookup(f"https://api.github.com/repos/{repository}/git/ref/tags/{urllib.parse.quote(tag)}") != 200:
+          read: Read) -> dict[str, Any]:
+    """What is out of one release: each place its configuration publishes it to (destinations),
+    and whether every one of them has it. The tag is looked for first."""
+    tag, quoted = f"v{version}", urllib.parse.quote(version)
+    api = f"https://api.github.com/repos/{repository}"
+    if lookup(f"{api}/git/ref/tags/{urllib.parse.quote(tag)}") != 200:
         return {"repository": repository, "tag": tag, "registry": "none", "found": False}
-    if read and tag_only(read, repository, tag):
-        return {"repository": repository, "tag": tag, "registry": "tag", "found": True}
-    name = urllib.parse.quote(registry_name(read, repository, tag, package) if read else package)
-    for registry, url in (("pypi", f"https://pypi.org/pypi/{name}/{urllib.parse.quote(version)}/json"),
-                          ("crates", f"https://crates.io/api/v1/crates/{name}/{urllib.parse.quote(version)}")):
-        if lookup(url) == 200:
-            return {"repository": repository, "tag": tag, "registry": registry, "found": True}
-    return {"repository": repository, "tag": tag, "registry": "none", "found": False}
+    where, name, kind = destinations(read, repository, tag)
+    missing = []
+    for place in where[1:]:
+        if place == "github-release":
+            assets = _json(read, f"{api}/releases/tags/{urllib.parse.quote(tag)}").get("assets")
+            names = [a.get("name") for a in assets if isinstance(a, dict)] if isinstance(assets, list) else []
+            wanted = asset(name, version, kind)
+            ok = any(isinstance(n, str) and wanted.fullmatch(n) for n in names)
+        elif place == "pypi":
+            ok = lookup(f"https://pypi.org/pypi/{urllib.parse.quote(name)}/{quoted}/json") == 200
+        else:
+            ok = lookup(f"https://crates.io/api/v1/crates/{urllib.parse.quote(name)}/{quoted}") == 200
+        if not ok:
+            missing.append(place)
+    return {"repository": repository, "tag": tag, "registry": ", ".join(where), "found": not missing}
 
 
 def github_lookup(env: dict[str, str]) -> Lookup:  # pragma: no cover - the network
@@ -188,13 +226,18 @@ def github_lookup(env: dict[str, str]) -> Lookup:  # pragma: no cover - the netw
     return lookup
 
 
-def github_read() -> Read:  # pragma: no cover - the network
-    """A public file's body (raw.githubusercontent.com), or None."""
+def github_read(env: dict[str, str]) -> Read:  # pragma: no cover - the network
+    """A GET's body, or None: a public file (raw.githubusercontent.com), or GitHub's API with the
+    job's token (GH_TOKEN)."""
     from .service_needs import send  # noqa: PLC0415
+    token = env.get("GH_TOKEN", "")
 
     def read(url: str) -> str | None:
+        headers = {"Accept": "application/json", "User-Agent": "pubrules-release-wave"}
+        if token and url.startswith("https://api.github.com/"):
+            headers["Authorization"] = f"Bearer {token}"
         try:
-            status, body = send("GET", url, {"User-Agent": "pubrules-release-wave"}, None)[:2]
+            status, body = send("GET", url, headers, None)[:2]
         except OSError:
             return None
         return body.decode("utf-8", "replace") if status == 200 else None
@@ -202,7 +245,7 @@ def github_read() -> Read:  # pragma: no cover - the network
 
 
 def done(http: Http, lookup: Lookup, engine: str, wave_id: str, minutes: float,
-         read: Read | None = None) -> tuple[int, str]:
+         read: Read) -> tuple[int, str]:
     """Wait, up to `minutes`, for each release of the wave to be out, then post what was found:
     (exit code, summary)."""
     if not ID.fullmatch(wave_id):

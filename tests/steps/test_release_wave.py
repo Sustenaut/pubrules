@@ -4,6 +4,7 @@ label-release` as the workflow runs them, against a fake engine and fake lookups
 from __future__ import annotations
 
 import json
+import re
 import os
 import stat
 
@@ -59,6 +60,7 @@ class Stage:
         self.code: int | None = None
         self.lookups: dict[str, list[int]] = {}
         self.files: dict[str, str] = {}
+        self.names: dict[str, str] = {}  # the name a package is published under, where not its own
 
     def http(self) -> Http:
         def sleep(seconds):
@@ -163,14 +165,16 @@ def cut_no_repository(stage, release):
 
 
 @given(parsers.re(r'the engine\'s wave "(?P<wave_id>[^"]+)" released (?P<what>pubrel 0\.10\.3 and pubfleet 0\.14\.0|'
-                  r"pubrel 0\.10\.3 alone|pubtest 0\.8\.10 alone|theme 0\.1\.1 alone|nothing)$"))
+                  r"(?:pubrel 0\.10\.3|pubtest 0\.8\.10|theme 0\.1\.1|observability 0\.11\.0|pg-backup 0\.4\.3) alone|nothing)$"))
 def wave_released(stage, wave_id, what):
-    rows = {"nothing": [_row("pubrel", "0.10.3", state="dropped", reason="moved")],
-            "pubrel 0.10.3 alone": [_row("pubrel", "0.10.3", state="merging", release="r-1")],
-            "pubtest 0.8.10 alone": [_row("pubtest", "0.8.10", state="merging", release="r-1")],
-            "theme 0.1.1 alone": [_row("theme", "0.1.1", state="merging", release="r-1")]}.get(
-        what, [_row("pubrel", "0.10.3", state="merging", release="r-1"),
-               _row("pubfleet", "0.14.0", state="merging", release="r-2")])
+    if what.endswith(" alone"):
+        package, version = what.split()[:2]
+        rows = [_row(package, version, state="merging", release="r-1")]
+    elif what == "nothing":
+        rows = [_row("pubrel", "0.10.3", state="dropped", reason="moved")]
+    else:
+        rows = [_row("pubrel", "0.10.3", state="merging", release="r-1"),
+                _row("pubfleet", "0.14.0", state="merging", release="r-2")]
     stage.engine.routes[("GET", f"/waves/{wave_id}")] = {"id": wave_id, "sha256": WAVE_SHA, "state": "approved",
                                                          "packages": rows}
     stage.engine.routes[("POST", f"/waves/{wave_id}/done")] = {"id": wave_id, "sha256": WAVE_SHA, "state": "done"}
@@ -179,58 +183,75 @@ def wave_released(stage, wave_id, what):
 @given(parsers.parse('the engine refuses the done post with {status:d} "{reason}"'))
 def done_refused(stage, status, reason):
     wave_released(stage, "w-1", "pubrel 0.10.3 alone")
-    stage.lookups.update(_out("pubrel", "0.10.3", "crates"))
+    configured(stage, "pubrel", "0.10.3", "Rust, with no crates block")
+    out_on(stage, "pubrel", "0.10.3", "tag", "")
     stage.engine.routes[("POST", "/waves/w-1/done")] = (status, reason)
 
 
-def _out(package: str, version: str, registry: str | None, late: bool = False) -> dict[str, list[int]]:
-    tag = f"https://api.github.com/repos/Sustenaut/{package}/git/ref/tags/v{version}"
-    out = {tag: [404, 200] if late else [200]}
-    if registry == "pypi":
-        out[f"https://pypi.org/pypi/{package}/{version}/json"] = [200]
-    if registry == "crates":
-        out[f"https://crates.io/api/v1/crates/{package}/{version}"] = [200]
-    return out
+CONFIGS = {  # what each configuration in the scenarios is: release.json's manifest, the manifest, pubrules.json
+    "npm": ({"kind": "npm", "path": "package.json"}, None, {}),
+    "Python, on the GitHub release only": ({"kind": "pyproject", "path": "pyproject.toml"}, "[project]\nname = \"{name}\"\n",
+                                           {"wheel": {"pypi": False}}),
+    "Rust, published to crates.io": ({"kind": "cargo-package", "path": "Cargo.toml"}, "[package]\nname = \"{name}\"\n",
+                                     {"kind": "rust", "crates": {"crates_io": True}}),
+    "Rust, with the .crate on the GitHub release only": ({"kind": "cargo-package", "path": "Cargo.toml"},
+                                                         "[package]\nname = \"{name}\"\n",
+                                                         {"kind": "rust", "crates": {"crates_io": False}}),
+    "Rust, with no crates block": ({"kind": "cargo-package", "path": "Cargo.toml"}, "[package]\nname = \"{name}\"\n",
+                                   {"kind": "rust"}),
+    "Python, with no wheel block and no wheel.yml": ({"kind": "pyproject", "path": "pyproject.toml"},
+                                                     "[project]\nname = \"{name}\"\n", {}),
+    "Python, with its wheel switched off": ({"kind": "pyproject", "path": "pyproject.toml"},
+                                            "[project]\nname = \"{name}\"\n", {"wheel": False}),
+    "Python, with no block but a managed wheel.yml": ({"kind": "pyproject", "path": "pyproject.toml"},
+                                                      "[project]\nname = \"{name}\"\n", {}),
+    "Python, with no block but a wheel.yml that uploads to PyPI": ({"kind": "pyproject", "path": "pyproject.toml"},
+                                                                    "[project]\nname = \"{name}\"\n", {}),
+    "Python, with an unreadable manifest": ({"kind": "pyproject", "path": "pyproject.toml"}, "[project\nname =",
+                                            {"wheel": {"pypi": True}}),
+}
 
 
-@given(parsers.re(r"(?P<package>\w+)'s tag v(?P<version>\S+) is on GitHub"
-                  r"(?P<late> from the second look,)? and its version on (?P<registry>crates\.io|PyPI)$"))
-def out_on(stage, package, version, late, registry):
-    stage.lookups.update(_out(package, version, "pypi" if registry == "PyPI" else "crates", bool(late)))
-
-
-@given(parsers.re(r"(?P<package>\w+)'s tag v(?P<version>\S+) is on GitHub but its version on no registry$"))
-def out_nowhere(stage, package, version):
-    stage.lookups.update(_out(package, version, None))
-
-
-@given(parsers.parse('{package}\'s release.json at v{version} names pyproject.toml, whose project is "{name}"'))
-def manifest_name(stage, package, version, name):
+@given(parsers.re(r"(?P<package>[\w-]+)'s configuration at v(?P<version>\S+) is (?P<config>.+)$"))
+def configured(stage, package, version, config):
     raw = f"https://raw.githubusercontent.com/Sustenaut/{package}/v{version}/"
-    stage.files[raw + "release.json"] = json.dumps({"name": package,
-                                                    "manifest": {"kind": "pyproject", "path": "pyproject.toml"}})
-    stage.files[raw + "pyproject.toml"] = f'[project]\nname = "{name}"\nversion = "{version}"\n'
+    if config == "unreadable":
+        stage.files[raw + "release.json"] = "[not json"
+        stage.files[raw + "pubrules.json"] = "[]"
+        return
+    name = package
+    if config.startswith("Python, published to PyPI as "):
+        name = config.rsplit(" ", 1)[1]
+        manifest, text, pubrules = ({"kind": "pyproject", "path": "pyproject.toml"}, "[project]\nname = \"{name}\"\n",
+                                    {"wheel": {"pypi": True}})
+    else:
+        manifest, text, pubrules = CONFIGS[config]
+    stage.names[package] = name
+    stage.files[raw + "release.json"] = json.dumps({"name": package, "manifest": manifest})
+    stage.files[raw + "pubrules.json"] = json.dumps(pubrules)
+    if text is not None:
+        stage.files[raw + manifest["path"]] = text.format(name=name)
+    if "but a" in config:
+        uploads = "uses: pypa/gh-action-pypi-publish@v1\n" if "PyPI" in config else ""
+        stage.files[raw + ".github/workflows/wheel.yml"] = "name: wheel\n" + uploads
 
 
-@given(parsers.parse("{package}'s {file} at v{version} is not readable as such"))
-def manifest_unreadable(stage, package, file, version):
-    raw = f"https://raw.githubusercontent.com/Sustenaut/{package}/v{version}/"
-    stage.files[raw + "release.json"] = "[not json" if file == "release.json" else json.dumps(
-        {"name": package, "manifest": {"kind": "pyproject", "path": "pyproject.toml"}})
-    stage.files[raw + "pyproject.toml"] = "[project\nname ="
-
-
-@given(parsers.parse("{package}'s release.json at v{version} names an npm package.json"))
-def manifest_npm(stage, package, version):
-    raw = f"https://raw.githubusercontent.com/Sustenaut/{package}/v{version}/"
-    stage.files[raw + "release.json"] = json.dumps({"name": package,
-                                                    "manifest": {"kind": "npm", "path": "package.json"}})
-
-
-@given(parsers.parse("{package}'s tag v{version} is on GitHub, and {name} {same} is on PyPI"))
-def out_as(stage, package, version, name, same):
-    stage.lookups[f"https://api.github.com/repos/Sustenaut/{package}/git/ref/tags/v{version}"] = [200]
-    stage.lookups[f"https://pypi.org/pypi/{name}/{same}/json"] = [200]
+@given(parsers.re(r"(?P<package>[\w-]+) v(?P<version>\S+) is out on (?P<places>[a-z, -]+?)(?P<late> from the second look)?$"))
+def out_on(stage, package, version, places, late):
+    tag = f"v{version}"
+    name = stage.names.get(package, package)
+    places = [p.strip() for p in places.split(",")]
+    stage.lookups[f"https://api.github.com/repos/Sustenaut/{package}/git/ref/tags/{tag}"] = [404, 200] if late else [200]
+    norm = re.sub(r"[-_.]+", "_", name).lower()
+    crate = "cargo" in stage.files.get(f"https://raw.githubusercontent.com/Sustenaut/{package}/{tag}/release.json", "")
+    assets = [{"name": f"{name}-{version}.crate"} if crate else
+              {"name": f"{norm}-{version}-py3-none-any.whl"}, "odd"]
+    stage.files[f"https://api.github.com/repos/Sustenaut/{package}/releases/tags/{tag}"] = json.dumps(
+        {"assets": assets if "github-release" in places else []})
+    if "pypi" in places:
+        stage.lookups[f"https://pypi.org/pypi/{name}/{version}/json"] = [200]
+    if "crates" in places:
+        stage.lookups[f"https://crates.io/api/v1/crates/{name}/{version}"] = [200]
 
 
 # --- running the stage --------------------------------------------------------------------------
@@ -341,23 +362,23 @@ def _done_body(stage, path):
     return {f["repository"].split("/")[1]: f for f in posts[0]["packages"]}
 
 
-@then(parsers.parse('the engine was posted at "{path}" that pubrel is found on crates and pubfleet on pypi'))
-def done_both(stage, path):
+@then(parsers.parse('the engine was posted at "{path}" that pubrel is found on "{a}" and pubfleet on "{b}"'))
+def done_both(stage, path, a, b):
     found = _done_body(stage, path)
-    assert found["pubrel"] == {"repository": "Sustenaut/pubrel", "tag": "v0.10.3", "registry": "crates", "found": True}
-    assert found["pubfleet"] == {"repository": "Sustenaut/pubfleet", "tag": "v0.14.0", "registry": "pypi",
-                                 "found": True}
+    assert found["pubrel"] == {"repository": "Sustenaut/pubrel", "tag": "v0.10.3", "registry": a, "found": True}
+    assert found["pubfleet"] == {"repository": "Sustenaut/pubfleet", "tag": "v0.14.0", "registry": b, "found": True}
 
 
-@then(parsers.parse('the engine was posted at "{path}" that pubfleet is not found'))
-def done_missing(stage, path):
+@then(parsers.parse('the engine was posted at "{path}" that pubfleet is not found on "{where}"'))
+def done_missing(stage, path, where):
     assert _done_body(stage, path)["pubfleet"] == {"repository": "Sustenaut/pubfleet", "tag": "v0.14.0",
-                                                   "registry": "none", "found": False}
+                                                   "registry": where, "found": False}
 
 
-@then(parsers.parse('the engine was posted at "{path}" that pubrel is found on crates'))
-def done_late(stage, path):
-    assert _done_body(stage, path)["pubrel"]["found"] is True
+@then(parsers.re(r'the engine was posted at "(?P<path>[^"]+)" that pubrel is found on "(?P<where>[^"]+)"$'))
+def done_late(stage, path, where):
+    assert _done_body(stage, path)["pubrel"] == {"repository": "Sustenaut/pubrel", "tag": "v0.10.3",
+                                                 "registry": where, "found": True}
 
 
 @then(parsers.parse("the stage waited about {minutes:d} minutes"))

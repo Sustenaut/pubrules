@@ -251,7 +251,7 @@
     "cli": {
       "behaviour": "b8eb0b0a12aef46d489e60e5f7e25cd12f10796d3fa87c547dd2b0c72a2e8e58",
       "contract": null,
-      "implementation": "a7f2034ca01f268f2ae1ce5d8697c091dbad994c544fc7c788d0c2fabfab6ac6",
+      "implementation": "5737ba92ddc46d3642d65cb7c93f4d4464ade55b1132f62f2daa2ec83c8b90a4",
       "interface": "d564b20ebc8fbb07c2b5b3a313cd744b0db71bd9fbaf93877c0f0a9c96c142ae",
       "rules": [
         "cli.moved-commands"
@@ -497,7 +497,7 @@
     "label_release": {
       "behaviour": "6b2268f34e34a3e0db0ad51b7c953501f7311e58a0f2b8ee36dadbcbd2d6bff0",
       "contract": null,
-      "implementation": "9e35f9ef554ac4d691cf5c4227e152fafd0fd80e85b842a2c9f4b517f93d3cae",
+      "implementation": "a74f1256c4cda87c4edd703275c2c1c914056ee4cd37dce7022292c14914e763",
       "interface": "bfeaa5d823ca794ecd7380d40e94d1300cd8ff9b3df67c780ac4d7d1e7365421",
       "rules": [
         "label_release.engine-decides",
@@ -506,7 +506,7 @@
         "label_release.ready",
         "label_release.steps"
       ],
-      "source": "595ab5952417c31954a9b350fc368e6e5842040bb89d0a9d233f6832cedfa975",
+      "source": "40705b14e8d1e50167008ec414d5a4d579c93c60d6bcf183d0d5bba678d8bcbe",
       "tests": [],
       "third_party": [],
       "tier": 2,
@@ -724,22 +724,23 @@
       ]
     },
     "release_wave": {
-      "behaviour": "669fe9a086e3aa8bd8acf3ae1626e91e63e54bcee5c12bf0c84020a9c81dd24c",
+      "behaviour": "080c2d205fe11acdd188032f609a49492afe78dad9ca1858dd429d68a3168a37",
       "contract": null,
-      "implementation": "54f0d96a39403f357e3aa53a83fa3c1e70b55dec4a8c42e440f0735e46fb0c5a",
-      "interface": "a487ae8ff79bfc78cb02bae25ae95d572a4b7315039c062dea3dcc9a2339b8a8",
+      "implementation": "1c7559c1db8daa5d08261d8393145f60f528b73d5d3dd95ddf8d89b3a305ac39",
+      "interface": "bf1891257228d662a1a95f67df50d667786b418a46bad65a3ee4ec5123c20f78",
       "rules": [
         "release_wave.approved",
         "release_wave.cut-leg",
         "release_wave.published"
       ],
-      "source": "5bced46638747fe33d155d535b95d723ff8db5c827947e24a9de3d2295e7d487",
+      "source": "ead44cf5c4797cead0dd070ef7d82835c1c61a2fd62e47af1f83befff2c9d8f8",
       "tests": [],
       "third_party": [],
       "tier": 2,
       "uses": [
         "engine_calls",
-        "service_needs"
+        "service_needs",
+        "wheel"
       ]
     },
     "releases": {

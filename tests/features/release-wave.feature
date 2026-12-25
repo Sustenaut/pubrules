@@ -106,64 +106,63 @@ Feature: The stages of the release-wave workflow
   # --- wave-done ---------------------------------------------------------------------------
 
   @rule:release_wave.published
-  Rule: A release is done when its tag and its registry both have it, or it is posted as not found
+  Rule: A release is done when every place its configuration at the tag publishes it to has it, or it is posted as not found
 
-  Scenario: The done job posts each release's tag and registry
-    Given the engine's wave "w-1" released pubrel 0.10.3 and pubfleet 0.14.0
-    And pubrel's tag v0.10.3 is on GitHub and its version on crates.io
-    And pubfleet's tag v0.14.0 is on GitHub and its version on PyPI
-    When the workflow runs "wave-done" for the wave "w-1", waiting 30 minutes
+  Scenario Outline: A release is looked for where its configuration publishes it, and nowhere else
+    Given the engine's wave "w-1" released <package> <version> alone
+    And <package>'s configuration at v<version> is <config>
+    And <package> v<version> is out on <out>
+    When the workflow runs "wave-done" for the wave "w-1", waiting 10 minutes
     Then the stage ends with 0
-    And the engine was posted at "/waves/w-1/done" that pubrel is found on crates and pubfleet on pypi
-    And the summary includes "Sustenaut/pubfleet v0.14.0: on pypi"
-
-  Scenario: A release is looked for on its registry by its manifest's name
-    Given the engine's wave "w-1" released pubtest 0.8.10 alone
-    And pubtest's release.json at v0.8.10 names pyproject.toml, whose project is "pubtestrules"
-    And pubtest's tag v0.8.10 is on GitHub, and pubtestrules 0.8.10 is on PyPI
-    When the workflow runs "wave-done" for the wave "w-1", waiting 30 minutes
-    Then the stage ends with 0
-    And the summary includes "Sustenaut/pubtest v0.8.10: on pypi"
-    And the stage waited about 0 minutes
-
-  Scenario Outline: A release whose manifest cannot be read is looked for by its package name
-    Given the engine's wave "w-1" released pubtest 0.8.10 alone
-    And pubtest's <file> at v0.8.10 is not readable as such
-    And pubtest's tag v0.8.10 is on GitHub, and pubtest 0.8.10 is on PyPI
-    When the workflow runs "wave-done" for the wave "w-1", waiting 30 minutes
-    Then the stage ends with 0
-    And the summary includes "Sustenaut/pubtest v0.8.10: on pypi"
+    And the summary includes "Sustenaut/<package> v<version>: <says>"
 
     Examples:
-      | file           |
-      | release.json   |
-      | pyproject.toml |
+      | package       | version | config                                 | out                          | says                           |
+      | theme         | 0.1.1   | npm                                    | tag                          | on tag                         |
+      | pubtest       | 0.8.10  | Python, published to PyPI as pubtestrules | tag, github-release, pypi | on tag, github-release, pypi   |
+      | pubtest       | 0.8.10  | Python, published to PyPI as pubtestrules | tag, github-release      | not confirmed in time          |
+      | observability | 0.11.0  | Python, on the GitHub release only     | tag, github-release          | on tag, github-release         |
+      | observability | 0.11.0  | Python, on the GitHub release only     | tag                          | not confirmed in time          |
+      | pubrel        | 0.10.3  | Rust, published to crates.io           | tag, github-release, crates  | on tag, github-release, crates |
+      | pubrel        | 0.10.3  | Rust, with no crates block             | tag                          | on tag                         |
+      | pubrel        | 0.10.3  | Rust, with the .crate on the GitHub release only | tag, github-release | on tag, github-release         |
+      | pg-backup     | 0.4.3   | Python, with no block but a managed wheel.yml | tag, github-release   | on tag, github-release         |
+      | pubtest       | 0.8.10  | Python, with no block but a wheel.yml that uploads to PyPI | tag, github-release, pypi | on tag, github-release, pypi |
+      | pubtest       | 0.8.10  | Python, with no wheel block and no wheel.yml | tag                    | on tag                         |
+      | pubtest       | 0.8.10  | Python, with its wheel switched off    | tag                          | on tag                         |
+      | pubtest       | 0.8.10  | unreadable                             | tag                          | on tag                         |
+      | pubtest       | 0.8.10  | Python, with an unreadable manifest    | tag                          | on tag                         |
 
-  Scenario: An npm release is out once its tag is, since it is installed from the tag
-    Given the engine's wave "w-1" released theme 0.1.1 alone
-    And theme's release.json at v0.1.1 names an npm package.json
-    And theme's tag v0.1.1 is on GitHub but its version on no registry
+  Scenario: The done job posts where each release was found
+    Given the engine's wave "w-1" released pubrel 0.10.3 and pubfleet 0.14.0
+    And pubrel's configuration at v0.10.3 is Rust, published to crates.io
+    And pubrel v0.10.3 is out on tag, github-release, crates
+    And pubfleet's configuration at v0.14.0 is Python, published to PyPI as pubfleet
+    And pubfleet v0.14.0 is out on tag, github-release, pypi
     When the workflow runs "wave-done" for the wave "w-1", waiting 30 minutes
     Then the stage ends with 0
-    And the summary includes "Sustenaut/theme v0.1.1: on tag"
+    And the engine was posted at "/waves/w-1/done" that pubrel is found on "tag, github-release, crates" and pubfleet on "tag, github-release, pypi"
     And the stage waited about 0 minutes
 
   Scenario: A release not out by the deadline is posted as not found
     Given the engine's wave "w-1" released pubrel 0.10.3 and pubfleet 0.14.0
-    And pubrel's tag v0.10.3 is on GitHub and its version on crates.io
-    And pubfleet's tag v0.14.0 is on GitHub but its version on no registry
+    And pubrel's configuration at v0.10.3 is Rust, published to crates.io
+    And pubrel v0.10.3 is out on tag, github-release, crates
+    And pubfleet's configuration at v0.14.0 is Python, published to PyPI as pubfleet
+    And pubfleet v0.14.0 is out on tag, github-release
     When the workflow runs "wave-done" for the wave "w-1", waiting 10 minutes
     Then the stage ends with 0
-    And the engine was posted at "/waves/w-1/done" that pubfleet is not found
+    And the engine was posted at "/waves/w-1/done" that pubfleet is not found on "tag, github-release, pypi"
     And the summary includes "Sustenaut/pubfleet v0.14.0: not confirmed in time"
     And the stage waited about 10 minutes
 
   Scenario: A release whose tag is late is looked for again until it is out
     Given the engine's wave "w-1" released pubrel 0.10.3 alone
-    And pubrel's tag v0.10.3 is on GitHub from the second look, and its version on crates.io
+    And pubrel's configuration at v0.10.3 is Rust, with no crates block
+    And pubrel v0.10.3 is out on tag from the second look
     When the workflow runs "wave-done" for the wave "w-1", waiting 30 minutes
     Then the stage ends with 0
-    And the engine was posted at "/waves/w-1/done" that pubrel is found on crates
+    And the engine was posted at "/waves/w-1/done" that pubrel is found on "tag"
 
   Scenario: A wave that released nothing ends with nothing
     Given the engine's wave "w-1" released nothing

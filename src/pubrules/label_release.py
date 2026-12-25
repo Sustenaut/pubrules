@@ -369,7 +369,7 @@ def main(argv: list[str], env: dict[str, str] | None = None,
         else:
             code, comment = release_wave.done(http, lookup or release_wave.github_lookup(env), args.engine,
                                               args.wave, args.minutes,
-                                              read or (None if lookup else release_wave.github_read()))
+                                              read or release_wave.github_read(env))
     elif args.stage == "bundle":
         if http is None:  # pragma: no cover - the network: the engine checks, pushes and opens before it answers
             http = Http(send=lambda *call: send(*call, timeout=BUNDLE_SECONDS), token=lambda _audience: "")
