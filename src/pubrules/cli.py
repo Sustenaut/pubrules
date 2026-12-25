@@ -152,12 +152,16 @@ def main(argv: list[str] | None = None) -> int:
         return cache(given[1:])
     if given[:1] == ["service-needs"]:
         # Its own parser too: the service-needs workflow's step (service_needs.py).
-        from .service_needs import main as service_needs  # noqa: PLC0415
+        from .service_needs import main as service_needs
         return service_needs(given[1:])
     if given[:1] == ["label-release"]:
         # Its own parser too: the steps of pubrules' release workflow (label_release.py).
-        from .label_release import main as label_release  # noqa: PLC0415
+        from .label_release import main as label_release
         return label_release(given[1:])
+    if given[:1] == ["tools"]:
+        # Its own parser too: the release and CI tools, prebuilt where pinned (tools.py).
+        from .tools import main as tools
+        return tools(given[1:])
     if given[:1] in (["secrets"], *([c] for c in MOVED)):
         # Moved to pubsec: say where, whatever the arguments.
         print(f"pubrules: this is now ./pubsec {' '.join(given[1:] if given[0] == 'secrets' else given)}; "
@@ -174,6 +178,8 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("label-release", help="in pubrules' release workflow: a merged pull request's release "
                                               "label, its plan, and the engine's cut once the squad approves it "
                                               "(pubrules label-release --help)")
+    commands.add_parser("tools", help="install the release and CI tools, prebuilt where pubrules pins them "
+                                      "(pubrules tools --help)")
     for moved in ("secrets", *MOVED):
         commands.add_parser(moved, help="deprecated: now ./pubsec, with the same arguments")
     p = commands.add_parser("init", help="write the shared files into this repository")
@@ -306,7 +312,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"pubrules: {why}", file=sys.stderr)
         return 2
     if args.command == "decisions":
-        from .decisions import main as decisions  # noqa: PLC0415
+        from .decisions import main as decisions
         return decisions(root, args.args)
     if args.command == "init":
         return init(root, args.kind, args.bin, args.project)
@@ -317,7 +323,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "sync":
         return sync(root, args.check)
     if args.command == "derived":
-        from . import derived  # noqa: PLC0415
+        from . import derived
         config = read_config(root)
         if bad := derived.problems(config.get(derived.BLOCK, {})):
             sys.exit(f"pubrules: pubrules.json: {'; '.join(bad)}")
@@ -339,7 +345,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "conform":
         return conform(root)
     if args.command == "gherkin":
-        from .gherkin import main as gherkin  # noqa: PLC0415
+        from .gherkin import main as gherkin
         return gherkin(root, read_config(root))
     if args.command == "pins":
         from .nightly import pins
@@ -360,10 +366,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"recorded for {package}")
         return 0
     if args.command == "floors":
-        from .floors import FILE as FLOORS  # noqa: PLC0415
+        from .floors import FILE as FLOORS
         from .floors import check as check_floors
         from .floors import main_apply
-        from .paths import confined  # noqa: PLC0415
+        from .paths import confined
         if args.action == "apply" and args.file is None:
             print("pubrules: floors apply takes the floors file", file=sys.stderr)
             return 2
