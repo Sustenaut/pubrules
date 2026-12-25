@@ -36,6 +36,38 @@ Feature: The required checks come from the standard
   Scenario: publish-check with no published crates packages nothing
     Then the rust pubrules.mk's "publish-check" with no published crates runs "echo"
 
+  Scenario: make links traces the suite on programs built with coverage, then puts the plain ones back
+    When I ask the rust pubrules.mk what "links" runs
+    Then it runs, in this order:
+      """
+      rm -rf coverage/profiles
+      LLVM_PROFILE_FILE=/dev/null cargo build
+      pytest -q -n auto -p pubtest.trace
+      pubtest links --programs target/debug
+      cargo build --workspace
+      """
+
+  Scenario: make rules holds the rules against that run
+    When I ask the rust pubrules.mk what "rules" runs
+    Then it runs, in this order:
+      """
+      pubtest links
+      pubdep rules --check
+      """
+
+  Scenario: make retest runs the tests pubtest names, on a fresh build
+    When I ask the rust pubrules.mk what "retest" runs
+    Then it runs, in this order:
+      """
+      cargo build --workspace
+      pubtest tests --args
+      pytest -q -n auto @../coverage/tests.args
+      """
+
+  Scenario: The traced build adds the compiler's coverage to the command cargo gives it
+    When I make the rust pubrules.mk's "target/rustc-traced" and run it as "echo rustc main.rs"
+    Then it prints "rustc main.rs -Cinstrument-coverage"
+
   Scenario: A library is held to every rule
     Given a Rust repository whose crate "demo" has a library
     When I run pubrules "required"

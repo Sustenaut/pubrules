@@ -25,7 +25,7 @@ FUZZ_SECONDS ?= 60
 # states.
 MSRV ?= $(shell sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 
-.PHONY: help venv lock sync-check fmt fmt-check lint test doc build functional coverage supply-chain supply-chain-check \
+.PHONY: help venv lock sync-check fmt fmt-check lint test doc build functional links rules retest coverage supply-chain supply-chain-check \
         doc-coverage doc-coverage-check vectors vectors-check publish-check msrv fuzz-smoke deny vet required
 
 help: ## Show available targets
@@ -72,6 +72,34 @@ build: ## Debug build
 
 functional: build $(VENV) ## The Gherkin suite against the built binaries
 	cd tests && pytest -q $(PYTEST_ARGS)
+
+# The compiler's own coverage, for the workspace's crates alone: cargo runs
+# rustc for them through this script. cargo keeps such a build beside the plain
+# one, so going from one to the other compiles nothing.
+TRACED := target/rustc-traced
+
+$(TRACED):
+	mkdir -p target
+	printf '#!/bin/sh\nexec "$$@" -Cinstrument-coverage\n' > $@
+	chmod +x $@
+
+# The suite runs the same paths as in `functional`, which hold the traced
+# programs meanwhile; the last line puts the plain ones back.
+links: $(TRACED) $(VENV) ## Run the suite and link each function to the tests that ran it (pubtest's README, "Links")
+	rustup component add llvm-tools
+	rm -rf coverage/profiles && mkdir -p coverage/profiles
+	RUSTC_WORKSPACE_WRAPPER=$(CURDIR)/$(TRACED) LLVM_PROFILE_FILE=/dev/null $(CARGO) build $(CARGO_SCOPE)
+	cd tests && PUBTEST_PROFILES=$(CURDIR)/coverage/profiles pytest -q $(PYTEST_ARGS) -p pubtest.trace
+	.venv/bin/pubtest links --programs target/debug
+	$(CARGO) build $(CARGO_SCOPE)
+
+rules: links ## Fail unless each rule with an id (pubdep's README, "Rules") has scenarios that run the module it names
+	.venv/bin/pubdep rules --check
+
+retest: build $(VENV) ## Run the tests of what changed since `make links`
+	.venv/bin/pubtest tests
+	.venv/bin/pubtest tests --args > coverage/tests.args
+	if [ -s coverage/tests.args ]; then cd tests && pytest -q $(PYTEST_ARGS) @../coverage/tests.args; fi
 
 # Everything `functional` runs, and the Rust tests, on a build instrumented
 # by cargo-llvm-cov, so the suite's runs of the binaries count too. Paths in

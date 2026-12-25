@@ -143,6 +143,36 @@ def makefile_runs_none(tmp_path, target, command):
     makefile_runs(tmp_path, target, "", command)
 
 
+RUST_MK = SOURCE / "src" / "pubrules" / "templates" / "rust" / "pubrules.mk"
+
+
+def _make_rust(directory, target, *options):
+    return subprocess.run(["make", *options, "--no-print-directory", "-f", str(RUST_MK), target, "CARGO=cargo"],
+                          cwd=directory, capture_output=True, text=True, check=True,
+                          env={**os.environ, "MAKEFLAGS": ""}).stdout
+
+
+@when(parsers.parse('I ask the rust pubrules.mk what "{target}" runs'), target_fixture="planned")
+def makefile_plan(tmp_path, target):
+    (tmp_path / ".venv").mkdir()
+    (tmp_path / ".venv" / "requirements.lock").touch()  # built already
+    return _make_rust(tmp_path, target, "-n")
+
+
+@then("it runs, in this order:")
+def in_order(planned, docstring):
+    at = 0
+    for command in docstring.splitlines():
+        assert command in planned[at:], f"no {command!r} after {planned[:at]!r} in:\n{planned}"
+        at = planned.index(command, at) + len(command)
+
+
+@when(parsers.parse('I make the rust pubrules.mk\'s "{target}" and run it as "{words}"'), target_fixture="result")
+def make_and_run(tmp_path, target, words):
+    _make_rust(tmp_path, target)
+    return subprocess.run([str(tmp_path / target), *words.split()], capture_output=True, text=True, check=True)
+
+
 @then(parsers.parse('the rust pubrules.mk\'s "{target}" for "{crates}" runs "{command}"'))
 def makefile_runs(tmp_path, target, crates, command):
     mk = SOURCE / "src" / "pubrules" / "templates" / "rust" / "pubrules.mk"
