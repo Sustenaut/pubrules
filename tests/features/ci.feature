@@ -7,6 +7,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
   and how. The entry calls each job as its own reusable workflow, from its
   own commit, and shows the jobs an event does not run as skipped.
 
+  @rule:ci.tested-once
+  Rule: Each event runs only its jobs; main and the merge queue take the tests already passed on the same tree, and the nightly takes none
+
   Scenario: A Node package's pull requests and pushes each run only their jobs
     Given a Node repository whose ci block is '{}'
     When I run pubrules "sync"
@@ -185,6 +188,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     And ci checks the site in "public" after running "nothing", deploying nothing, on pull requests and in the merge queue
     And ci's passed takes the site check's result
 
+  @rule:ci.entry-from-checkout
+  Rule: pubrules' own CI runs from its checkout, and its jobs get only named tokens
+
   Scenario: pubrules' own CI runs its entry from its checkout, in the merge queue too, and its wheel follows its releases
     When I read pubrules' own ci.yml
     Then it runs on pull requests, in the merge queue and on pushes to main
@@ -205,6 +211,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
       | Node     |
       | Python   |
       | Rust     |
+
+  @rule:ci.kind-jobs
+  Rule: A repository's kind and languages decide its jobs, and what the scan reads
 
   Scenario: A Python package runs the functional suite in their place
     Given a Python repository whose ci block is '{"release": false}'
@@ -326,6 +335,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     Then it succeeds
     And ci calls the repository's own release workflow
 
+  @rule:ci.service-jobs
+  Rule: A service or a content repository runs its checks, and the tests, scan and lint its ci block names
+
   Scenario: A service runs its checks and its scan, and Terraform and tests when it names them
     Given a service repository whose ci block is '{"with": {"terraform-dir": ".", "test": "make test"}}'
     When I run pubrules "sync"
@@ -399,6 +411,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     When I run pubrules "sync"
     Then on "pull_request" ci runs the jobs "tested, checks, tests, sonar, passed"
 
+  @rule:ci.jobs-block
+  Rule: The ci block narrows a job's events, and names the release it is run with
+
   Scenario: The jobs block narrows a job's events or drops it
     Given a Node repository whose ci block is '{"jobs": {"review": false, "sonar": {"events": ["main"]}}}'
     When I run pubrules "sync"
@@ -427,6 +442,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     Given a Node repository whose ci block is '{"release": {"pubrel": "0.5.4", "with": {"semver-checks-version": "0.51.0"}}}'
     When I run pubrules "sync"
     Then ci calls pubrel's release workflow at "0.5.4" with "semver-checks-version" "0.51.0"
+
+  @rule:ci.one-managed-workflow
+  Rule: One generated ci.yml holds the checks a ruleset requires, and sync alone writes it
 
   Scenario: The checks a ruleset requires keep their names: ci / passed, release / release
     Given a Node repository whose ci block is '{}'
@@ -526,6 +544,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     And the file ".github/workflows/ci.yml" includes "name: ci"
     And the file ".github/workflows/ci.yml" does not include "Written by `pubrules sync`"
 
+  @rule:ci.tools
+  Rule: A repository's tools and apt packages reach the jobs that need them, and a failed install fails the job
+
   Scenario: The tools a Rust repository lists reach its functional job
     Given a Rust repository whose ci block is '{"tools": [{"crate": "some-cli", "git": "https://github.com/o/some-cli", "tag": "v1.2.3"}]}'
     When I run pubrules "sync"
@@ -571,6 +592,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
   Scenario: No workflow pubrules ships runs apt-get itself
     When I read the workflows and actions pubrules ships
     Then no step of pubrules' workflows runs apt-get
+
+  @rule:repository.retries
+  Rule: An install that fails is tried again, then from the mirror pubrules.json names, against the same hashes
 
   Scenario Outline: A setup that fails is tried again by pubactions' retry action
     When I read the workflows and actions pubrules ships
@@ -654,6 +678,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
       | workflow                  |
       | job-service-terraform.yml |
 
+  @rule:ci.actions-allowed
+  Rule: Workflows use released actions at one commit, and the license check allows only the owner's own
+
   Scenario: pubrules' workflows use pubactions' actions at one released commit, and pubrules' own actions nowhere
     A reusable workflow runs in the caller's repository, where ./actions/ is
     the caller's own, so pubrules' workflows name the actions they use by
@@ -694,6 +721,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     Examples:
       | workflow        |
       | job-review.yml  |
+
+  @rule:ci.tool-pins
+  Rule: A tool moves only to a release that can be trusted
 
   Scenario: pins moves a tool to the latest release of its git repository
     Given a Rust repository whose ci block is '{"tools": [{"crate": "some-cli", "git": "https://github.com/o/some-cli.git", "tag": "v1.2.3"}]}'
@@ -753,6 +783,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     Then it fails
     And stderr mentions "tools is for a Rust repository's functional job"
 
+  @rule:ci.sound-block
+  Rule: A ci setting pubrules cannot use stops sync, and each job gets only the inputs it takes
+
   Scenario Outline: A ci setting pubrules cannot use stops sync with a message
     Given a Node repository whose ci block is '<ci>'
     When I run pubrules "sync"
@@ -802,6 +835,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
       | rust     |
       | service  |
       | content  |
+
+  @rule:ci.pins
+  Rule: A workflow is pinned to the commit of its release's tag where that can be read, with the version beside it, and else by tag
 
   Scenario: A released pubrules pins every job to its tag's commit, with the version in a comment
     Given a Node repository whose ci block is '{}'
@@ -853,6 +889,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
       | uses: Sustenaut/pubrules/.github/workflows/job-rust-test.yml@v0.16.0                                          | conform                       | Sustenaut | 0.16.0  | none                                     |
       | uses: sustenaut/pubrel/.github/workflows/release.yml@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.5.5      | release                       | sustenaut | 0.5.5   | 1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 |
 
+  @rule:ci.workflows-owner
+  Rule: One setting names who owns the shared workflows
+
   Scenario: workflows_owner moves every pubrules and pubrel workflow to another owner
     Given a Node repository whose ci block is '{}'
     And pubrules is a release whose tag names "0f3574a72707a46bae149d3ed7a4644b4837795a"
@@ -896,6 +935,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
       | example-org/x  |
       | -example-org   |
       | ["example-org"] |
+
+  @rule:ci.stale-pins
+  Rule: A pubrules pin of another release or commit fails the check until it is moved
 
   Scenario Outline: sync --check fails on a pubrules action pinned to another pubrules or commit
     Given a Node repository whose ci block is '{}'
@@ -993,6 +1035,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     And stderr mentions "infra/main.tf: pubrules"
     And stderr mentions "has no terraform/hosting; it moved out of pubrules"
 
+  @rule:ci.site-check
+  Rule: A repository that deploys a site has it checked on pull requests, built as its deploy builds it
+
   Scenario: A repository that deploys with deploy-static has its site checked on pull requests
     Given a Node repository whose ci block is '{}'
     And the workflow "deploy.yml" deploys "public" with deploy-static
@@ -1062,6 +1107,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     When I run pubrules "sync" "--check"
     Then it succeeds
 
+  @rule:ci.declared-tokens
+  Rule: The tokens the generated jobs use are declared in integrations.json, and only those
+
   Scenario: sync declares the sonar job's token where the repository lists its integrations
     Given a Node repository whose ci block is '{}'
     And a file "integrations.json" holding "{"uses": [{"plugin": "github.app-token", "paths": ["a.yml"], "mode": "required"}]}"
@@ -1113,6 +1161,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
   # request's. sync holds pubrules.json's protect.checks to what the
   # repository's workflows report there. (The second sync writes what the
   # first one's tests/ directory changes.)
+
+  @rule:ci.required-checks
+  Rule: A required check is one the merge queue reports, else the queue would wait forever
 
   Scenario Outline: sync --check takes the checks the generated CI reports in the merge queue
     Given a <language> repository whose ci block is '<ci>'
@@ -1212,6 +1263,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     And I run pubrules "sync" "--check"
     Then it succeeds
 
+  @rule:ci.runners
+  Rule: The ci block alone decides which runner a job is on
+
   Scenario: Without runs-on no job is given a runner, and each runs on ubuntu-latest
     Given a Node repository whose ci block is '{}'
     When I run pubrules "sync"
@@ -1302,6 +1356,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
       | ubuntu-lastest| my-runners    |
       |               | my-runners    |
 
+  @rule:ci.runner-labels
+  Rule: A hand-written workflow names no runner of the owner's literally, unless it is marked pinned
+
   Scenario: A workflow of the repository's own that names the default label literally fails the check
     Given a Node repository whose ci block is '{"runs-on": "my-runners"}'
     And the repository's own workflow "deploy.yml" runs on "my-runners"
@@ -1370,6 +1427,9 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     When I read the workflows and actions pubrules ships
     Then every job workflow pubrules calls, but Rust's test, takes runs-on, ubuntu-latest by default
     And every entry gives each job but Rust's test the runner the plan names, ubuntu-latest by default
+
+  @rule:ci.data-repository
+  Rule: The suite reads recorded answers from the data repository with a read-only token, and only where it asks for them
 
   Scenario: A refused report upload or cache never fails a job, and a failing test still does
     When I read the workflows and actions pubrules ships

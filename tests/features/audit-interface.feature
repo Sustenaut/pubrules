@@ -11,6 +11,9 @@ Feature: The audit reads a tool's interface and its entry points against the las
     Given crates.io has none of the crates the Related rows name
     And the tool "demo-tool" released as "v0.1.0" with the usage "greet [--loud]" and "count FILE"
 
+  @rule:audit_interface.changes
+  Rule: What a release adds to or removes from a tool's interface and fuzzed entry points is listed against the last release
+
   Scenario: A command added and a flag removed are listed against the last release
     Given its usage now reads "greet" and "count FILE" and "wave"
     When I run pubrules "audit" "prepare" "--package" "demo-tool" "--version" "0.2.0" "--quick"

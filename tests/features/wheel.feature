@@ -5,6 +5,9 @@ Feature: The wheel workflow of a Python package that releases its wheel
   published, or by hand for a version released already; nothing a pull request does,
   a fork's included, reaches the job that can write.
 
+  @rule:wheel.release-only
+  Rule: A wheel is built only from a protected release tag on main, by the one job that may write
+
   Scenario: A Python package that pubrel releases gets wheel.yml, and its wheel block
     Given a Python package whose ci block is '{"release": {"pubrel": "0.9.1"}}'
     And pubrel's repository tags "v0.9.1"

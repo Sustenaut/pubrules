@@ -11,6 +11,9 @@ Feature: A release's audit carries the verdicts nothing has changed under
   Background:
     Given crates.io has none of the crates the Related rows name
 
+  @rule:audit_scope.carry
+  Rule: A verdict is carried to the next release only while nothing it was judged on has changed
+
   Scenario: A release that only moves dependencies carries every judged rule
     Given the tool "demo-tool" released as "v0.1.0" with its audit accepted
     And since then only versions moved: its own, a workflow pin and a test lock

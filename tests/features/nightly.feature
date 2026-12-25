@@ -8,6 +8,9 @@ Feature: The nightly keeps every pub* repository current, through a pull request
   Background:
     Given an empty repository
 
+  @rule:nightly.pubrules-pins
+  Rule: The nightly moves pubrules' own pins together, each version with its commit, except the release workflows, which stay by tag
+
   Scenario: pins moves every workflow pin to the latest releases
     Given a file ".github/workflows/ci.yml" holding "uses: example-org/pubrel/.github/workflows/release.yml@v0.5.1 with: { pubrel-version: v0.5.1 }"
     When I run pubrules "pins" "--pubrel" "0.5.3" "--no-lock"
@@ -99,6 +102,9 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     Then it succeeds
     And ".github/workflows/deploy.yml" uses "Sustenaut"'s pubrules action "cache" at "main"
 
+  @rule:nightly.other-pins
+  Rule: The nightly moves another repository's pin to its latest release, and leaves one it cannot read
+
   Scenario: pins moves another repository's workflow to its latest release, by its tag's commit
     Given "o/somefleet" releases "v0.2.0"
     And a file ".github/workflows/nightly.yml" holding "    uses: o/somefleet/.github/workflows/nightly.yml@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.1.0"
@@ -138,6 +144,15 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     Then it succeeds
     And stderr does not mention "o/somescan"
     And the file ".github/workflows/integrations.yml" includes "scan.yml@535f06d2ca3dc14b386245c03c0af0a30cf82128 # main"
+
+  Scenario: sync --check says a branch pin is one the nightly moves once its repository releases, as a warning
+    Given a file "pubrules.json" holding "{"kind": "utility"}"
+    And a file ".github/workflows/integrations.yml" holding "    uses: o/somescan/.github/workflows/scan.yml@535f06d2ca3dc14b386245c03c0af0a30cf82128 # main"
+    When I run pubrules "sync" "--check"
+    Then stderr mentions "warning: .github/workflows/integrations.yml: o/somescan/.github/workflows/scan.yml is pinned to a commit of main; once o/somescan releases, the nightly moves it to its latest release"
+
+  @rule:nightly.integrations-shape
+  Rule: integrations.json follows the integrations release the scan moves to, and is otherwise left as it was
 
   Scenario: pins brings integrations.json to the shape of the integrations release it moves the scan to
     Given "o/integrations" releases "v0.20.0", whose migrate command writes version 2
@@ -231,11 +246,8 @@ Feature: The nightly keeps every pub* repository current, through a pull request
       | no such tag     | 0.21.0  | 1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 | o/integrations v0.21.0 could not be read |
       | another commit  | 0.20.0  | 1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 | not the commit pinned, 1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 |
 
-  Scenario: sync --check says a branch pin is one the nightly moves once its repository releases, as a warning
-    Given a file "pubrules.json" holding "{"kind": "utility"}"
-    And a file ".github/workflows/integrations.yml" holding "    uses: o/somescan/.github/workflows/scan.yml@535f06d2ca3dc14b386245c03c0af0a30cf82128 # main"
-    When I run pubrules "sync" "--check"
-    Then stderr mentions "warning: .github/workflows/integrations.yml: o/somescan/.github/workflows/scan.yml is pinned to a commit of main; once o/somescan releases, the nightly moves it to its latest release"
+  @rule:nightly.actions
+  Rule: The nightly moves an action to its latest release, by its tag's commit, and leaves the workflows sync writes
 
   Scenario: pins moves another repository's action to its latest release, by its tag's commit
     Given "o/somehost" releases "v0.2.0"
@@ -297,6 +309,9 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     When I run pubrules "actions"
     Then it succeeds
     And the file ".github/workflows/ci.yml" includes "# v1.4.0"
+
+  @rule:nightly.modules-and-wheels
+  Rule: The nightly moves modules and wheels to a release, never back, and never the pins another tool owns
 
   Scenario: pins moves another repository's Terraform module from its tag to its latest release's commit
     Given "o/somehost" releases "v0.2.0"
@@ -381,6 +396,9 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     And ".github/workflows/deploy.yml" pins "o/somehost" to the commit of "v0.4.0"
     And ".github/workflows/ci.yml" pins "o/somehost" to the commit of "v0.4.0"
 
+  @rule:nightly.no-needless-change
+  Rule: The nightly changes nothing that is current, or that a newer pubrules wrote
+
   Scenario: pins run by an older pubrules than the repository's leaves pubrules' files alone
     Given a file "tests/requirements.lock" holding "pubrules @ https://github.com/Sustenaut/pubrules/releases/download/v99.0.0/pubrules-99.0.0-py3-none-any.whl"
     When I run pubrules "pins" "--no-lock"
@@ -393,6 +411,9 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     When I run pubrules "pins" "--pubrel" "0.5.3" "--no-lock"
     Then it succeeds
     And it prints nothing
+
+  @rule:nightly.unaudited-crates
+  Rule: A crate cargo vet does not cover is skipped, and the pull request says why
 
   Scenario: The crates cargo vet finds unaudited are the ones skipped
     When cargo vet reports "  zeroize:1.9.1 missing ["safe-to-deploy"]" and "  syn:3.0.9 missing ["safe-to-run"]"
@@ -410,6 +431,9 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     When the nightly writes a body with "zeroize" skipped because "cargo vet diff zeroize 1.8.2 1.9.1"
     Then the body says nothing merges it
     And the body shows "zeroize 1.9.0 -> 1.9.1" with "cargo vet diff zeroize 1.8.2 1.9.1"
+
+  @rule:nightly.settings
+  Rule: A repository takes every update unless its nightly block says otherwise
 
   Scenario: A repository takes every language's updates and fuzzing unless it says otherwise
     Then the settings are update "rust, node, python, actions" and fuzz "rust, node, python"
@@ -441,6 +465,9 @@ Feature: The nightly keeps every pub* repository current, through a pull request
       """
       {"npm": [], "npm locked": {}, "python": [], "python locked": {}}
       """
+
+  @rule:nightly.body
+  Rule: The pull request lists what moved, each kind in a commit of its own
 
   Scenario: The npm updates listed are the direct dependencies that moved
     Given a package-lock.json where "marked" is 18.1.0 and "entities" is 4.5.0
@@ -484,6 +511,9 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     When the nightly runs with npm moving "marked" to 18.2.0 and the lock moving "pytest" to 9.1.0
     Then it made no commits
     And its body says "takes no third-party updates" and lists no "marked"
+
+  @rule:nightly.pinned-crates
+  Rule: The nightly moves the crates pubrules.json names, once cargo vet covers them
 
   Scenario: pins moves the crates pubrules.json names, and no others
     Given a file "pubrules.json" holding "{"nightly": {"pins": {"crates": ["my-core"]}}}"
@@ -545,6 +575,9 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     When cargo update --dry-run here says "Updating my-core v1.0.0 -> v1.0.1" and "Updating publet-core v1.0.0 -> v1.0.1"
     Then the upgrades tried are "publet-core 1.0.0 -> 1.0.1"
 
+  @rule:nightly_settings.sound-block
+  Rule: A nightly block pubrules cannot use is refused, naming the key
+
   Scenario Outline: sync --check refuses a nightly block pubrules cannot use, naming the key
     Given a file "pubrules.json" holding "{"kind": "utility", "nightly": <block>}"
     When I run pubrules "sync" "--check"
@@ -559,6 +592,9 @@ Feature: The nightly keeps every pub* repository current, through a pull request
       | {"pins": {"crates": ["a b"]}}        | nightly.pins.crates must list crate names |
       | {"pins": []}                         | nightly.pins must be an object         |
       | []                                   | nightly must be an object              |
+
+  @rule:new.conforming
+  Rule: A new package conforms from the start, with the owner and signing key it was given
 
   Scenario: pubrules new names the owner it is given, and the protect block the repository needs
     When I start the package "pubfoo" owned by "example-org"
@@ -613,6 +649,9 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     Then the repository has "Cargo.toml", "src/lib.rs", "release.json", "SECURITY.md", "TESTING.md", "SUPPLY-CHAIN.md", "fuzz/fuzz_targets/greet.rs", ".gitignore"
     And it conforms to the standard but for "RS-SUP-05"
 
+  @rule:nightly.uv-locks
+  Rule: A uv lock is compiled again when what it is made from moves
+
   Scenario: A uv lock made from a moved file is compiled again
     Given a scratch directory
     And a file "requirements.in" holding "x"
@@ -660,6 +699,9 @@ Feature: The nightly keeps every pub* repository current, through a pull request
       | wheel                                                                                    | found      |
       | https://github.com/Sustenaut/pubrules/releases/download/v0.45.0/pubrules-0.45.0-py3-none-any.whl | ["0.45.0"] |
       | https://github.com/Sustenaut/pubkit/releases/download/v0.41.1/pubkit-0.41.1-py3-none-any.whl     | []         |
+
+  @rule:nightly.change-rows
+  Rule: A raised run-time requirement is recorded as a change to users, and a test one is not
 
   Scenario: A nightly commit that raises a run-time requirement is recorded as changed
     Given a git repository whose pyproject.toml requires "pubint==0.27.4"

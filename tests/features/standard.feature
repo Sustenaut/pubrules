@@ -5,6 +5,9 @@ Feature: The required checks come from the standard
   rust-ci.yml job must run in a repository, so no repository can leave one
   out.
 
+  @rule:standard.one-source
+  Rule: The checks required are the ones the standard's own tags name
+
   Scenario: standard.json is current with the standard's tags
     When standard.json is generated from the standard
     Then it is the committed standard.json
@@ -62,6 +65,9 @@ Feature: The required checks come from the standard
     When I run pubrules "required"
     Then it fails
     And stderr mentions "not a Rust repository"
+
+  @rule:standard.skip-heavy
+  Rule: Fuzz and cross are skipped only for changed files known to be no code
 
   Scenario Outline: A pull request that touches no code skips fuzz and cross
     Given a Rust repository whose crate "demo" has a library

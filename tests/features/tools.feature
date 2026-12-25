@@ -9,6 +9,9 @@ Feature: The release and CI tools, downloaded prebuilt where pubrules pins them
   Background:
     Given a prebuilt "demo" 1.2.3 archive whose binary says "demo 1.2.3"
 
+  @rule:tools.verified
+  Rule: A prebuilt tool is installed only when its hash, its provenance and its version are the pinned ones
+
   Scenario: A pinned version is downloaded, checked against its pin, and put in place
     Given tools.json pins "demo" 1.2.3 to that archive's sha256
     When I run pubrules tools "install demo@1.2.3"

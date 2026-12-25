@@ -7,6 +7,9 @@ Feature: The stages of the release-wave workflow
 
   # --- wave-plan ---------------------------------------------------------------------------
 
+  @rule:release_wave.approved
+  Rule: A wave is posted with its plan, and only what the engine approves is cut
+
   Scenario: The plan job posts the wave and shows what is to be approved
     Given the wave of pubrel 0.10.3 and pubfleet 0.14.0 in a file
     And the engine answers the wave "w-1" with its SHA-256
@@ -75,6 +78,9 @@ Feature: The stages of the release-wave workflow
 
   # --- wave-take ---------------------------------------------------------------------------
 
+  @rule:release_wave.cut-leg
+  Rule: Each leg takes one release's cut, and fails without it
+
   Scenario: A cut leg takes its release's cut and the commit to check out
     Given the engine hands the cut of release "r-1" for "Sustenaut/pubrel" at the approved commit
     When the workflow runs "wave-take" for the release "r-1"
@@ -98,6 +104,9 @@ Feature: The stages of the release-wave workflow
       | the engine does not answer                                     | r 1     | This leg names no release                |
 
   # --- wave-done ---------------------------------------------------------------------------
+
+  @rule:release_wave.published
+  Rule: A release is done when its tag and its registry both have it, or it is posted as not found
 
   Scenario: The done job posts each release's tag and registry
     Given the engine's wave "w-1" released pubrel 0.10.3 and pubfleet 0.14.0

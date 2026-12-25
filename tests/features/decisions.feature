@@ -10,6 +10,9 @@ Feature: The decision log
   Background:
     Given a decision log with one statement
 
+  @rule:decisions.sound-log
+  Rule: The decision log is whole, and its timeline is current
+
   Scenario: A whole log passes the check
     When I run pubrules "decisions" "check"
     Then it succeeds
@@ -66,6 +69,9 @@ Feature: The decision log
     When I run pubrules "decisions" "check"
     Then it fails
     And stderr mentions "decisions block has no roots"
+
+  @rule:decisions.guard
+  Rule: A change needs a statement of its own, unless a standing one covers it or a tool wrote it
 
   Scenario: A base the repository does not hold fails the guard
     Given the log is committed as the base

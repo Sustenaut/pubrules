@@ -12,6 +12,9 @@ Feature: Other packages' releases are each repository's own pins
   Background:
     Given an empty repository
 
+  @rule:releases.new-package
+  Rule: A new package pins the releases the release state lists, or stops
+
   Scenario: A new package pins pubrel and pubtest at the releases the release state lists
     Given the release state lists "pubrel" at "0.8.0"
     And the release state lists "pubtest" at "0.4.3"
@@ -41,6 +44,9 @@ Feature: Other packages' releases are each repository's own pins
     Given the release state lists "pubrel" at "latest"
     When I start the package "pubfoo"
     Then it is refused, saying "releases.pubrel must be a version"
+
+  @rule:releases.own-pins
+  Rule: A repository's own pins say which releases it uses, moved only forward and with their sha256
 
   Scenario: Sync keeps the pubrel the workflows pin where ci.release names none
     Given a repository initialised as "utility"

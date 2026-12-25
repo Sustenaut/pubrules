@@ -4,6 +4,9 @@ Feature: A content repository is one pubrules neither releases nor deploys
   no release, no release tags and no secrets wrapper: whatever builds, checks
   or versions what it holds is its own tooling's, run as the ci tests job.
 
+  @rule:repository.content
+  Rule: A content repository has the common files and checks, and is neither released, deployed nor scanned
+
   Scenario: init writes the common files only, and needs no project
     Given an empty repository
     When I run pubrules "init" "--kind=content"

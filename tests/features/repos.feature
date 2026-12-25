@@ -2,6 +2,9 @@ Feature: A repos file says which repositories pubrules protect acts on
   How a repository is protected stays in its own pubrules.json. pubfleet reads
   the same file, and makes it from an owner's state file.
 
+  @rule:repos.sound-file
+  Rule: A repos file names the repositories protect acts on, and a wrong one is refused
+
   Scenario: pubrules protect --check reads the repositories the file marks
     Given the repos file marks "o/one" to protect, and "o/two" not
     And "o/one" has a protect block requiring "ci / passed"

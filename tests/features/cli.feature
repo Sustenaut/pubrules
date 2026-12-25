@@ -2,6 +2,9 @@ Feature: Keeping a repository's shared files in step
   `pubrules init` writes the shared files; `pubrules sync --check` fails when a
   managed one differs from the installed pubrules', so copies cannot drift.
 
+  @rule:repository.managed-files
+  Rule: sync keeps each managed file as pubrules writes it, and leaves the repository's own files alone
+
   Scenario: init writes managed and seeded files for a Rust package
     Given an empty repository
     When I run pubrules "init" "--kind=rust" "--bin=demo"
@@ -183,6 +186,9 @@ Feature: Keeping a repository's shared files in step
     When I run pubrules "sync" "--check"
     Then it succeeds
 
+  @rule:repository.own-pin
+  Rule: A repository is judged only by the pubrules it pins
+
   Scenario: A lock pinning another pubrules fails the check
     Given a repository initialised as "utility"
     And a file "tests/requirements.lock" holding "pubrules @ https://example.org/download/v0.0.0/pubrules-0.0.0-py3-none-any.whl"
@@ -235,6 +241,9 @@ Feature: Keeping a repository's shared files in step
     Then it fails
     And stderr mentions "run `pubrules init"
 
+  @rule:locking.whole-lock
+  Rule: A lock has the sha256 of every file it may install, on any platform
+
   Scenario: lock pins every file the index publishes, so it installs on any platform
     Given an empty repository
     And a package "demo" 1.0 whose index lists files hashed "aaaa" and "bbbb"
@@ -274,6 +283,9 @@ Feature: Keeping a repository's shared files in step
   Scenario: The built wheel carries every template, and the standard's rules
     When pubrules' wheel is built
     Then it holds every file under src/pubrules/templates, and standard.json
+
+  @rule:supply_chain.current
+  Rule: Each crate's supply-chain report is current and beside its manifest
 
   Scenario: supply-chain writes each crate's report beside its manifest
     Given a crate "demo" with no dependencies, vetted with audits imported from "mozilla" and "zcash"

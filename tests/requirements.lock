@@ -544,8 +544,8 @@ pluggy==1.7.0 \
     --hash=sha256:d1eaa46ebb595891b860ab086b4d09c8588af65ebd4361b8e8f4bb8920b90ba8
 pubbase==0.2.0 \
     --hash=sha256:ff24d9961541a0111962d8d68215988c3b8658c3363a622982f5fd3f1de46593
-pubdep==0.1.0 \
-    --hash=sha256:8a33558c6fd26bbdf429563687d14797bdeeaa398511e92d26bce699eb9b4d26
+pubdep==0.1.1 \
+    --hash=sha256:ef3bccd38d02d61ff108ced90dd4cfbed1a8c4ac75636a9a3088bed30b83e4b0
 pubint==0.27.11 \
     --hash=sha256:9c2b2c92c6387651e898bce8ab393da939554fbeb064001303643a5c1e3cd530
 pubtestrules==0.8.10 \

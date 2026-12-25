@@ -17,4 +17,4 @@ pubbase==0.2.0
 pubtestrules==0.8.10
 # pubdep, which the functional job runs as `pubdep items --check` on pubrules'
 # own items record, as it does in every package with a [tool.pubdep] table.
-pubdep==0.1.0
+pubdep==0.1.1

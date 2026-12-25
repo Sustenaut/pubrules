@@ -7,6 +7,9 @@ Feature: Every test is a Gherkin scenario
   repository cannot meet yet is declared as an exception in pubrules.json,
   with a reason and a date, as for the Rust crate standard's rules.
 
+  @rule:gherkin.scenarios-only
+  Rule: Every test is a Gherkin scenario that is run and has an action
+
   Scenario: A Gherkin suite passes
     Given a utility whose suite is Gherkin
     When I run pubrules "gherkin"
@@ -109,6 +112,9 @@ Feature: Every test is a Gherkin scenario
     When I run pubrules "gherkin"
     Then it succeeds
 
+  @rule:gherkin.waiver
+  Rule: A new rule is waived by the move that brings it, until a set date
+
   Scenario: The move from a pubrules before TEST-04 waives it, until the end of 2026, where it fails
     Given a utility whose suite is Gherkin
     And the suite's scenario has no When
@@ -153,6 +159,9 @@ Feature: Every test is a Gherkin scenario
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
     And the file "pubrules.json" does not include "TEST-04"
+
+  @rule:gherkin.exceptions
+  Rule: A rule is excepted by name and until a date
 
   Scenario: A Rust crate's own tests are the Rust crate standard's
     Given a utility whose suite is Gherkin

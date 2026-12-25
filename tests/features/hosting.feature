@@ -5,6 +5,9 @@ Feature: pubrules.json's hosting block holds the providers and the zones
   ignores a setting it does not know, so pubrules sync checks the block first
   and stops on anything it cannot use.
 
+  @rule:hosting.sound-block
+  Rule: A hosting block Terraform could not use stops sync, saying why
+
   Scenario: The Terraform modules' test setup is a hosting block pubrules accepts
     Given the pubrules.json the Terraform modules are tested with
     When pubrules reads the hosting block

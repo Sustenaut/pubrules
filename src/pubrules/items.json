@@ -15,7 +15,7 @@
     "api": {
       "behaviour": null,
       "contract": null,
-      "implementation": "1f0aac301ac2c27b2275c3be985bfc93f53c1519af0ba38a30632e083b54a82e",
+      "implementation": "c35e278d56f681f73d876b5d707fb555f5af7472adba06ea5606452acf393c00",
       "interface": "e8b631abefe9df7a37a4fd11e8c0eca8636157daf8716632484d9f8b6a963455",
       "source": "b6f13c6db8a8dbf8fdaaea49c5803e32f07653edc749b15cc75d2083d3bcfcae",
       "tests": [],
@@ -36,10 +36,13 @@
       ]
     },
     "audit": {
-      "behaviour": null,
+      "behaviour": "c978cd148feebf883b45da80ae37557c0497bc044faeff3f2b6c0d890eb4ee4d",
       "contract": null,
       "implementation": "9f392f02b1755534e5190421148f3f7f4db7f8c37d04db13ba7caa526e2a5d5f",
       "interface": "6374d2500ea1d18353aca25233ba78c1616fb9f0b790661dd69fd816513aecf3",
+      "rules": [
+        "audit.release-needs-audit"
+      ],
       "source": "c49cb31876b2f40065768557dfa31e750a7ef7cf79357a23015d47ff5e849e07",
       "tests": [],
       "third_party": [],
@@ -52,10 +55,13 @@
       ]
     },
     "audit_draft": {
-      "behaviour": null,
+      "behaviour": "4d271a509cfda3e7be714829f47f5dcc8e51c8df9d5f07c6b1c64196682489b7",
       "contract": null,
       "implementation": "14a61707666ff874faec345678f54d5d02f4463595c90bf742a04fd75e96827e",
       "interface": "0695c9555e68c48fd0e2a1ef154248d8fb71a5e6e693a4a97381a15334d83b45",
+      "rules": [
+        "audit_draft.person-decides"
+      ],
       "source": "c5fef919c862708689a266b804ea5f2ce6ec9373db9ec24d5ba0a085547f3a26",
       "tests": [],
       "third_party": [],
@@ -69,10 +75,13 @@
       ]
     },
     "audit_interface": {
-      "behaviour": null,
+      "behaviour": "568e0e091a5b36dbe928c89cb1115d40825bddbf16efaf34e799c85e55f03045",
       "contract": null,
       "implementation": "2c6dd8b8518ca3419e4ccc48aff9efd3b15f195364fae3f56431f6004df30f20",
       "interface": "70ad8c02336fce8c109e4347b5f41a88c1b6baedb51719f09a6b15f191dd5693",
+      "rules": [
+        "audit_interface.changes"
+      ],
       "source": "c0d43083bceec8a5c23c387dd7dba6a4518f12a9e1d7f4f5e6b1c046d6764583",
       "tests": [],
       "third_party": [],
@@ -94,10 +103,13 @@
       "uses": []
     },
     "audit_prepare": {
-      "behaviour": null,
+      "behaviour": "8a0a96a252112f155fe3d537c5b540d0afbe54df415ddfd3d61051f1226eff17",
       "contract": null,
       "implementation": "0152512ce513ccd18684b4fca3a7beac787c671efa6eb90c13054a5989ef299c",
       "interface": "159a906b28c50bf5b2a2b853f28044d07fbb91b17af92c1417a37e79fdba94a7",
+      "rules": [
+        "audit_prepare.machine-decides"
+      ],
       "source": "b089dce3d7216f5a640c144bed0da0deaba2e9c7c41ffe7e78cad136a5d19c58",
       "tests": [],
       "third_party": [
@@ -131,10 +143,13 @@
       ]
     },
     "audit_scope": {
-      "behaviour": null,
+      "behaviour": "21d976de969ba1b52b01c630ef4aa02be460c751826d19c4d0ee2b20fd32c4be",
       "contract": null,
       "implementation": "16926c57466991bbe8fe577d948649715de8577fb09b405b0ca0faca2c4ce9fc",
       "interface": "6b0236b46719db53f95a17aa3add1fd320e93a80d8380dec3d40ff3ee3a90e0a",
+      "rules": [
+        "audit_scope.carry"
+      ],
       "source": "192dba468e704b01ee346e1dd6ed19c62a666d6a26a2c4f11e40b1beecec503c",
       "tests": [],
       "third_party": [],
@@ -146,10 +161,13 @@
       ]
     },
     "bitwarden_block": {
-      "behaviour": null,
+      "behaviour": "da332532402649b38bb545166b76fef2841ab3f3e97cb985a920c4b45505834a",
       "contract": null,
       "implementation": "7b38648773f3089d647dc7ff4fddd789e7897f4f8b08c5a43ddf427d81e1a0df",
       "interface": "92dbba2bf3261c8b13419edeb7e67833b6ba31dccce563ee97ca975e9fb21bda",
+      "rules": [
+        "bitwarden_block.sound-block"
+      ],
       "source": "21b4a62db60886ab49f11581b3e34e61737dc1e2f2c9cc1593dfaa403617e155",
       "tests": [],
       "third_party": [],
@@ -159,10 +177,16 @@
       ]
     },
     "cache": {
-      "behaviour": null,
+      "behaviour": "ae93b4b4dc74f733ad06220ba63cc84a9a6d6a89516a6bd0dfbfee155e799e99",
       "contract": null,
       "implementation": "3ada0c4d0814c1354d5ad95d2f274d0b41cf02146d4a421caf6ca860838c8013",
       "interface": "0decfcb20a1a9e697692b7780e094b70d10e594d587b0d85f2cac9e702bff382",
+      "rules": [
+        "cache.inputs",
+        "cache.keys",
+        "cache.reuse",
+        "cache.sound-block"
+      ],
       "source": "4ddea51d23d8fecd7ee9d398c88d3e91f660070511e7f4f2622f8661b2a1ff8d",
       "tests": [],
       "third_party": [],
@@ -170,10 +194,13 @@
       "uses": []
     },
     "cbor": {
-      "behaviour": null,
+      "behaviour": "74651edd9abc4712d8d62d688327db72c37c262f436eb4fa23e3754aa1c81083",
       "contract": null,
       "implementation": "f22d4c66e73b653bd3aadb15b5b4f3e6aa6f7d7aad53671060e6462923d97859",
       "interface": "06226a452fc04d4cf1b5545bd5a5a30e28a76e9c0dc9980584b0a18dd4b254c2",
+      "rules": [
+        "cbor.canonical"
+      ],
       "source": "c77af78fef44791073d30ecac62cd9493277d3770c0f72b60a16abc74b5f58c5",
       "tests": [],
       "third_party": [],
@@ -181,10 +208,32 @@
       "uses": []
     },
     "ci": {
-      "behaviour": null,
+      "behaviour": "256a672440c06d4ab6d5533d9f198aa4a846071b0bad5521cdb353170dac55a5",
       "contract": null,
       "implementation": "c2684182c7229edc7265f40f8d07998dd1e56e30eecbf1444a322ae085289fcb",
       "interface": "0cca9af503489762c36da81cd2952bbc4c369604193e4d2d9d6c962a810fb98d",
+      "rules": [
+        "ci.actions-allowed",
+        "ci.data-repository",
+        "ci.declared-tokens",
+        "ci.entry-from-checkout",
+        "ci.jobs-block",
+        "ci.kind-jobs",
+        "ci.label-release",
+        "ci.one-managed-workflow",
+        "ci.pins",
+        "ci.required-checks",
+        "ci.runner-labels",
+        "ci.runners",
+        "ci.service-jobs",
+        "ci.site-check",
+        "ci.sound-block",
+        "ci.stale-pins",
+        "ci.tested-once",
+        "ci.tool-pins",
+        "ci.tools",
+        "ci.workflows-owner"
+      ],
       "source": "ba864cbcd9c852ec6581ef8a4252eb8f30e5c4010668ba8f97769fff2ae015d8",
       "tests": [],
       "third_party": [
@@ -200,10 +249,13 @@
       ]
     },
     "cli": {
-      "behaviour": null,
+      "behaviour": "b8eb0b0a12aef46d489e60e5f7e25cd12f10796d3fa87c547dd2b0c72a2e8e58",
       "contract": null,
-      "implementation": "ad20ed1fd30f17bbc4c73c663b1723134250407d664c17977bffba624d8d4e3d",
+      "implementation": "45ad422498e4a4f92c6fd797a066399aecb7af442e0151e786fa275f09063a8d",
       "interface": "d564b20ebc8fbb07c2b5b3a313cd744b0db71bd9fbaf93877c0f0a9c96c142ae",
+      "rules": [
+        "cli.moved-commands"
+      ],
       "source": "8f0cd78125fa3aacbdbdf6d21a5a7fadea70200e986ba04771111539c6299d60",
       "tests": [],
       "third_party": [],
@@ -233,10 +285,13 @@
       ]
     },
     "conform": {
-      "behaviour": null,
+      "behaviour": "a8b3137e5f5ad505b1bc5dc0c2fbeba2f754d05e2eb080b3773f1b5c0bf9057c",
       "contract": null,
       "implementation": "7f5a44713146c72c352bafca5b043c47ebbbe904d22b926b8e8abfb6d6094449",
       "interface": "e8b1f01254764928600199bf55ed5e72d5505b7148727b1f35f67c11d994dc17",
+      "rules": [
+        "conform.standard"
+      ],
       "source": "982012d41f2a4463fc4f2e8c14a6cb97aede6aa14b6e73d309f85d617adb9ae9",
       "tests": [],
       "third_party": [],
@@ -248,10 +303,15 @@
       ]
     },
     "crates": {
-      "behaviour": null,
+      "behaviour": "80fb7c6e8527e70399734cc1e7aa7d8eb2e3d81d708dfd9e22c66255e1a98b73",
       "contract": null,
       "implementation": "b96a8a77e7cfe5c59e77d2719a007d1df2753317f7e34ae415ae82f4a9f6954d",
       "interface": "0831cc9fbd8e575c8d759a4fe3c011c8563486fe8803f450438f683d36ceeea4",
+      "rules": [
+        "crates.order",
+        "crates.safe-publish",
+        "crates.sound-block"
+      ],
       "source": "49a86853fc4def6b0d5030d918907eb106a6530346ba51353af2d34370ba7290",
       "tests": [],
       "third_party": [],
@@ -261,10 +321,14 @@
       ]
     },
     "decisions": {
-      "behaviour": null,
+      "behaviour": "43111381a07bbf55cc97c493e53ea1dd212ed8157ab61001aa39fa09a438b1f4",
       "contract": null,
       "implementation": "e3a27dbfcd6006127c12aec94aa49d84395a9ce446ebc358802c95028593478d",
       "interface": "f4ae24e93b54a00d6890879b94278aed7503820a5e713b7165969d75de60057b",
+      "rules": [
+        "decisions.guard",
+        "decisions.sound-log"
+      ],
       "source": "69d25f92e5133d3209897cd14dfb5ddda48d33ee4920d36ddf1fe601b94699cc",
       "tests": [],
       "third_party": [],
@@ -274,10 +338,15 @@
       ]
     },
     "derived": {
-      "behaviour": null,
+      "behaviour": "813d34bb7dfd59258351802cf8fd55ddc1cd62d6a7b522665271aed845e22278",
       "contract": null,
       "implementation": "07870f0efe784d5308172627456ead2429f57d6e497ae306f91a5b6f27e82b5d",
       "interface": "a57ec50567651d8856835507454ba6c590298c76e8bf72310530a1e4022d8af3",
+      "rules": [
+        "derived.built",
+        "derived.current",
+        "derived.sound-block"
+      ],
       "source": "a3190fd359821db5a694a99258eae7be035a7f5309207771728479fb770945f1",
       "tests": [],
       "third_party": [],
@@ -285,10 +354,13 @@
       "uses": []
     },
     "doc_coverage": {
-      "behaviour": null,
+      "behaviour": "8b2f885256f2413b4c70679bfc64283f49e6b6b487857ea3d7e4aa4dfbce64d9",
       "contract": null,
       "implementation": "111f732be9cbf98a1c7fb6e5888ed293519a1b6968f8a445c37f59edfcf85eef",
       "interface": "5fc846c43c94822deddba3659a77c3bd356116b7c4da6d6dbe5c176193e90fb3",
+      "rules": [
+        "doc_coverage.examples"
+      ],
       "source": "3b033924e4439519c01616c0f07f4172069ec36e484697a4d8024a626d9a1e52",
       "tests": [],
       "third_party": [],
@@ -310,10 +382,15 @@
       ]
     },
     "floors": {
-      "behaviour": null,
+      "behaviour": "da286e628c89056919fd82dba5bdf8733636caf068697a2270966ec714d3ad9d",
       "contract": null,
       "implementation": "1360df9e5ef0e4c2d33cc588921715a3e09ed514a83a6987f25950cff92e5f4e",
       "interface": "c032061f2873fa846998fee8b9cb90c17d45b7c6d91c0fb0b3061024cbb62af9",
+      "rules": [
+        "floors.applied",
+        "floors.judged",
+        "floors.raised"
+      ],
       "source": "6e40577196267056273368d116d43752e5f750adb5293c680c8f0130d0d75d86",
       "tests": [],
       "third_party": [],
@@ -331,10 +408,13 @@
       ]
     },
     "freshness": {
-      "behaviour": null,
+      "behaviour": "f7cc2d5c0a5828d737c75d006eaa11684545683a79f9672f6cf40f050b18a622",
       "contract": null,
       "implementation": "b48717845cef99aaf7aa917ce736b1a37bfa47eaf694a42d8784fb0d33d231a0",
       "interface": "058bef74a8b527b3df4d3d926580bafbd37b4d042a689219727963bbeda22f38",
+      "rules": [
+        "freshness.newest"
+      ],
       "source": "10688402ea74bb277640b5d09cf82d30bc1c0df42e47057d0e03924a4f09a482",
       "tests": [],
       "third_party": [],
@@ -344,10 +424,15 @@
       ]
     },
     "gherkin": {
-      "behaviour": null,
+      "behaviour": "fc0ec18eccbe76bab75ac9f53328227f172fa0abb215955688c7f5ca621aa68e",
       "contract": null,
       "implementation": "abfc8243771e7018f1dd78c1f434528041cc3eab663bb26b6901a9c69cf52e50",
       "interface": "68bd1108a70916b887377df581c1b29b50903ef66910dc413bf02e761ff312c9",
+      "rules": [
+        "gherkin.exceptions",
+        "gherkin.scenarios-only",
+        "gherkin.waiver"
+      ],
       "source": "d1b3f27fc742ff77a5b7af54f824599f5f2250a1d5fb384a13e119920b92cbd7",
       "tests": [],
       "third_party": [],
@@ -357,10 +442,13 @@
       ]
     },
     "hooks": {
-      "behaviour": null,
+      "behaviour": "94cbe2255530af8bbbb0a9288dcf0e52b21433b6b0c9ba1e04ad8b479a6f69ff",
       "contract": null,
       "implementation": "5b27112642fa8fe54d0f173ceed7a2c66a192b825f641ccbbd49a94923e7243c",
       "interface": "eed83344d4fe019e57686fe87dabea41e13d758a55a48d3ad9c8a75d05c3359a",
+      "rules": [
+        "hooks.run"
+      ],
       "source": "a721e922493f0120e32d9b9f6d8a635e35e2a0631d9a490f7dbd555b7287e169",
       "tests": [],
       "third_party": [],
@@ -368,10 +456,13 @@
       "uses": []
     },
     "hosting": {
-      "behaviour": null,
+      "behaviour": "8733faebf562855359416251ab2936a10054f6bce068253b35a1430bf4772f04",
       "contract": null,
       "implementation": "b3939f7762b522ef908a9cd67f6eb50fcd276ad8e0e5bc0ca08a58a18e79ddfd",
       "interface": "5e12d665c5a28b0f17a48bd929c147c90d89e17486a8ea114784b585485ab268",
+      "rules": [
+        "hosting.sound-block"
+      ],
       "source": "485e3dc86252091536fe07c17aba117f127aaf23b7d4627c72f131a01374bc3e",
       "tests": [],
       "third_party": [],
@@ -404,10 +495,17 @@
       ]
     },
     "label_release": {
-      "behaviour": null,
+      "behaviour": "6b2268f34e34a3e0db0ad51b7c953501f7311e58a0f2b8ee36dadbcbd2d6bff0",
       "contract": null,
       "implementation": "160b4e20f1113526941d7938618f1b0db8b3ce6f068c2f30a3439a24d80984af",
       "interface": "bfeaa5d823ca794ecd7380d40e94d1300cd8ff9b3df67c780ac4d7d1e7365421",
+      "rules": [
+        "label_release.engine-decides",
+        "label_release.hand-off",
+        "label_release.one-package",
+        "label_release.ready",
+        "label_release.steps"
+      ],
       "source": "595ab5952417c31954a9b350fc368e6e5842040bb89d0a9d233f6832cedfa975",
       "tests": [],
       "third_party": [],
@@ -421,10 +519,14 @@
       ]
     },
     "locking": {
-      "behaviour": null,
+      "behaviour": "be419160a9116d72a56837de791af0d4585f9e0f82b86fea5bc06c1845dbe30b",
       "contract": null,
       "implementation": "a2cdd2bb6c824f61802f96186b6156784dd8b01ce22b9323230b512fdb9ce19a",
       "interface": "d13fe982a021d7571a0caa0cf81b2027768617fc95fb3f3eb2c9622a5d7c341d",
+      "rules": [
+        "locking.items-record",
+        "locking.whole-lock"
+      ],
       "source": "87d1268b2b1285c32f98804c12302b416d3b64867339f130d6b314793dc82b4b",
       "tests": [],
       "third_party": [],
@@ -432,10 +534,13 @@
       "uses": []
     },
     "new": {
-      "behaviour": null,
+      "behaviour": "4472a23ac24a5ff66d673de0834bd423c45873b1810b4bc1973c20b15d12e6ca",
       "contract": null,
-      "implementation": "e7f1353e0bdb5881fb1444d2bb69c89362212ac8b71e986daf442d73e3a339b2",
+      "implementation": "579d96c28c8d59811dbcf00ba3906b9077f34c65bd5e85132ead4215a20ac20f",
       "interface": "41700373905a454fefa4c0661c65db345fc68332c671f85e8c1acbf90a4ffd77",
+      "rules": [
+        "new.conforming"
+      ],
       "source": "425220112e830bc7edb989cfde234558570ebc84d53ba9884a7b42f7dcb7c527",
       "tests": [],
       "third_party": [],
@@ -451,10 +556,26 @@
       ]
     },
     "nightly": {
-      "behaviour": null,
+      "behaviour": "d335661e188003892ead389520453bbb953280892e93c6bc89c17f7d3d201d34",
       "contract": null,
-      "implementation": "ec297dd278e389db3e91fa11bee0defe50d0e08e1bff1fed5bcde23970ab9ca0",
+      "implementation": "e09a9a23d8eb15fa2ef85ffd02c019f30e4193ef51b7ddf145ed3377d5716cfd",
       "interface": "4b45a97d6414f9e48d109bed490b7c98555af9eb5b788cbb1da1d73e261eaa7b",
+      "rules": [
+        "nightly.actions",
+        "nightly.body",
+        "nightly.change-rows",
+        "nightly.exact-moves",
+        "nightly.integrations-shape",
+        "nightly.modules-and-wheels",
+        "nightly.no-needless-change",
+        "nightly.other-pins",
+        "nightly.pinned-crates",
+        "nightly.pubrel-arguments",
+        "nightly.pubrules-pins",
+        "nightly.settings",
+        "nightly.unaudited-crates",
+        "nightly.uv-locks"
+      ],
       "source": "87daf9663006c5f5392cc1def227365546848d89bc3875d2c2c948772966a842",
       "tests": [],
       "third_party": [],
@@ -479,10 +600,13 @@
       ]
     },
     "nightly_settings": {
-      "behaviour": null,
+      "behaviour": "adf2b1e9b8626e3892f6a4b9a3ccbb56c3eaf3f9dcb4d6f8a4a2eed5b3444b3a",
       "contract": null,
       "implementation": "4a44f84806d2793c75986cba449243447e950e22911c42e7eab921059c7830f7",
       "interface": "1d3b245acd05f55f576a1b08f6475d95fbadf3212c052d3e5fe7b2931b62cc3d",
+      "rules": [
+        "nightly_settings.sound-block"
+      ],
       "source": "179a15e3db6edbedc44e0dd040ecd3d606431cf7cd53befc94229ef1b4f69ea5",
       "tests": [],
       "third_party": [],
@@ -492,10 +616,13 @@
       ]
     },
     "paths": {
-      "behaviour": null,
+      "behaviour": "a396cd4ecb3f9c86fa476983a9999784eb8ba7f2ab125a5f456d59c8acbf7979",
       "contract": null,
       "implementation": "81bf306951424b8aa1116c9b6fd6f0eeb1070d2dba1e4ffc2d40151805a00b2c",
       "interface": "2e8196bd44276c1530acf4010f580e4730fb9721e389b25460824055be0cf930",
+      "rules": [
+        "paths.confined"
+      ],
       "source": "d1a506afccc694781cbc70c92dccc87dd56f69e403bb27cdb7f067a6a2b5d2a5",
       "tests": [],
       "third_party": [],
@@ -511,10 +638,21 @@
       ]
     },
     "protect": {
-      "behaviour": null,
+      "behaviour": "9fca52902a8892d5dff07280726b813efc3dff3a601fa8d30f4ed9265f1323cd",
       "contract": null,
       "implementation": "70f12403b7d94eebcf8121aa9ae0517d3e5c61f46d16a78bd96bae31bde49ad6",
       "interface": "d7c1c55351badc0221bf0384c696c59263e11fa85939686ec33bd16f8bfb23b3",
+      "rules": [
+        "protect.auto-merge",
+        "protect.converge",
+        "protect.main",
+        "protect.queue",
+        "protect.release-tags",
+        "protect.security-settings",
+        "protect.sound-block",
+        "protect.unreadable",
+        "protect.whose-block"
+      ],
       "source": "6d5353a285a3af508dff3e735a2dad14ee49635bda1b8d7108c67db4bfaf6ba8",
       "tests": [],
       "third_party": [
@@ -527,10 +665,13 @@
       ]
     },
     "providers": {
-      "behaviour": null,
+      "behaviour": "e54302076d24466611d844e6cf3a8521c345afaa39683e61e0b55b483fe86cc3",
       "contract": null,
       "implementation": "ae6cb8e618ea30d74caeaf85e543c36fc1b2e260fdcc786f051c13cf4b6e7a45",
       "interface": "1c25e859e1408df2de25951bf472778067833579d8090ea90a5c1a56318f71b8",
+      "rules": [
+        "providers.launchers"
+      ],
       "source": "e522f67aa7c445849a38f565af9582b25163fe0aa47f6d91c83be5540547b7bc",
       "tests": [],
       "third_party": [],
@@ -540,10 +681,13 @@
       ]
     },
     "publishing": {
-      "behaviour": null,
+      "behaviour": "4ee6bcd19583df81dfad18279acd3d3bd16a80fad061b581049a602840c5d322",
       "contract": null,
       "implementation": "b8514b125566cbf7024bf162e39b53196a3145f11f7515fb43eb8c92d7590bed",
       "interface": "414c13281a899df6810730a42fc0694707dbf175e1d4d9be12d2b0190a63024f",
+      "rules": [
+        "publishing.one-writer"
+      ],
       "source": "9d6879a626877108955c27ff7b7d89c9c9eae7155015cd120f5428fc9dbc2ffe",
       "tests": [],
       "third_party": [],
@@ -564,10 +708,13 @@
       "uses": []
     },
     "release_cut": {
-      "behaviour": null,
+      "behaviour": "c8a7de2461d02cd1de9ccccebfcddb0681ea9ff64509c21faae2177be9e903c0",
       "contract": null,
       "implementation": "1fa5368d62a730a9808e377ffed6cb78a64697eef9c9ed794d229e2665fbfd07",
       "interface": "1f2fbc45c0f4f22dffebf5186de79bbc3ccc8ea71a28baa14cca2341e4fa9b96",
+      "rules": [
+        "release_cut.signed-by-approver"
+      ],
       "source": "e2c0abc97ff0c9921c62259eafdd82a01bcafbf234c6fb385affc7feea3eb132",
       "tests": [],
       "third_party": [],
@@ -577,10 +724,15 @@
       ]
     },
     "release_wave": {
-      "behaviour": null,
+      "behaviour": "444c21cfdd37f0a805664a3bd01f04f36a9a5465ba19404c596851ea0f3f03b7",
       "contract": null,
       "implementation": "a0409f9cf059828f71fbce77203a5a8f95889a78e4de9005603c21f68b2b158b",
       "interface": "21221dcccd54c1517be447dabf51f85eca2f5c1be720147169834abcefcd6740",
+      "rules": [
+        "release_wave.approved",
+        "release_wave.cut-leg",
+        "release_wave.published"
+      ],
       "source": "dbc5127351abd255d06f2a6ca5ded203a4b91c405a3259fb91942903e76c92e8",
       "tests": [],
       "third_party": [],
@@ -591,10 +743,14 @@
       ]
     },
     "releases": {
-      "behaviour": null,
+      "behaviour": "01c07e4afd944c677af198b418b42097dc42094bd243e23b7ddc3494bdb882c4",
       "contract": null,
       "implementation": "641f2b515a6354b2daafcde7978007133341543260fa1043fc06b66800825900",
       "interface": "59749b673160859fa9f382871bee543276a1cc0599c7cb35d67824fa9748db45",
+      "rules": [
+        "releases.new-package",
+        "releases.own-pins"
+      ],
       "source": "a96f332d7d6d005ecfbf55dcc93be25321b700466d72c3130329276984c324e0",
       "tests": [],
       "third_party": [
@@ -608,10 +764,13 @@
       ]
     },
     "repos": {
-      "behaviour": null,
+      "behaviour": "844a26f989b283ca4a62975d9322aef3aa09946c420cae71a4302b93949dbbba",
       "contract": null,
       "implementation": "f3118a739d4973aa0020ce7b714aa358231a281f53c33bccfe17789acbdb6e8a",
       "interface": "aac6f73f8278ecc3c746c6e8ebd472ebb6255578ecb1f2c785db30bb1935ee6e",
+      "rules": [
+        "repos.sound-file"
+      ],
       "source": "3c32c287edd4b4f27872dc03442fe2de547d2e74631da2a0bc6d3215ae4a2df8",
       "tests": [],
       "third_party": [],
@@ -619,11 +778,21 @@
       "uses": []
     },
     "repository": {
-      "behaviour": null,
+      "behaviour": "48ee535a16cccf0b80cf2839bcc14416584736bfe2a85bb7b2ed0a79d7ea3f8e",
       "contract": null,
-      "implementation": "3d76c4cc886d588c025d56e73eb49d970d8807f10ed4f0bce8694600820fa205",
+      "implementation": "b2cf012cff9598f55d64ff60f6f16328b85f80c336b03b5d8282b8bec3542eb9",
       "interface": "51da18ae43213475b07e3d585edfb7046aad7030c2175fb6b520e988d221a45b",
-      "source": "e8d67c315e62e8ae749d511c4d97945b51f0f80e501b9d2695132bcf65df0307",
+      "rules": [
+        "repository.content",
+        "repository.items-check",
+        "repository.lint-standard",
+        "repository.managed-files",
+        "repository.own-pin",
+        "repository.python-make",
+        "repository.retries",
+        "repository.service"
+      ],
+      "source": "d3bbeb6acd12b18692738b023deac85f58be397dc7bd69f2042513b98b1fbf75",
       "tests": [],
       "third_party": [],
       "tier": 2,
@@ -664,10 +833,13 @@
       ]
     },
     "secrets_config": {
-      "behaviour": null,
+      "behaviour": "933bc75fdd519ceabe4c952246152c1f389ba46bdefb0bee4f1db6605593c573",
       "contract": null,
       "implementation": "4122524ded8310d7ddf5ee1b1035fbd47e5dc0f3945e5d4db7c3915a22ab3569",
       "interface": "5e3f3ff474063d954cab68bf3df903534860d889dc9e49696b9f1b2e95ef3e83",
+      "rules": [
+        "secrets_config.no-values"
+      ],
       "source": "a51895407338b6f87b42dda58c93c17342b1fcdd558b49d12774896e8d0975d0",
       "tests": [],
       "third_party": [],
@@ -683,10 +855,13 @@
       ]
     },
     "security": {
-      "behaviour": null,
+      "behaviour": "057b140526f402041e979876be8c2d784d5867084de321182d449616f7b4b9bc",
       "contract": null,
       "implementation": "df9a07d0e615c9a5774357c3f9536c57114da87e83a370f121cd3f72f4a1d2ef",
       "interface": "7034d35c98932f2ab1c85c380b80eb9b702e4edd4aad567db8f147cfdd753cfe",
+      "rules": [
+        "security.dependabot"
+      ],
       "source": "f81191af6ee6a43d34a4a98182ea33a651a9b52933a935dbce119ebf5c9e82b8",
       "tests": [],
       "third_party": [],
@@ -697,10 +872,17 @@
       ]
     },
     "service_needs": {
-      "behaviour": null,
+      "behaviour": "83fb3d88c636669d8c29d0adf3cbd5fa90d35c26c6dfc2bf7c763ce774607394",
       "contract": null,
       "implementation": "30d9ad484af2f8392980a2b4a669132e9bddee5a9cc4bc9b121ca08eec71dea3",
       "interface": "2e56a8fe9e581394b7d6352fad5887b4a88ee415092c32b0469ea108a16c3679",
+      "rules": [
+        "service_needs.caller",
+        "service_needs.follows-engine",
+        "service_needs.rename",
+        "service_needs.report",
+        "service_needs.token"
+      ],
       "source": "36c8364868c1e0b4334ee3bc1733caa24f55acde9f72b60e057882758d6e2fdc",
       "tests": [],
       "third_party": [],
@@ -710,10 +892,14 @@
       ]
     },
     "standard": {
-      "behaviour": null,
+      "behaviour": "277bbc50704790aa2408fbe90844791a9abc36209bd415ea402f1178fa5df442",
       "contract": null,
       "implementation": "96e040c796651b3ae1dabed94dd59371735a6c5de00dc7089cb60fcaf98ae22d",
       "interface": "91c9fc9962026f17467257175c7ac3ff91c65a0b45966166f7e51846f78b252e",
+      "rules": [
+        "standard.one-source",
+        "standard.skip-heavy"
+      ],
       "source": "29709e374dcf763a1ba7aa991d7f0972a0eb710f12f4cae9e11361cb8ab0bca4",
       "tests": [],
       "third_party": [],
@@ -721,10 +907,13 @@
       "uses": []
     },
     "supply_chain": {
-      "behaviour": null,
+      "behaviour": "37791ddf93687f146a9ddbb9484f17f35b90d51b8767cd4da89be6de49328137",
       "contract": null,
       "implementation": "cd1847913aff6669ae067f5b1990caccf5e783663ee352346d9eddc809d20506",
       "interface": "6e823b2f21e2077a463b2415f8e46bd5966dacd4159ef10cab63fa6169f889be",
+      "rules": [
+        "supply_chain.current"
+      ],
       "source": "21636139e782a4341980cb8188a606db39c063756d3ee8a35a29ec48098c259c",
       "tests": [],
       "third_party": [],
@@ -782,10 +971,13 @@
       "uses": []
     },
     "tools": {
-      "behaviour": null,
+      "behaviour": "4badf32edae72d8eb455b589f6e311ad32b05153f123bc6ea502f8bc5d5d3055",
       "contract": null,
       "implementation": "0506badb4e23a14804b02406090578bf363b05e328d5afaedae89e5bd3df1130",
       "interface": "fa2a040bf8b6c502e19fba8d62310630ce2f6ee70209297647c282f94a3958a2",
+      "rules": [
+        "tools.verified"
+      ],
       "source": "7c8be34caec8477975967a53b91d04b462b7687246299a5402ed948408bebda3",
       "tests": [],
       "third_party": [],
@@ -793,10 +985,13 @@
       "uses": []
     },
     "variables": {
-      "behaviour": null,
+      "behaviour": "7241018598c49a5a41b6dcce9bace145c4575137deee8a8e52426cec10ac44bc",
       "contract": null,
       "implementation": "d7c72f24dd5ceeb4bfc1eb98f953d556b7a78fde67396046ddc0d48beccfadfc",
       "interface": "387d87cfc541cd537ec25115c83ab1ec014e21c7b2a3ae9771c4bc6595291394",
+      "rules": [
+        "variables.block"
+      ],
       "source": "69bd6963b692396c441c16daddce9a69320a813e6ba376673c28adc1008b9891",
       "tests": [],
       "third_party": [],
@@ -812,10 +1007,13 @@
       ]
     },
     "wheel": {
-      "behaviour": null,
+      "behaviour": "01703ca71eccafe7a876de164514b4138d316151a86d1d216c8bd547762083dc",
       "contract": null,
       "implementation": "b5916483bbfbaa2bd761c70e0702a4679b24a13d4eb39a6a5678b01036e08876",
       "interface": "43b9443331f39a57cabff6e3f83cd8f04713859bc6e7610ef9d7dd62e2a95ef3",
+      "rules": [
+        "wheel.release-only"
+      ],
       "source": "b7426438b8af86a710de7b3cc32b02df27b63ac9ee25dffcfb47a43e3b135b68",
       "tests": [],
       "third_party": [],

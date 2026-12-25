@@ -5,6 +5,9 @@ Feature: A service's needs from GitHub Actions
   and ends as the request ends, each need on a line of its own. The run's identity is
   its OIDC token; it holds no secret, and prints no email, link or value.
 
+  @rule:service_needs.caller
+  Rule: A repository with a deploy block has the service-needs caller, and only then
+
   Scenario: sync writes the caller in a repository with a deploy block, its units the choices
     Given a repository initialised as "utility"
     And a file "integrations.json" holding "{"uses": []}"
@@ -68,6 +71,9 @@ Feature: A service's needs from GitHub Actions
   Scenario: pubrules ships the reusable service-needs workflow
     When I read the workflows and actions pubrules ships
     Then pubrules' service-needs.yml takes the unit, asks for id-token write, and runs pubrules service-needs
+
+  @rule:service_needs.follows-engine
+  Rule: The run ends as the engine's request ends, asking again only when there was no answer
 
   Scenario Outline: The run ends as the request ends
     Given the engine answers the request with "planning", then "awaiting", then <end>
@@ -161,6 +167,9 @@ Feature: A service's needs from GitHub Actions
     Then it exits 0
     And the engine was asked for a gate with the plan "Deploy 1.2"
 
+  @rule:service_needs.token
+  Rule: Each call to the engine has a fresh, masked token made for its address
+
   Scenario: The token is asked of GitHub for the engine's address, afresh each call, and masked
     Given GitHub Actions gives OIDC tokens
     When the service-needs asks for two tokens for "https://engine.example.eu"
@@ -177,6 +186,9 @@ Feature: A service's needs from GitHub Actions
       | gives                         | said                                         | times |
       | gives no OIDC request address | the job needs `permissions: id-token: write` | 0     |
       | answers 500 for the token     | GitHub gave no OIDC token                    | 1     |
+
+  @rule:service_needs.rename
+  Rule: A go-live block or workflow becomes the service-needs one
 
   Scenario: sync takes away the go-live workflow pubrules 0.43.2 wrote, and the check says so
     Given a repository initialised as "utility"
@@ -219,6 +231,9 @@ Feature: A service's needs from GitHub Actions
     When I run pubrules "sync"
     Then it fails
     And stderr mentions "both a go-live and a service-needs block: keep service-needs"
+
+  @rule:service_needs.report
+  Rule: The run says what is ready, what changes and who must approve, with no email or link
 
   Scenario: A check whose needs are all ready succeeds, each need on a line of its own
     Given the engine answers the request with "planning", then "done" with needs "k8s.secret:s" ready and "k8s.namespace:example" ready

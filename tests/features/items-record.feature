@@ -6,6 +6,9 @@ Feature: A package that keeps an items record has it checked
   record cannot drift from the code. A package without the table gets no
   pubdep.
 
+  @rule:repository.items-check
+  Rule: A package with an items record pins the pubdep that checks it
+
   Scenario: A [tool.pubdep] table brings the pubdep that checks the record
     Given a Python repository that does not lint
     And its pyproject.toml has a [tool.pubdep] table
@@ -31,6 +34,9 @@ Feature: A package that keeps an items record has it checked
     Given a lock that pins this pubrules and the pubdep it checks records with
     When I run pubrules "sync" "--check"
     Then stderr does not mention "pubdep"
+
+  @rule:locking.items-record
+  Rule: A lock writes the items record again, from the versions it pins
 
   Scenario: lock writes the items record again, from the lock it made
     An item's implementation id hashes the installed versions of what it

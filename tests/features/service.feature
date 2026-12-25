@@ -7,6 +7,9 @@ Feature: A service runs its secret-needing commands through ./with-secrets
   pubrules writes beside it, runs the pubsec release pubrules pins, its wheel
   checked against its sha256: what `pubsec run` does is pubsec's suite's.
 
+  @rule:repository.service
+  Rule: A service's commands that need secrets run through managed launchers, its uses declared once
+
   Scenario: init writes the wrapper, its settings and the CI its ci block gives
     Given an empty repository
     When I run pubrules "init" "--kind=service" "--project=infra"

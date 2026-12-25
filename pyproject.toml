@@ -51,3 +51,7 @@ output = "coverage/coverage.xml"
 
 [tool.pubdep]
 tier = 2
+
+# Committed, but made from the code: an edit to them alone runs no test.
+[tool.pubtest]
+derived = ["src/pubrules/items.json"]

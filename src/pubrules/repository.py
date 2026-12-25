@@ -96,7 +96,7 @@ RUFF_REQUIREMENT = ("# Ruff, which the lint job runs with pubrules-ruff.toml's r
 # tests/requirements-pubrules.txt where pyproject.toml has a [tool.pubdep]
 # table, so the functional job's `pubdep items --check` keeps the record true.
 # The nightly moves it with pubrules.
-PUBDEP = "0.1.0"
+PUBDEP = "0.1.1"
 
 
 PUBDEP_REQUIREMENT = ("# pubdep, which the functional job runs as `pubdep items --check`, since\n"

@@ -6,6 +6,9 @@ Feature: The crates workflow of a Rust repository whose releases go to crates.io
   hand for a version released already; nothing a pull request does, a fork's included,
   reaches a job that can write.
 
+  @rule:crates.safe-publish
+  Rule: Crates are published only from a release, all verified before any goes out, by a job that runs no build script
+
   Scenario: A Rust repository with a crates block gets crates.yml, starting only on a release or by hand
     Given a Rust repository whose ci block is '{"release": {"pubrel": "0.9.1"}}'
     And pubrules.json's crates block is '{"crates_io": true}'
@@ -75,6 +78,9 @@ Feature: The crates workflow of a Rust repository whose releases go to crates.io
     Then it succeeds
     And crates.yml has no binaries job
 
+  @rule:crates.sound-block
+  Rule: There is a crates workflow only where a crates block that can work asks for it
+
   Scenario: No crates block, no crates.yml
     Given a Rust repository whose ci block is '{"release": {"pubrel": "0.9.1"}}'
     And pubrel's repository tags "v0.9.1"
@@ -105,6 +111,9 @@ Feature: The crates workflow of a Rust repository whose releases go to crates.io
     When I run pubrules "sync"
     Then it fails
     And stderr mentions "pubrules.json's kind is not rust"
+
+  @rule:crates.order
+  Rule: Crates are published dependencies first, and only those named
 
   Scenario: The crates to publish come dependencies first, only those published names
     Given a workspace of crates "app" depending on "core", "core", and "tools" with publish = false

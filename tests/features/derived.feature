@@ -8,6 +8,9 @@ Feature: Generated files, committed or built
   Background:
     Given a git repository whose "gen.txt" is made from "source.txt" by "make.py"
 
+  @rule:derived.current
+  Rule: A committed generated file is what its command makes now
+
   Scenario: The items record and the block's files are listed, committed by default
     Given its pyproject.toml has a [tool.pubdep] table for the package "demo"
     When I run pubrules "derived" "--list"
@@ -54,6 +57,9 @@ Feature: Generated files, committed or built
     And stderr mentions "no-such-program"
     And stderr mentions "gen.txt: its write command failed"
 
+  @rule:derived.built
+  Rule: A built file is made by builds alone, never tracked
+
   Scenario: Built files are made by builds alone, and need no commit
     Given the derived block says the files are built
     And "gen.txt" is not committed
@@ -83,6 +89,9 @@ Feature: Generated files, committed or built
     When I run pubrules "derived" "--check" "--built"
     Then it fails
     And stderr mentions "derived --built goes with --write"
+
+  @rule:derived.sound-block
+  Rule: A derived block that is wrong is refused, and a right one is what git and the wheel hold to
 
   Scenario Outline: A derived block that is wrong is refused
     Given pubrules.json's derived block is '<block>'
