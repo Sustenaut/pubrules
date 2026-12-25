@@ -8,7 +8,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
   own commit, and shows the jobs an event does not run as skipped.
 
   @rule:ci.tested-once
-  Rule: Each event runs only its jobs, and a tree the suite has passed is not tested again
+  Rule: Each event runs only its jobs; main and the merge queue take the tests already passed on the same tree, and the nightly takes none
 
   Scenario: A Node package's pull requests and pushes each run only their jobs
     Given a Node repository whose ci block is '{}'
@@ -837,7 +837,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
       | content  |
 
   @rule:ci.pins
-  Rule: Every workflow is pinned to the commit of its release's tag, with the version beside it
+  Rule: A workflow is pinned to the commit of its release's tag where that can be read, with the version beside it, and else by tag
 
   Scenario: A released pubrules pins every job to its tag's commit, with the version in a comment
     Given a Node repository whose ci block is '{}'

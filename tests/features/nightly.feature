@@ -9,7 +9,7 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     Given an empty repository
 
   @rule:nightly.pubrules-pins
-  Rule: The nightly moves pubrules' own pins together, each version with its commit
+  Rule: The nightly moves pubrules' own pins together, each version with its commit, except the release workflows, which stay by tag
 
   Scenario: pins moves every workflow pin to the latest releases
     Given a file ".github/workflows/ci.yml" holding "uses: example-org/pubrel/.github/workflows/release.yml@v0.5.1 with: { pubrel-version: v0.5.1 }"
@@ -145,6 +145,15 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     And stderr does not mention "o/somescan"
     And the file ".github/workflows/integrations.yml" includes "scan.yml@535f06d2ca3dc14b386245c03c0af0a30cf82128 # main"
 
+  Scenario: sync --check says a branch pin is one the nightly moves once its repository releases, as a warning
+    Given a file "pubrules.json" holding "{"kind": "utility"}"
+    And a file ".github/workflows/integrations.yml" holding "    uses: o/somescan/.github/workflows/scan.yml@535f06d2ca3dc14b386245c03c0af0a30cf82128 # main"
+    When I run pubrules "sync" "--check"
+    Then stderr mentions "warning: .github/workflows/integrations.yml: o/somescan/.github/workflows/scan.yml is pinned to a commit of main; once o/somescan releases, the nightly moves it to its latest release"
+
+  @rule:nightly.integrations-shape
+  Rule: integrations.json follows the integrations release the scan moves to, and is otherwise left as it was
+
   Scenario: pins brings integrations.json to the shape of the integrations release it moves the scan to
     Given "o/integrations" releases "v0.20.0", whose migrate command writes version 2
     And a file ".github/workflows/integrations.yml" holding "    uses: o/integrations/.github/workflows/scan.yml@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.19.0"
@@ -237,11 +246,8 @@ Feature: The nightly keeps every pub* repository current, through a pull request
       | no such tag     | 0.21.0  | 1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 | o/integrations v0.21.0 could not be read |
       | another commit  | 0.20.0  | 1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 | not the commit pinned, 1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 |
 
-  Scenario: sync --check says a branch pin is one the nightly moves once its repository releases, as a warning
-    Given a file "pubrules.json" holding "{"kind": "utility"}"
-    And a file ".github/workflows/integrations.yml" holding "    uses: o/somescan/.github/workflows/scan.yml@535f06d2ca3dc14b386245c03c0af0a30cf82128 # main"
-    When I run pubrules "sync" "--check"
-    Then stderr mentions "warning: .github/workflows/integrations.yml: o/somescan/.github/workflows/scan.yml is pinned to a commit of main; once o/somescan releases, the nightly moves it to its latest release"
+  @rule:nightly.actions
+  Rule: The nightly moves an action to its latest release, by its tag's commit, and leaves the workflows sync writes
 
   Scenario: pins moves another repository's action to its latest release, by its tag's commit
     Given "o/somehost" releases "v0.2.0"

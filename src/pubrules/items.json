@@ -208,7 +208,7 @@
       "uses": []
     },
     "ci": {
-      "behaviour": "46d4fb5bcab9855d98ee410ed046c57ae846e81d6b58d4b79ffb79283448e5b5",
+      "behaviour": "256a672440c06d4ab6d5533d9f198aa4a846071b0bad5521cdb353170dac55a5",
       "contract": null,
       "implementation": "c2684182c7229edc7265f40f8d07998dd1e56e30eecbf1444a322ae085289fcb",
       "interface": "0cca9af503489762c36da81cd2952bbc4c369604193e4d2d9d6c962a810fb98d",
@@ -556,14 +556,16 @@
       ]
     },
     "nightly": {
-      "behaviour": "10e32446fcf127d817f0c273316dea4077f79ec8787488d353eb8009e967794a",
+      "behaviour": "d335661e188003892ead389520453bbb953280892e93c6bc89c17f7d3d201d34",
       "contract": null,
       "implementation": "e09a9a23d8eb15fa2ef85ffd02c019f30e4193ef51b7ddf145ed3377d5716cfd",
       "interface": "4b45a97d6414f9e48d109bed490b7c98555af9eb5b788cbb1da1d73e261eaa7b",
       "rules": [
+        "nightly.actions",
         "nightly.body",
         "nightly.change-rows",
         "nightly.exact-moves",
+        "nightly.integrations-shape",
         "nightly.modules-and-wheels",
         "nightly.no-needless-change",
         "nightly.other-pins",
@@ -636,7 +638,7 @@
       ]
     },
     "protect": {
-      "behaviour": "6d599910d18891c6237d0406cda156c391aab0a29cc0f14af635489c78f3a6af",
+      "behaviour": "9fca52902a8892d5dff07280726b813efc3dff3a601fa8d30f4ed9265f1323cd",
       "contract": null,
       "implementation": "70f12403b7d94eebcf8121aa9ae0517d3e5c61f46d16a78bd96bae31bde49ad6",
       "interface": "d7c1c55351badc0221bf0384c696c59263e11fa85939686ec33bd16f8bfb23b3",

@@ -423,7 +423,7 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
     Then it reports the bypass actors
 
   @rule:protect.security-settings
-  Rule: A repository has secret scanning and the dependency graph on, unless its block opts out
+  Rule: A public repository has secret scanning on, and every repository its dependency graph, unless its block opts out
 
   Scenario: A public repository gets secret scanning and push protection turned on
     Given "o/site"'s pubrules.json on GitHub requires "ci / passed"
