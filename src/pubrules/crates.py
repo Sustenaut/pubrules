@@ -17,7 +17,10 @@ crates.io token for `cargo publish --no-verify` alone, so no build script runs b
 and then checks that crates.io's checksum of each upload is the attached .crate's sha256.
 
 The block: `{"crates_io": true}` to upload; `{"crates_io": false}` attaches the .crate
-files only. No block, no crates.yml: a crate's first version is published by hand (trusted
+files only. `"binaries": ["x86_64-unknown-linux-musl", ...]` also builds each published
+crate's binaries for each target from the tag, and attaches `BIN-VERSION-TARGET.tar.gz` with
+its `.sha256` and a build provenance attestation, so CI can download a pinned tool rather
+than compile it. No block, no crates.yml: a crate's first version is published by hand (trusted
 publishing cannot create a crate), and its publisher is set on crates.io before the block
 turns on.
 """
@@ -25,17 +28,21 @@ turns on.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
 from .ci import CRATES_HEADER as HEADER
 
 PATH = ".github/workflows/crates.yml"
-KEYS = {"crates_io"}
+KEYS = {"crates_io", "binaries"}
 CHECKOUT = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1"
+ATTEST = "actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2"
 CRATES_IO_AUTH = "rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6"
 ENVIRONMENT = "crates-io"
 NAME = "crates"
+# A Rust target triple: arch-vendor-os, with an optional environment.
+TARGET = re.compile(r"[a-z0-9_]+-[a-z0-9_]+-[a-z0-9_]+(?:-[a-z0-9_]+)?")
 
 
 def block(config: dict[str, Any]) -> dict[str, Any] | None:
@@ -51,13 +58,16 @@ def problems(given: Any, config: dict[str, Any], root: Path) -> list[str]:
     out = [f"the crates block has no {k}" for k in sorted(set(given) - KEYS)]
     if "crates_io" in given and not isinstance(given["crates_io"], bool):
         out.append("the crates block's crates_io is true or false")
+    targets = given.get("binaries", [])
+    if not (isinstance(targets, list) and all(isinstance(t, str) and TARGET.fullmatch(t) for t in targets)):
+        out.append("the crates block's binaries is a list of Rust target triples, such as [\"x86_64-unknown-linux-musl\"]")
     if config.get("kind") != "rust":
         out.append("crates.yml publishes Rust crates, and pubrules.json's kind is not rust")
     protect = config.get("protect")
     if isinstance(protect, dict) and protect.get("tags") is False:
         out.append("crates.yml packages whatever a release's tag names, so only the release app may make one: "
                    "turn tag protection on (the protect block's tags: true, the default)")
-    from .ci import settings  # noqa: PLC0415
+    from .ci import settings
     ci = settings(config, root) if config.get("ci") is not None else None
     if not (ci or {}).get("release"):
         out.append("crates.yml packages the crates of a release, and the ci block makes none")
@@ -88,6 +98,19 @@ for name in sorted(chosen):
     visit(name)
 for name in done:
     print(name, chosen[name]["version"])
+"""
+
+# The binaries of the crates to publish, as `crate binary version` lines: each bin target
+# of each crate crates.txt lists, with that crate's version.
+BINS = r"""import json, subprocess
+meta = json.loads(subprocess.run(["cargo", "metadata", "--no-deps", "--locked", "--format-version", "1"],
+                                 check=True, capture_output=True, text=True).stdout)
+listed = {line.split()[0] for line in open(0) if line.strip()}
+for p in meta["packages"]:
+    if p["name"] in listed:
+        for t in p["targets"]:
+            if "bin" in t["kind"]:
+                print(p["name"], t["name"], p["version"])
 """
 
 # Whether crates.io holds NAME VERSION, and its record (with the checksum of the .crate it
@@ -204,6 +227,88 @@ jobs:
           done < "$RUNNER_TEMP/crates.txt"
           echo "upload=$upload" >> "$GITHUB_OUTPUT"
 """]
+    targets = given.get("binaries") or []
+    if targets:
+        out.append(f"""
+  # Each published crate's binaries, built from the tag for each target, attached with their
+  # sha256 and a build provenance attestation: CI downloads a pinned binary rather than
+  # compiling it. Archives the release holds already are kept, so a rerun is a no-op.
+  binaries:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        target: {json.dumps(targets)}
+    steps:
+      - uses: {CHECKOUT}
+        with:
+          persist-credentials: false
+          ref: refs/tags/${{{{ needs.package.outputs.tag }}}}
+      - name: The toolchain the package job used, for the target
+        shell: bash
+        env:
+          TOOLCHAIN: ${{{{ needs.package.outputs.toolchain }}}}
+          TARGET: ${{{{ matrix.target }}}}
+        run: |
+          rustup toolchain install "$TOOLCHAIN" --profile minimal --no-self-update --target "$TARGET"
+          rustup default "$TOOLCHAIN"
+          case "$TARGET" in *-linux-musl) sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools ;; esac
+      - name: The binaries of the crates to publish
+        shell: bash
+        run: |
+          python3 - > "$RUNNER_TEMP/crates.txt" <<'PY'
+{_indent(ORDER, 10).rstrip()}
+          PY
+          cat > "$RUNNER_TEMP/bins.py" <<'PY'
+{_indent(BINS, 10).rstrip()}
+          PY
+          python3 "$RUNNER_TEMP/bins.py" < "$RUNNER_TEMP/crates.txt" > "$RUNNER_TEMP/bins.txt"
+          cat "$RUNNER_TEMP/bins.txt"
+          [ -s "$RUNNER_TEMP/bins.txt" ] || {{ echo "the published crates have no binary to build"; exit 1; }}
+        env:
+          PUBLISHED: {names}
+      - name: Build and pack each binary
+        id: pack
+        shell: bash
+        env:
+          TAG: ${{{{ needs.package.outputs.tag }}}}
+          TARGET: ${{{{ matrix.target }}}}
+        run: |
+          crates=()
+          while read -r crate bin version; do crates+=(-p "$crate"); done < "$RUNNER_TEMP/bins.txt"
+          cargo build --locked --release --target "$TARGET" "${{crates[@]}}"
+          mkdir -p "$RUNNER_TEMP/out"
+          while read -r crate bin version; do
+            built="target/$TARGET/release/$bin"
+            # The binary says the version it is named by, and a musl build links nothing at run time.
+            "$built" --version | grep -qwF "$version" || {{ echo "$bin --version does not say $version"; exit 1; }}
+            case "$TARGET" in *-linux-musl)
+              file "$built" | grep -qE 'statically linked|static-pie linked' || {{ echo "$bin is not static: $(file "$built")"; exit 1; }} ;;
+            esac
+            archive="$bin-$version-$TARGET.tar.gz"
+            tar -czf "$RUNNER_TEMP/out/$archive" -C "target/$TARGET/release" "$bin"
+            (cd "$RUNNER_TEMP/out" && sha256sum "$archive" > "$archive.sha256")
+          done < "$RUNNER_TEMP/bins.txt"
+          ls -l "$RUNNER_TEMP/out"
+      - uses: {ATTEST}
+        with:
+          subject-path: ${{{{ runner.temp }}}}/out/*.tar.gz
+      - name: Attach what the release lacks
+        shell: bash
+        env:
+          GH_TOKEN: ${{{{ github.token }}}}
+          TAG: ${{{{ needs.package.outputs.tag }}}}
+        run: |
+          attached="$(gh release view "$TAG" --json assets --jq '.assets[].name')"
+          for file in "$RUNNER_TEMP"/out/*; do
+            grep -qxF "$(basename "$file")" <<<"$attached" || gh release upload "$TAG" "$file"
+          done
+""")
     if upload:
         out.append(f"""
   # The crates.io token lives only in this job, for cargo publish --no-verify alone: no

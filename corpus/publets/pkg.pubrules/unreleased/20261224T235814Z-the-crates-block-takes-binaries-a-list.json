@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "The crates block takes \"binaries\", a list of Rust target triples: crates.yml then builds each published crate's binaries from the release tag and attaches BIN-VERSION-TARGET.tar.gz, its .sha256 and a build provenance attestation, so CI can download a tool at a pinned sha256 instead of compiling it."
+}

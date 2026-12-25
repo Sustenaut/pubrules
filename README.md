@@ -1544,8 +1544,14 @@ token exists only for `cargo publish --no-verify`, so no build script runs besid
 upload's checksum on crates.io must be the attached file's sha256. A private repository's crates
 are refused.
 
+With `"binaries"`, a list of Rust target triples, another job builds each published crate's
+binaries from the tag for each target (`cargo build --locked --release`; musl targets get
+`musl-tools`). It attaches `BIN-VERSION-TARGET.tar.gz` and its `.sha256` to the release, with a
+build provenance attestation (`actions/attest-build-provenance`). CI can then download a tool at
+a pinned sha256 instead of compiling it.
+
 ```json
-"crates": {"crates_io": true}
+"crates": {"crates_io": true, "binaries": ["x86_64-unknown-linux-musl"]}
 ```
 
 Once per crate, a crate owner sets its trusted publisher on crates.io (owner and repository,
