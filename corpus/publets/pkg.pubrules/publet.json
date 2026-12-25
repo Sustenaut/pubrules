@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.73.0 is released as v0.73.0 from commit 55e83afea01cec17378d791974a7204e878485bd.",
+      "content": "pubrules 0.74.0 is released as v0.74.0 from commit a3f80ab40f03208af5e25ed55c2bd0150d4e2143.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.73.0",
+            "0.74.0",
             "pubrules --version",
-            "pubrules 0.73.0",
-            "v0.73.0",
-            "55e83afea01cec17378d791974a7204e878485bd"
+            "pubrules 0.74.0",
+            "v0.74.0",
+            "a3f80ab40f03208af5e25ed55c2bd0150d4e2143"
           ]
         ]
       },
-      "scope": "the published release v0.73.0 of pubrules",
+      "scope": "the published release v0.74.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "55e83afea01cec17378d791974a7204e878485bd"
+          "revision": "a3f80ab40f03208af5e25ed55c2bd0150d4e2143"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.73.0 was released on 2026-12-25 from commit 55e83afea01cec17378d791974a7204e878485bd with these changes.",
+      "content": "pubrules 0.74.0 was released on 2026-12-25 from commit a3f80ab40f03208af5e25ed55c2bd0150d4e2143 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,57 +57,29 @@
         ],
         "rows": [
           [
-            "fixed",
-            "release.yml and release-wave.yml install cargo-deny and cargo-vet only where release.json's security checks run them, and save the release tools' cache as soon as they are installed, so a check that fails later no longer makes the next run compile them again."
-          ],
-          [
-            "added",
-            "The crates block takes \"binaries\", a list of Rust target triples: crates.yml then builds each published crate's binaries from the release tag and attaches BIN-VERSION-TARGET.tar.gz, its .sha256 and a build provenance attestation, so CI can download a tool at a pinned sha256 instead of compiling it."
-          ],
-          [
-            "added",
-            "pubrules tools install NAME@VERSION installs a release or CI tool prebuilt where tools.json pins it: it verifies the build attestation where the pin names one, then the sha256 pubrules reviewed (never the published .sha256), and the binary must say its version; anything unpinned is built with cargo install as before. tools.json pins pub 0.8.0 and 0.9.0 and cargo-deny 0.22.3 for x86_64-unknown-linux-musl."
-          ],
-          [
             "changed",
-            "release.yml and release-wave.yml install pubrel, cargo-deny, cargo-vet and pub with `pubrules tools install` (the approve job and cut legs with the pubrules at the workflow's own commit, the check job and ready legs with the repository's), so pinned versions download in seconds instead of compiling; a repository locking a pubrules without `tools` compiles all four as before. The cache key is the four versions again, and the wave's ready legs make the repository's venv before installing."
+            "A package with a [tool.pubdep] table pins pubdep 0.1.1, whose `pubdep rules --check` is what `make rules` runs"
           ],
           [
-            "fixed",
-            "release-wave.yml's done job looks a release up on PyPI or crates.io by its manifest's name at the tag (pyproject.toml's project, Cargo.toml's package), not release.json's: pubtest is pubtestrules on PyPI, so the done job waited its whole deadline for a release that was out."
-          ],
-          [
-            "fixed",
-            "release-wave.yml's plan and done jobs run on !cancelled() instead of always(), so cancelling a wave run stops them; the done job ignored Cancel and waited out its deadline."
-          ],
-          [
-            "added",
-            "Every Python package gets `make links` (the suite traced, each function linked to its tests), `make retest` (the tests of what changed since) and `make rules` (each rule's scenarios run its item)"
-          ],
-          [
-            "fixed",
-            "A release cut on a runner (label-release cut) runs make venv only where the repository has a venv target (make -n venv), as the wave's ready legs do: an npm package (theme, pubpr) has none, and its cut stopped with \"make venv failed (exit 2)\"."
-          ],
-          [
-            "fixed",
-            "`pubrules lock` in pubdep's own repository writes items.json with the source tree's pubdep, not the released one the lock has, which left out what the source has since added to the record"
+            "internal",
+            "pubrules' own rules have ids (@rule:ITEM.SLUG), and its functional job fails unless scenarios of each run its item"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.73.0 of pubrules",
+      "scope": "the published release v0.74.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "55e83afea01cec17378d791974a7204e878485bd"
+          "revision": "a3f80ab40f03208af5e25ed55c2bd0150d4e2143"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrules 0.73.0 passed these security checks before release on 2026-12-25.",
+      "content": "pubrules 0.74.0 passed these security checks before release on 2026-12-25.",
       "data": {
         "columns": [
           {
@@ -139,39 +111,39 @@
             "approval",
             "",
             "",
-            "https://github.com/Sustenaut/pubrules/actions/runs/51698889023"
+            "https://github.com/Sustenaut/release-controlplane/actions/runs/51759848916"
           ],
           [
             "approval",
             "approved_plan",
             "",
             "",
-            "017aa7bc4a3c491016c8f6b070a1bab2a24d7a4a58a94fea1ea8dad2991d5651"
+            "a95d58f2dec95afbe26d71547cf7879d1326a0d8ca8a6b7a4177b6dfe90d2bc6"
           ],
           [
             "approval",
             "approved_sha",
             "",
             "",
-            "55e83afea01cec17378d791974a7204e878485bd"
+            "a3f80ab40f03208af5e25ed55c2bd0150d4e2143"
           ],
           [
             "approval",
             "cut_sha",
             "",
             "",
-            "55e83afea01cec17378d791974a7204e878485bd"
+            "a3f80ab40f03208af5e25ed55c2bd0150d4e2143"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.73.0 of pubrules",
+      "scope": "the published release v0.74.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "55e83afea01cec17378d791974a7204e878485bd"
+          "revision": "a3f80ab40f03208af5e25ed55c2bd0150d4e2143"
         }
       ]
     }
