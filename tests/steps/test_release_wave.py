@@ -163,11 +163,12 @@ def cut_no_repository(stage, release):
 
 
 @given(parsers.re(r'the engine\'s wave "(?P<wave_id>[^"]+)" released (?P<what>pubrel 0\.10\.3 and pubfleet 0\.14\.0|'
-                  r"pubrel 0\.10\.3 alone|pubtest 0\.8\.10 alone|nothing)$"))
+                  r"pubrel 0\.10\.3 alone|pubtest 0\.8\.10 alone|theme 0\.1\.1 alone|nothing)$"))
 def wave_released(stage, wave_id, what):
     rows = {"nothing": [_row("pubrel", "0.10.3", state="dropped", reason="moved")],
             "pubrel 0.10.3 alone": [_row("pubrel", "0.10.3", state="merging", release="r-1")],
-            "pubtest 0.8.10 alone": [_row("pubtest", "0.8.10", state="merging", release="r-1")]}.get(
+            "pubtest 0.8.10 alone": [_row("pubtest", "0.8.10", state="merging", release="r-1")],
+            "theme 0.1.1 alone": [_row("theme", "0.1.1", state="merging", release="r-1")]}.get(
         what, [_row("pubrel", "0.10.3", state="merging", release="r-1"),
                _row("pubfleet", "0.14.0", state="merging", release="r-2")])
     stage.engine.routes[("GET", f"/waves/{wave_id}")] = {"id": wave_id, "sha256": WAVE_SHA, "state": "approved",
@@ -209,6 +210,21 @@ def manifest_name(stage, package, version, name):
     stage.files[raw + "release.json"] = json.dumps({"name": package,
                                                     "manifest": {"kind": "pyproject", "path": "pyproject.toml"}})
     stage.files[raw + "pyproject.toml"] = f'[project]\nname = "{name}"\nversion = "{version}"\n'
+
+
+@given(parsers.parse("{package}'s {file} at v{version} is not readable as such"))
+def manifest_unreadable(stage, package, file, version):
+    raw = f"https://raw.githubusercontent.com/Sustenaut/{package}/v{version}/"
+    stage.files[raw + "release.json"] = "[not json" if file == "release.json" else json.dumps(
+        {"name": package, "manifest": {"kind": "pyproject", "path": "pyproject.toml"}})
+    stage.files[raw + "pyproject.toml"] = "[project\nname ="
+
+
+@given(parsers.parse("{package}'s release.json at v{version} names an npm package.json"))
+def manifest_npm(stage, package, version):
+    raw = f"https://raw.githubusercontent.com/Sustenaut/{package}/v{version}/"
+    stage.files[raw + "release.json"] = json.dumps({"name": package,
+                                                    "manifest": {"kind": "npm", "path": "package.json"}})
 
 
 @given(parsers.parse("{package}'s tag v{version} is on GitHub, and {name} {same} is on PyPI"))
