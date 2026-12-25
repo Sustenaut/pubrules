@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "release-wave.yml's done job takes an npm release (release.json manifest kind npm, installed from its tag) as out once its tag is, and reports it \"on tag\": it looked only on PyPI and crates.io, so it waited its whole deadline for theme and pubpr."
-}

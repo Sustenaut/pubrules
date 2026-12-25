@@ -251,7 +251,7 @@
     "cli": {
       "behaviour": "b8eb0b0a12aef46d489e60e5f7e25cd12f10796d3fa87c547dd2b0c72a2e8e58",
       "contract": null,
-      "implementation": "a7f2034ca01f268f2ae1ce5d8697c091dbad994c544fc7c788d0c2fabfab6ac6",
+      "implementation": "90ccc44f8834ad51785c60398d218e4ba0ff9ca368da7b34db87dc9e2e94dab7",
       "interface": "d564b20ebc8fbb07c2b5b3a313cd744b0db71bd9fbaf93877c0f0a9c96c142ae",
       "rules": [
         "cli.moved-commands"
@@ -497,7 +497,7 @@
     "label_release": {
       "behaviour": "6b2268f34e34a3e0db0ad51b7c953501f7311e58a0f2b8ee36dadbcbd2d6bff0",
       "contract": null,
-      "implementation": "9e35f9ef554ac4d691cf5c4227e152fafd0fd80e85b842a2c9f4b517f93d3cae",
+      "implementation": "f5ad0e554cf946e0c5c0d771a7fff6db5e50a1bb58857a7977f2a17306c78c36",
       "interface": "bfeaa5d823ca794ecd7380d40e94d1300cd8ff9b3df67c780ac4d7d1e7365421",
       "rules": [
         "label_release.engine-decides",
@@ -506,7 +506,7 @@
         "label_release.ready",
         "label_release.steps"
       ],
-      "source": "595ab5952417c31954a9b350fc368e6e5842040bb89d0a9d233f6832cedfa975",
+      "source": "40705b14e8d1e50167008ec414d5a4d579c93c60d6bcf183d0d5bba678d8bcbe",
       "tests": [],
       "third_party": [],
       "tier": 2,
@@ -724,16 +724,16 @@
       ]
     },
     "release_wave": {
-      "behaviour": "669fe9a086e3aa8bd8acf3ae1626e91e63e54bcee5c12bf0c84020a9c81dd24c",
+      "behaviour": "b616a4d4de882b0d64c84d2330cac1ee41619fbd5c59eb173ee4a1e6e236263a",
       "contract": null,
-      "implementation": "54f0d96a39403f357e3aa53a83fa3c1e70b55dec4a8c42e440f0735e46fb0c5a",
-      "interface": "a487ae8ff79bfc78cb02bae25ae95d572a4b7315039c062dea3dcc9a2339b8a8",
+      "implementation": "9fa9b967238e05547c4543520315a1ac18e61694a32fe4069e893ad8c39b542c",
+      "interface": "26ef85e502f1cf923c088d17ccf1a86cdb1f0f3a8c4c1a075495214c90cb05d9",
       "rules": [
         "release_wave.approved",
         "release_wave.cut-leg",
         "release_wave.published"
       ],
-      "source": "5bced46638747fe33d155d535b95d723ff8db5c827947e24a9de3d2295e7d487",
+      "source": "4b5451a1576957ce17d3007153be95ec870f3bfc29dc1559dca1b4b36600b4bf",
       "tests": [],
       "third_party": [],
       "tier": 2,
