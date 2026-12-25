@@ -165,7 +165,7 @@ def tag_only(read: Read, repository: str, tag: str) -> bool:
 
 def release_asset(read: Read, repository: str, tag: str, version: str) -> str | None:
     """The GitHub release asset the release is installed from, when release.json's `install`
-    names one (`pip install https://github.com/OWNER/NAME/releases/download/{tag}/...`), as
+    names one (a `pip install` of a URL under the repository's releases/download/{tag}/), as
     observability's wheel is: then that asset, not a registry, is where it is out. An
     `install` naming more than one asset of the repository gives the first."""
     base = f"https://raw.githubusercontent.com/{repository}/{urllib.parse.quote(tag)}/"
