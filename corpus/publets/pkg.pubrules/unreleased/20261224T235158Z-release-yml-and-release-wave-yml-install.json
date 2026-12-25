@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "release.yml and release-wave.yml install cargo-deny and cargo-vet only where release.json's security checks run them, and save the release tools' cache as soon as they are installed, so a check that fails later no longer makes the next run compile them again."
+}
