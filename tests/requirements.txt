@@ -14,7 +14,7 @@ coverage==7.16.2
 # Tier 0: confined paths, canonical JSON and versioned blocks (pubrules depends on it).
 pubbase==0.2.0
 # The steps and plugin the suite runs with, as every suite gets them.
-pubtestrules==0.8.8
+pubtestrules==0.8.10
 # pubdep, which the functional job runs as `pubdep items --check` on pubrules'
 # own items record, as it does in every package with a [tool.pubdep] table.
 pubdep==0.1.0
