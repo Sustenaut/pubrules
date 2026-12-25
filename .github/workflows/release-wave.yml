@@ -133,7 +133,7 @@ jobs:
   plan:
     name: plan
     needs: ready
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ${{ inputs.runs-on }}
     timeout-minutes: 20
     permissions:
@@ -366,7 +366,7 @@ jobs:
   done:
     name: done
     needs: [plan, approve, cut]
-    if: always() && needs.approve.result == 'success' && needs.approve.outputs.cuts == 'true'
+    if: ${{ !cancelled() && needs.approve.result == 'success' && needs.approve.outputs.cuts == 'true' }}
     runs-on: ${{ inputs.runs-on }}
     timeout-minutes: 60
     permissions:
