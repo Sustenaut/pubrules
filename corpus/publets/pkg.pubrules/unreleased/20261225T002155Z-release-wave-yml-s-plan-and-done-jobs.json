@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "release-wave.yml's plan and done jobs run on !cancelled() instead of always(), so cancelling a wave run stops them; the done job ignored Cancel and waited out its deadline."
-}
