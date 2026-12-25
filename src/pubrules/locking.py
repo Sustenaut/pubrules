@@ -124,7 +124,7 @@ def refresh_items(root: Path) -> None:
     the package's own code from the source tree, and the rest from what is
     installed. In pubdep's own repository the pubdep that runs is the source
     tree's, not the one the lock has, which may not know a record's newer
-    fields. A failure is said, not raised:
+    fields: a dependency its source adds must be in the lock for that to run. A failure is said, not raised:
     the lock stands, and the pull request's `pubdep items --check` shows the rest.
     """
     if not records_items(root) or not (root / LOCK).is_file():

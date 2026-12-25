@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "pubrules tools install NAME@VERSION installs a release or CI tool prebuilt where tools.json pins it: it verifies the build attestation where the pin names one, then the sha256 pubrules reviewed (never the published .sha256), and the binary must say its version; anything unpinned is built with cargo install as before. tools.json pins pub 0.8.0 and 0.9.0 and cargo-deny 0.22.3 for x86_64-unknown-linux-musl."
+}
