@@ -1,0 +1,22 @@
+{
+  "_comment": "Prebuilt tools CI downloads instead of compiling (operating-plane/label-release/prebuilt-tools.md). Each pin: the archive's URL, its sha256 as pubrules reviewed it (never the .sha256 beside it), the binary's path in the archive, and, where the build is attested, the repository whose attestation `gh attestation verify` requires. A version or target without a pin is built with cargo install.",
+  "tools": {
+    "pub": {
+      "crate": "publet-cli",
+      "bin": "pub",
+      "versions": {
+        "0.8.0": {"x86_64-unknown-linux-musl": {"url": "https://github.com/Sustenaut/publet/releases/download/v0.8.0/pub-0.8.0-x86_64-unknown-linux-musl.tar.gz", "sha256": "c3a16b608b2804ca34381b1bf0104a1da6a86619117fc1defdf9bf4c16ef31d3", "path": "pub"}},
+        "0.9.0": {"x86_64-unknown-linux-musl": {"url": "https://github.com/Sustenaut/publet/releases/download/v0.9.0/pub-0.9.0-x86_64-unknown-linux-musl.tar.gz", "sha256": "43b87fe6bc09f019e09e63da616b70757b2f4c62c6bec528058378fd1b81fcdc", "path": "pub"}}
+      }
+    },
+    "cargo-deny": {
+      "crate": "cargo-deny",
+      "bin": "cargo-deny",
+      "versions": {
+        "0.22.3": {"x86_64-unknown-linux-musl": {"url": "https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.3/cargo-deny-0.22.3-x86_64-unknown-linux-musl.tar.gz", "sha256": "f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c", "path": "cargo-deny-0.22.3-x86_64-unknown-linux-musl/cargo-deny"}}
+      }
+    },
+    "cargo-vet": {"crate": "cargo-vet", "bin": "cargo-vet", "versions": {}},
+    "pubrel": {"crate": "pubrel", "bin": "pubrel", "versions": {}}
+  }
+}
