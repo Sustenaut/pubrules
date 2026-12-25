@@ -55,6 +55,25 @@ Feature: The crates workflow of a Rust repository whose releases go to crates.io
     Then it succeeds
     And crates.yml has no crates-io job
 
+  Scenario: "binaries" builds each target's binaries from the tag, and attaches each with its sha256 and an attestation
+    Given a Rust repository whose ci block is '{"release": {"pubrel": "0.9.1"}}'
+    And pubrules.json's crates block is '{"crates_io": false, "binaries": ["x86_64-unknown-linux-musl"]}'
+    And pubrel's repository tags "v0.9.1"
+    When I run pubrules "sync"
+    Then it succeeds
+    And crates.yml's binaries job builds for "x86_64-unknown-linux-musl" from "refs/tags/${{ needs.package.outputs.tag }}"
+    And crates.yml's binaries job's permissions are "contents: write, id-token: write, attestations: write"
+    And crates.yml's binaries job packs "$bin-$version-$TARGET.tar.gz" with its ".sha256", attests the archives and attaches what the release lacks
+    And crates.yml's checkouts keep no credentials
+
+  Scenario: Without "binaries", crates.yml builds no binary
+    Given a Rust repository whose ci block is '{"release": {"pubrel": "0.9.1"}}'
+    And pubrules.json's crates block is '{"crates_io": false}'
+    And pubrel's repository tags "v0.9.1"
+    When I run pubrules "sync"
+    Then it succeeds
+    And crates.yml has no binaries job
+
   Scenario: No crates block, no crates.yml
     Given a Rust repository whose ci block is '{"release": {"pubrel": "0.9.1"}}'
     And pubrel's repository tags "v0.9.1"
@@ -76,6 +95,7 @@ Feature: The crates workflow of a Rust repository whose releases go to crates.io
       | a key it has not         | {"release": {"pubrel": "0.9.1"}} | {"crates_io": true, "x": 1}   | the crates block has no x                         |
       | crates_io not a boolean  | {"release": {"pubrel": "0.9.1"}} | {"crates_io": "yes"}          | the crates block's crates_io is true or false     |
       | not an object            | {"release": {"pubrel": "0.9.1"}} | true                          | the crates block is an object                     |
+      | a binaries target that is no triple | {"release": {"pubrel": "0.9.1"}} | {"crates_io": false, "binaries": ["linux"]} | binaries is a list of Rust target triples |
 
   Scenario: A crates block on a repository that is not Rust stops sync
     Given a Python package whose ci block is '{"release": {"pubrel": "0.9.1"}}'
@@ -105,3 +125,10 @@ Feature: The crates workflow of a Rust repository whose releases go to crates.io
     When I run pubrules "sync"
     Then it succeeds
     And integrations.json declares ".github/workflows/crates.yml" under "github.repo-ops" and "github.actions-oidc"
+
+  Scenario: The binaries to build are the bin targets of the crates to publish
+    Given a workspace of crates "app" depending on "core", "core", and "tools" with publish = false
+    And the crate "app" has a binary "app"
+    When crates.yml's ordering runs there with no published list
+    And crates.yml's binary listing reads what it lists
+    Then the binary listing names "app app" alone
