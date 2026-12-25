@@ -1,0 +1,4 @@
+{
+ "category": "fixed",
+ "change": "`pubrules lock` in pubdep's own repository writes items.json with the source tree's pubdep, not the released one the lock has, which left out what the source has since added to the record"
+}

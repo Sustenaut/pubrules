@@ -122,7 +122,9 @@ def refresh_items(root: Path) -> None:
 
     pubdep runs in a throwaway environment holding exactly the lock: it reads
     the package's own code from the source tree, and the rest from what is
-    installed. A failure is said, not raised:
+    installed. In pubdep's own repository the pubdep that runs is the source
+    tree's, not the one the lock has, which may not know a record's newer
+    fields. A failure is said, not raised:
     the lock stands, and the pull request's `pubdep items --check` shows the rest.
     """
     if not records_items(root) or not (root / LOCK).is_file():
@@ -143,7 +145,9 @@ def refresh_items(root: Path) -> None:
             print(f"pubrules: warning: the items record was not written again: {LOCK} pins no pubdep; "
                   "run `pubrules sync`, then `pubrules lock`", file=sys.stderr)
             return
-        done = subprocess.run([str(pubdep), "items", "--write"], cwd=root, check=False)
+        own = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8")).get("project", {}).get("name")
+        env = {**os.environ, "PYTHONPATH": str(root / "src")} if own == "pubdep" else None
+        done = subprocess.run([str(pubdep), "items", "--write"], cwd=root, env=env, check=False)
         if done.returncode != 0:
             print("pubrules: warning: `pubdep items --write` failed (above), so the items record "
                   "stays as it was", file=sys.stderr)
