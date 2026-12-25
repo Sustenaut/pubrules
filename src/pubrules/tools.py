@@ -19,6 +19,7 @@ import argparse
 import hashlib
 import json
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -30,6 +31,10 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_TARGET = "x86_64-unknown-linux-musl"
+NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")  # a crate's or a binary's name
+VERSION = re.compile(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?")
+REPOSITORY = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+MEMBER = re.compile(r"(?:[A-Za-z0-9_.+-]+/)*[A-Za-z0-9_.+-]+")  # a path in an archive, no .. or /
 
 
 def table(path: str | None = None) -> dict[str, Any]:
@@ -62,9 +67,18 @@ def problems(tools: dict[str, Any], schemes: tuple[str, ...] = ("https://",)) ->
         for key in ("crate", "bin", "versions"):
             if key not in tool:
                 out.append(f"{name} has no {key}")
+        for key in ("crate", "bin"):
+            if key in tool and not NAME.fullmatch(str(tool[key])):
+                out.append(f"{name}: its {key} is no crate or binary name")
         for version, targets in sorted((tool.get("versions") or {}).items()):
+            if not VERSION.fullmatch(version):
+                out.append(f"{name} {version}: no version")
             for tgt, pin in sorted(targets.items()):
                 where = f"{name} {version} {tgt}"
+                if "attested_by" in pin and not REPOSITORY.fullmatch(str(pin["attested_by"])):
+                    out.append(f"{where}: its attested_by is no OWNER/REPO")
+                if pin.get("path") and (not MEMBER.fullmatch(str(pin["path"])) or ".." in str(pin["path"]).split("/")):
+                    out.append(f"{where}: its path is no relative path inside the archive")
                 if not str(pin.get("url", "")).startswith(schemes):
                     out.append(f"{where}: its url is no https:// URL")
                 sha = str(pin.get("sha256", ""))
@@ -119,7 +133,7 @@ def install(specs: list[str], tools: dict[str, Any], dest: Path, tgt: str) -> in
     for spec in specs:
         name, _, version = spec.partition("@")
         tool = tools.get(name)
-        if tool is None or not version:
+        if tool is None or not VERSION.fullmatch(version):
             raise SystemExit(f"pubrules tools: {spec} is no NAME@VERSION of a tool tools.json lists "
                              f"({', '.join(sorted(tools))})")
         binary = dest / tool["bin"]

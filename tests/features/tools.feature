@@ -66,3 +66,16 @@ Feature: The release and CI tools, downloaded prebuilt where pubrules pins them
     When I run pubrules tools "check" on pubrules' own tools.json
     Then it succeeds
     And stdout mentions "all well formed"
+
+  Scenario: A pin naming something other than a repository for its attestation is refused before any download
+    Given tools.json pins "demo" 1.2.3 to that archive's sha256, attested by "--help"
+    When I run pubrules tools "install demo@1.2.3"
+    Then it fails
+    And stderr mentions "its attested_by is no OWNER/REPO"
+    And the directory has no "demo"
+
+  Scenario: A version that is no version is refused
+    Given tools.json pins "demo" 1.2.3 to that archive's sha256
+    When I run pubrules tools "install demo@--root=/"
+    Then it fails
+    And stderr mentions "is no NAME@VERSION"
