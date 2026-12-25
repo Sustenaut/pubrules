@@ -267,7 +267,8 @@ def _read_json(path: str, what: str) -> Any:
 
 
 def main(argv: list[str], env: dict[str, str] | None = None,
-         http: Http | None = None, run: Run | None = None, lookup: Callable[[str], int] | None = None) -> int:
+         http: Http | None = None, run: Run | None = None, lookup: Callable[[str], int] | None = None,
+         read: Callable[[str], str | None] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="pubrules label-release", description=__doc__.split("\n")[0])
     stages = parser.add_subparsers(dest="stage", required=True)
     one = stages.add_parser("label", help="the merged pull request's release label")
@@ -367,7 +368,8 @@ def main(argv: list[str], env: dict[str, str] | None = None,
             code, comment = release_wave.take(http, args.engine, args.release, args.hand_off, args.minutes)
         else:
             code, comment = release_wave.done(http, lookup or release_wave.github_lookup(env), args.engine,
-                                              args.wave, args.minutes)
+                                              args.wave, args.minutes,
+                                              read or (None if lookup else release_wave.github_read()))
     elif args.stage == "bundle":
         if http is None:  # pragma: no cover - the network: the engine checks, pushes and opens before it answers
             http = Http(send=lambda *call: send(*call, timeout=BUNDLE_SECONDS), token=lambda _audience: "")
