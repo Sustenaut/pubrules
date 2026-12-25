@@ -126,6 +126,19 @@ Feature: The stages of the release-wave workflow
     And the summary includes "Sustenaut/pubtest v0.8.10: on pypi"
     And the stage waited about 0 minutes
 
+  Scenario Outline: A release whose manifest cannot be read is looked for by its package name
+    Given the engine's wave "w-1" released pubtest 0.8.10 alone
+    And pubtest's <file> at v0.8.10 is not readable as such
+    And pubtest's tag v0.8.10 is on GitHub, and pubtest 0.8.10 is on PyPI
+    When the workflow runs "wave-done" for the wave "w-1", waiting 30 minutes
+    Then the stage ends with 0
+    And the summary includes "Sustenaut/pubtest v0.8.10: on pypi"
+
+    Examples:
+      | file           |
+      | release.json   |
+      | pyproject.toml |
+
   Scenario: An npm release is out once its tag is, since it is installed from the tag
     Given the engine's wave "w-1" released theme 0.1.1 alone
     And theme's release.json at v0.1.1 names an npm package.json

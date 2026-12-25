@@ -212,6 +212,14 @@ def manifest_name(stage, package, version, name):
     stage.files[raw + "pyproject.toml"] = f'[project]\nname = "{name}"\nversion = "{version}"\n'
 
 
+@given(parsers.parse("{package}'s {file} at v{version} is not readable as such"))
+def manifest_unreadable(stage, package, file, version):
+    raw = f"https://raw.githubusercontent.com/Sustenaut/{package}/v{version}/"
+    stage.files[raw + "release.json"] = "[not json" if file == "release.json" else json.dumps(
+        {"name": package, "manifest": {"kind": "pyproject", "path": "pyproject.toml"}})
+    stage.files[raw + "pyproject.toml"] = "[project\nname ="
+
+
 @given(parsers.parse("{package}'s release.json at v{version} names an npm package.json"))
 def manifest_npm(stage, package, version):
     raw = f"https://raw.githubusercontent.com/Sustenaut/{package}/v{version}/"
