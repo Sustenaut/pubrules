@@ -10,7 +10,8 @@ The job checked out the approved commit (with main's history and tags, and no to
 1. The base corpus, at the commit the engine named, is cloned beside the checkout, with the
    corpus token the engine handed out (read only, revoked once the engine takes the cut).
 2. The commit's author is the approver, as GitHub's noreply address names them.
-3. `make venv` installs the repository's own pinned pubrules, which its release.json checks run.
+3. `make venv` installs the repository's own pinned pubrules, which its release.json checks run,
+   where the repository has a venv target (`make -n venv`); an npm package's has none.
 4. Each object pub signs is signed by the engine (`POST /releases/ID/sign`, with the release's
    own token) through a PUB_SIGNER the cut writes: the approver's key never leaves the engine.
    The corpus signs as the one ML-DSA-87 key release.json enrols for the approver
@@ -96,7 +97,8 @@ def cut(*, workdir: Path, temp: Path, handed: dict[str, Any], packages: Sequence
     step("naming the author", ["git", "config", "user.name", approver])
     step("naming the author", ["git", "config", "user.email", f"{approver}@users.noreply.github.com"])
     # 3. The repository's own pinned pubrules.
-    step("make venv", ["make", "venv"])
+    if run(["make", "-n", "venv"], cwd=workdir, env=env, stdout=subprocess.DEVNULL).returncode == 0:
+        step("make venv", ["make", "venv"])
     # 4. The signer, and the key the corpus signs as.
     signer = temp / "bin" / "release-sign"
     signer.parent.mkdir(parents=True, exist_ok=True)

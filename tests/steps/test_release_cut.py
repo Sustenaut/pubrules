@@ -29,6 +29,7 @@ class Runner:
     def __init__(self) -> None:
         self.ran: list[tuple[list[str], dict[str, str]]] = []
         self.failing = ""
+        self.venv = True
         self.authors = {"pubrel": "pub:sha2-384:schryer-pubrel"}
         self.branches = "release/v0.9.7\n"
 
@@ -38,6 +39,8 @@ class Runner:
         words = " ".join(c for c in command if not c.startswith("http."))
         code = 1 if self.failing and (words.startswith(self.failing)
                                       or (self.failing == "git clone" and "clone" in command)) else 0
+        if command == ["make", "-n", "venv"]:
+            code = 0 if self.venv else 2
         out = ""
         if command[:2] == ["pubrel", "signer"]:
             out = self.authors[command[3]] + "\n"
@@ -90,9 +93,14 @@ def no_key(run_, package):
     run_["runner"].authors[package] = ""
 
 
-@given(parsers.re(r"(?P<command>git clone|make|pubrel signer|pubrel prepare|git bundle) fails$"))
+@given(parsers.re(r"(?P<command>git clone|make venv|pubrel signer|pubrel prepare|git bundle) fails$"))
 def fails(run_, command):
     run_["runner"].failing = command
+
+
+@given("the repository's Makefile has no venv target")
+def no_venv(run_):
+    run_["runner"].venv = False
 
 
 @given("pubrel prepare makes no release branch")
