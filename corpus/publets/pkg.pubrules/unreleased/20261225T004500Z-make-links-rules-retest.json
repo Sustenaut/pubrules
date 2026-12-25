@@ -1,4 +1,0 @@
-{
- "category": "added",
- "change": "Every Python package gets `make links` (the suite traced, each function linked to its tests), `make retest` (the tests of what changed since) and `make rules` (each rule's scenarios run its item)"
-}

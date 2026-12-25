@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "release-wave.yml's done job looks a release up on PyPI or crates.io by its manifest's name at the tag (pyproject.toml's project, Cargo.toml's package), not release.json's: pubtest is pubtestrules on PyPI, so the done job waited its whole deadline for a release that was out."
-}
