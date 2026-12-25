@@ -15,7 +15,7 @@
   `repository` and `approved_sha` from the hand-off: the leg checks out that repository at
   that commit, never its own `GITHUB_SHA`, which is the controlplane's.
 - `wave-done` waits, up to its own deadline, for each release's tag and its registry (PyPI,
-  else crates.io), and posts what it found (`POST /waves/ID/done`). A package not found in
+  else crates.io; an npm package is installed from its tag, so its tag is enough), and posts what it found (`POST /waves/ID/done`). A package not found in
   time is posted as not found: "not confirmed", not failed.
 """
 
@@ -120,21 +120,40 @@ Lookup = Callable[[str], int]  # the HTTP status of a GET
 Read = Callable[[str], "str | None"]  # a GET's body, or None when it is not there
 
 
+TAG_ONLY = frozenset({"npm"})  # manifests whose release is installed from its tag, on no registry
+
+
+def manifest_of(read: Read, base: str) -> dict[str, Any]:
+    """release.json's manifest block at the tag, or {} when unreadable."""
+    try:
+        manifest = json.loads(read(base + "release.json") or "{}").get("manifest") or {}
+    except (ValueError, AttributeError):
+        return {}
+    return manifest if isinstance(manifest, dict) else {}
+
+
 def registry_name(read: Read, repository: str, tag: str, package: str) -> str:
     """The name the release's registry knows it by: its manifest's, at the tag, which is not
     always release.json's (pubtest is pubtestrules on PyPI); release.json's when unreadable."""
     base = f"https://raw.githubusercontent.com/{repository}/{urllib.parse.quote(tag)}/"
-    try:
-        manifest = (json.loads(read(base + "release.json") or "{}").get("manifest") or {})
-        sections = {"pyproject": "project", "cargo-package": "package"}
-        section, path = sections.get(manifest.get("kind")), manifest.get("path")
-        if section and isinstance(path, str) and ".." not in path:
+    manifest = manifest_of(read, base)
+    sections = {"pyproject": "project", "cargo-package": "package"}
+    section, path = sections.get(manifest.get("kind")), manifest.get("path")
+    if section and isinstance(path, str) and ".." not in path:
+        try:
             name = tomllib.loads(read(base + path) or "").get(section, {}).get("name")
-            if isinstance(name, str) and name:
-                return name
-    except (ValueError, AttributeError):
-        pass
+        except (ValueError, AttributeError):
+            name = None
+        if isinstance(name, str) and name:
+            return name
     return package
+
+
+def tag_only(read: Read, repository: str, tag: str) -> bool:
+    """Whether the release is installed from its tag alone (npm packages from GitHub, as
+    release.json's `install` says), so the tag is all there is to find."""
+    base = f"https://raw.githubusercontent.com/{repository}/{urllib.parse.quote(tag)}/"
+    return manifest_of(read, base).get("kind") in TAG_ONLY
 
 
 def found(lookup: Lookup, repository: str, package: str, version: str,
@@ -143,6 +162,8 @@ def found(lookup: Lookup, repository: str, package: str, version: str,
     tag = f"v{version}"
     if lookup(f"https://api.github.com/repos/{repository}/git/ref/tags/{urllib.parse.quote(tag)}") != 200:
         return {"repository": repository, "tag": tag, "registry": "none", "found": False}
+    if read and tag_only(read, repository, tag):
+        return {"repository": repository, "tag": tag, "registry": "tag", "found": True}
     name = urllib.parse.quote(registry_name(read, repository, tag, package) if read else package)
     for registry, url in (("pypi", f"https://pypi.org/pypi/{name}/{urllib.parse.quote(version)}/json"),
                           ("crates", f"https://crates.io/api/v1/crates/{name}/{urllib.parse.quote(version)}")):

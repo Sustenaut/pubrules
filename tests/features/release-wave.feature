@@ -126,6 +126,15 @@ Feature: The stages of the release-wave workflow
     And the summary includes "Sustenaut/pubtest v0.8.10: on pypi"
     And the stage waited about 0 minutes
 
+  Scenario: An npm release is out once its tag is, since it is installed from the tag
+    Given the engine's wave "w-1" released theme 0.1.1 alone
+    And theme's release.json at v0.1.1 names an npm package.json
+    And theme's tag v0.1.1 is on GitHub but its version on no registry
+    When the workflow runs "wave-done" for the wave "w-1", waiting 30 minutes
+    Then the stage ends with 0
+    And the summary includes "Sustenaut/theme v0.1.1: on tag"
+    And the stage waited about 0 minutes
+
   Scenario: A release not out by the deadline is posted as not found
     Given the engine's wave "w-1" released pubrel 0.10.3 and pubfleet 0.14.0
     And pubrel's tag v0.10.3 is on GitHub and its version on crates.io
