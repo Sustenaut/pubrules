@@ -58,6 +58,7 @@ class Stage:
         self.lines: list[str] = []
         self.code: int | None = None
         self.lookups: dict[str, list[int]] = {}
+        self.files: dict[str, str] = {}
 
     def http(self) -> Http:
         def sleep(seconds):
@@ -68,6 +69,9 @@ class Stage:
     def lookup(self, url: str) -> int:
         answers = self.lookups.get(url, [404])
         return answers.pop(0) if len(answers) > 1 else answers[0]
+
+    def read(self, url: str) -> str | None:
+        return self.files.get(url)
 
     def outputs(self) -> dict[str, str]:
         path = self.dir / "output"
@@ -159,10 +163,11 @@ def cut_no_repository(stage, release):
 
 
 @given(parsers.re(r'the engine\'s wave "(?P<wave_id>[^"]+)" released (?P<what>pubrel 0\.10\.3 and pubfleet 0\.14\.0|'
-                  r"pubrel 0\.10\.3 alone|nothing)$"))
+                  r"pubrel 0\.10\.3 alone|pubtest 0\.8\.10 alone|nothing)$"))
 def wave_released(stage, wave_id, what):
     rows = {"nothing": [_row("pubrel", "0.10.3", state="dropped", reason="moved")],
-            "pubrel 0.10.3 alone": [_row("pubrel", "0.10.3", state="merging", release="r-1")]}.get(
+            "pubrel 0.10.3 alone": [_row("pubrel", "0.10.3", state="merging", release="r-1")],
+            "pubtest 0.8.10 alone": [_row("pubtest", "0.8.10", state="merging", release="r-1")]}.get(
         what, [_row("pubrel", "0.10.3", state="merging", release="r-1"),
                _row("pubfleet", "0.14.0", state="merging", release="r-2")])
     stage.engine.routes[("GET", f"/waves/{wave_id}")] = {"id": wave_id, "sha256": WAVE_SHA, "state": "approved",
@@ -198,12 +203,27 @@ def out_nowhere(stage, package, version):
     stage.lookups.update(_out(package, version, None))
 
 
+@given(parsers.parse('{package}\'s release.json at v{version} names pyproject.toml, whose project is "{name}"'))
+def manifest_name(stage, package, version, name):
+    raw = f"https://raw.githubusercontent.com/Sustenaut/{package}/v{version}/"
+    stage.files[raw + "release.json"] = json.dumps({"name": package,
+                                                    "manifest": {"kind": "pyproject", "path": "pyproject.toml"}})
+    stage.files[raw + "pyproject.toml"] = f'[project]\nname = "{name}"\nversion = "{version}"\n'
+
+
+@given(parsers.parse("{package}'s tag v{version} is on GitHub, and {name} {same} is on PyPI"))
+def out_as(stage, package, version, name, same):
+    stage.lookups[f"https://api.github.com/repos/Sustenaut/{package}/git/ref/tags/v{version}"] = [200]
+    stage.lookups[f"https://pypi.org/pypi/{name}/{same}/json"] = [200]
+
+
 # --- running the stage --------------------------------------------------------------------------
 
 
 def _run(stage, argv):
     env = {"GITHUB_OUTPUT": str(stage.dir / "output"), "GITHUB_STEP_SUMMARY": str(stage.dir / "summary")}
-    stage.code = lr.main([*argv, "--engine", ENGINE], env=env, http=stage.http(), lookup=stage.lookup)
+    stage.code = lr.main([*argv, "--engine", ENGINE], env=env, http=stage.http(), lookup=stage.lookup,
+                         read=stage.read)
 
 
 @when(parsers.re(r'the workflow runs "(?P<name>wave-plan)"$'))

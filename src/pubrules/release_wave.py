@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import re
+import tomllib
 import urllib.parse
 from collections.abc import Callable
 from typing import Any
@@ -116,12 +117,33 @@ def take(http: Http, engine: str, release: str, hand_off: str, minutes: float) -
 Lookup = Callable[[str], int]  # the HTTP status of a GET
 
 
-def found(lookup: Lookup, repository: str, package: str, version: str) -> dict[str, Any]:
+Read = Callable[[str], "str | None"]  # a GET's body, or None when it is not there
+
+
+def registry_name(read: Read, repository: str, tag: str, package: str) -> str:
+    """The name the release's registry knows it by: its manifest's, at the tag, which is not
+    always release.json's (pubtest is pubtestrules on PyPI); release.json's when unreadable."""
+    base = f"https://raw.githubusercontent.com/{repository}/{urllib.parse.quote(tag)}/"
+    try:
+        manifest = (json.loads(read(base + "release.json") or "{}").get("manifest") or {})
+        sections = {"pyproject": "project", "cargo-package": "package"}
+        section, path = sections.get(manifest.get("kind")), manifest.get("path")
+        if section and isinstance(path, str) and ".." not in path:
+            name = tomllib.loads(read(base + path) or "").get(section, {}).get("name")
+            if isinstance(name, str) and name:
+                return name
+    except (ValueError, AttributeError):
+        pass
+    return package
+
+
+def found(lookup: Lookup, repository: str, package: str, version: str,
+          read: Read | None = None) -> dict[str, Any]:
     """What is out of one release: its tag, and the registry that has its version."""
     tag = f"v{version}"
     if lookup(f"https://api.github.com/repos/{repository}/git/ref/tags/{urllib.parse.quote(tag)}") != 200:
         return {"repository": repository, "tag": tag, "registry": "none", "found": False}
-    name = urllib.parse.quote(package)
+    name = urllib.parse.quote(registry_name(read, repository, tag, package) if read else package)
     for registry, url in (("pypi", f"https://pypi.org/pypi/{name}/{urllib.parse.quote(version)}/json"),
                           ("crates", f"https://crates.io/api/v1/crates/{name}/{urllib.parse.quote(version)}")):
         if lookup(url) == 200:
@@ -145,7 +167,21 @@ def github_lookup(env: dict[str, str]) -> Lookup:  # pragma: no cover - the netw
     return lookup
 
 
-def done(http: Http, lookup: Lookup, engine: str, wave_id: str, minutes: float) -> tuple[int, str]:
+def github_read() -> Read:  # pragma: no cover - the network
+    """A public file's body (raw.githubusercontent.com), or None."""
+    from .service_needs import send  # noqa: PLC0415
+
+    def read(url: str) -> str | None:
+        try:
+            status, body = send("GET", url, {"User-Agent": "pubrules-release-wave"}, None)[:2]
+        except OSError:
+            return None
+        return body.decode("utf-8", "replace") if status == 200 else None
+    return read
+
+
+def done(http: Http, lookup: Lookup, engine: str, wave_id: str, minutes: float,
+         read: Read | None = None) -> tuple[int, str]:
     """Wait, up to `minutes`, for each release of the wave to be out, then post what was found:
     (exit code, summary)."""
     if not ID.fullmatch(wave_id):
@@ -163,7 +199,7 @@ def done(http: Http, lookup: Lookup, engine: str, wave_id: str, minutes: float) 
         for r in rows:
             if not out.get(r["repository"], {}).get("found"):
                 out[r["repository"]] = found(lookup, str(r["repository"]), str(r.get("package", "")),
-                                             str(r.get("version", "")))
+                                             str(r.get("version", "")), read)
         if all(f["found"] for f in out.values()) or http.clock() + EVERY > deadline:
             break
         http.sleep(EVERY)

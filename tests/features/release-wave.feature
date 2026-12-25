@@ -108,6 +108,15 @@ Feature: The stages of the release-wave workflow
     And the engine was posted at "/waves/w-1/done" that pubrel is found on crates and pubfleet on pypi
     And the summary includes "Sustenaut/pubfleet v0.14.0: on pypi"
 
+  Scenario: A release is looked for on its registry by its manifest's name
+    Given the engine's wave "w-1" released pubtest 0.8.10 alone
+    And pubtest's release.json at v0.8.10 names pyproject.toml, whose project is "pubtestrules"
+    And pubtest's tag v0.8.10 is on GitHub, and pubtestrules 0.8.10 is on PyPI
+    When the workflow runs "wave-done" for the wave "w-1", waiting 30 minutes
+    Then the stage ends with 0
+    And the summary includes "Sustenaut/pubtest v0.8.10: on pypi"
+    And the stage waited about 0 minutes
+
   Scenario: A release not out by the deadline is posted as not found
     Given the engine's wave "w-1" released pubrel 0.10.3 and pubfleet 0.14.0
     And pubrel's tag v0.10.3 is on GitHub and its version on crates.io
