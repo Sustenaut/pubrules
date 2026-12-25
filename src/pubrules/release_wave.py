@@ -15,7 +15,8 @@
   `repository` and `approved_sha` from the hand-off: the leg checks out that repository at
   that commit, never its own `GITHUB_SHA`, which is the controlplane's.
 - `wave-done` waits, up to its own deadline, for each release's tag and its registry (PyPI,
-  else crates.io; an npm package is installed from its tag, so its tag is enough), and posts what it found (`POST /waves/ID/done`). A package not found in
+  else crates.io; an npm package is installed from its tag, so its tag is enough, and a wheel
+  installed from the GitHub release, its asset), and posts what it found (`POST /waves/ID/done`). A package not found in
   time is posted as not found: "not confirmed", not failed.
 """
 
@@ -123,12 +124,18 @@ Read = Callable[[str], "str | None"]  # a GET's body, or None when it is not the
 TAG_ONLY = frozenset({"npm"})  # manifests whose release is installed from its tag, on no registry
 
 
+def release_of(read: Read, base: str) -> dict[str, Any]:
+    """release.json at the tag, or {} when unreadable."""
+    try:
+        release = json.loads(read(base + "release.json") or "{}")
+    except ValueError:
+        return {}
+    return release if isinstance(release, dict) else {}
+
+
 def manifest_of(read: Read, base: str) -> dict[str, Any]:
     """release.json's manifest block at the tag, or {} when unreadable."""
-    try:
-        manifest = json.loads(read(base + "release.json") or "{}").get("manifest") or {}
-    except (ValueError, AttributeError):
-        return {}
+    manifest = release_of(read, base).get("manifest") or {}
     return manifest if isinstance(manifest, dict) else {}
 
 
@@ -156,6 +163,19 @@ def tag_only(read: Read, repository: str, tag: str) -> bool:
     return manifest_of(read, base).get("kind") in TAG_ONLY
 
 
+def release_asset(read: Read, repository: str, tag: str, version: str) -> str | None:
+    """The GitHub release asset the release is installed from, when release.json's `install`
+    names one (`pip install https://github.com/OWNER/NAME/releases/download/{tag}/...`), as
+    observability's wheel is: then that asset, not a registry, is where it is out."""
+    base = f"https://raw.githubusercontent.com/{repository}/{urllib.parse.quote(tag)}/"
+    install = release_of(read, base).get("install")
+    prefix = f"https://github.com/{repository}/releases/download/"
+    for word in install.split() if isinstance(install, str) else []:
+        if word.startswith(prefix):
+            return word.replace("{tag}", tag).replace("{version}", version)
+    return None
+
+
 def found(lookup: Lookup, repository: str, package: str, version: str,
           read: Read | None = None) -> dict[str, Any]:
     """What is out of one release: its tag, and the registry that has its version."""
@@ -164,6 +184,10 @@ def found(lookup: Lookup, repository: str, package: str, version: str,
         return {"repository": repository, "tag": tag, "registry": "none", "found": False}
     if read and tag_only(read, repository, tag):
         return {"repository": repository, "tag": tag, "registry": "tag", "found": True}
+    asset = release_asset(read, repository, tag, version) if read else None
+    if asset:
+        return {"repository": repository, "tag": tag, "registry": "github",
+                "found": lookup(asset) == 200}
     name = urllib.parse.quote(registry_name(read, repository, tag, package) if read else package)
     for registry, url in (("pypi", f"https://pypi.org/pypi/{name}/{urllib.parse.quote(version)}/json"),
                           ("crates", f"https://crates.io/api/v1/crates/{name}/{urllib.parse.quote(version)}")):

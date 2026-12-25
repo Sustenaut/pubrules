@@ -163,12 +163,13 @@ def cut_no_repository(stage, release):
 
 
 @given(parsers.re(r'the engine\'s wave "(?P<wave_id>[^"]+)" released (?P<what>pubrel 0\.10\.3 and pubfleet 0\.14\.0|'
-                  r"pubrel 0\.10\.3 alone|pubtest 0\.8\.10 alone|theme 0\.1\.1 alone|nothing)$"))
+                  r"pubrel 0\.10\.3 alone|pubtest 0\.8\.10 alone|theme 0\.1\.1 alone|observability 0\.3\.0 alone|nothing)$"))
 def wave_released(stage, wave_id, what):
     rows = {"nothing": [_row("pubrel", "0.10.3", state="dropped", reason="moved")],
             "pubrel 0.10.3 alone": [_row("pubrel", "0.10.3", state="merging", release="r-1")],
             "pubtest 0.8.10 alone": [_row("pubtest", "0.8.10", state="merging", release="r-1")],
-            "theme 0.1.1 alone": [_row("theme", "0.1.1", state="merging", release="r-1")]}.get(
+            "theme 0.1.1 alone": [_row("theme", "0.1.1", state="merging", release="r-1")],
+            "observability 0.3.0 alone": [_row("observability", "0.3.0", state="merging", release="r-1")]}.get(
         what, [_row("pubrel", "0.10.3", state="merging", release="r-1"),
                _row("pubfleet", "0.14.0", state="merging", release="r-2")])
     stage.engine.routes[("GET", f"/waves/{wave_id}")] = {"id": wave_id, "sha256": WAVE_SHA, "state": "approved",
@@ -218,6 +219,23 @@ def manifest_unreadable(stage, package, file, version):
     stage.files[raw + "release.json"] = "[not json" if file == "release.json" else json.dumps(
         {"name": package, "manifest": {"kind": "pyproject", "path": "pyproject.toml"}})
     stage.files[raw + "pyproject.toml"] = "[project\nname ="
+
+
+@given(parsers.parse("{package}'s release.json at v{version} installs its wheel from the GitHub release"))
+def manifest_asset(stage, package, version):
+    raw = f"https://raw.githubusercontent.com/Sustenaut/{package}/v{version}/"
+    stage.files[raw + "release.json"] = json.dumps({
+        "name": package, "manifest": {"kind": "pyproject", "path": "pyproject.toml"},
+        "install": f"pip install https://github.com/Sustenaut/{package}/releases/download/{{tag}}/"
+                   f"{package}-{{version}}-py3-none-any.whl"})
+
+
+@given(parsers.re(r"(?P<package>\w+)'s wheel (?P<asset>is|is not) on the GitHub release$"))
+def asset_out(stage, package, asset):
+    version = "0.3.0"
+    url = (f"https://github.com/Sustenaut/{package}/releases/download/v{version}/"
+           f"{package}-{version}-py3-none-any.whl")
+    stage.lookups[url] = [200] if asset == "is" else [404]
 
 
 @given(parsers.parse("{package}'s release.json at v{version} names an npm package.json"))

@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "release-wave.yml's done job finds a release whose release.json `install` names a GitHub release asset (observability's wheel) on that asset, reported \"on github\", rather than waiting its whole deadline for a registry it is not on."
+}

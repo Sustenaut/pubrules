@@ -148,6 +148,20 @@ Feature: The stages of the release-wave workflow
     And the summary includes "Sustenaut/theme v0.1.1: on tag"
     And the stage waited about 0 minutes
 
+  Scenario Outline: A release installed from its GitHub release asset is out once the asset is
+    Given the engine's wave "w-1" released observability 0.3.0 alone
+    And observability's release.json at v0.3.0 installs its wheel from the GitHub release
+    And observability's tag v0.3.0 is on GitHub but its version on no registry
+    And observability's wheel <asset> on the GitHub release
+    When the workflow runs "wave-done" for the wave "w-1", waiting <minutes> minutes
+    Then the stage ends with 0
+    And the summary includes "Sustenaut/observability v0.3.0: <summary>"
+
+    Examples:
+      | asset     | minutes | summary                |
+      | is        | 30      | on github              |
+      | is not    | 10      | not confirmed in time  |
+
   Scenario: A release not out by the deadline is posted as not found
     Given the engine's wave "w-1" released pubrel 0.10.3 and pubfleet 0.14.0
     And pubrel's tag v0.10.3 is on GitHub and its version on crates.io
