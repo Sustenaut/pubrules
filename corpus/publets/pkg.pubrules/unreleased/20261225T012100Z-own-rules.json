@@ -1,4 +1,0 @@
-{
- "category": "internal",
- "change": "pubrules' own rules have ids (@rule:ITEM.SLUG), and its functional job fails unless scenarios of each run its item"
-}
