@@ -47,6 +47,12 @@ def runs_with(repo, words, args):
     assert "coverage combine -q" in out and "coverage xml -q" in out, out
 
 
+@then(parsers.parse('"{words}" ends with "{last}"'))
+def ends_with(repo, words, last):
+    out = _make(repo, words)
+    assert out.splitlines()[-1].endswith(f"/bin/{last}"), out
+
+
 @then(parsers.parse('"{words}" runs pytest without "{flag}"'))
 def runs_without(repo, words, flag):
     out = _make(repo, words)
