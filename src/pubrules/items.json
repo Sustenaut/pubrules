@@ -251,7 +251,7 @@
     "cli": {
       "behaviour": "b8eb0b0a12aef46d489e60e5f7e25cd12f10796d3fa87c547dd2b0c72a2e8e58",
       "contract": null,
-      "implementation": "8e2bc653c411754174b9e04da4c22afb8a2ad476d44a672d6cc1941e1d2ac22b",
+      "implementation": "5737ba92ddc46d3642d65cb7c93f4d4464ade55b1132f62f2daa2ec83c8b90a4",
       "interface": "d564b20ebc8fbb07c2b5b3a313cd744b0db71bd9fbaf93877c0f0a9c96c142ae",
       "rules": [
         "cli.moved-commands"
@@ -497,7 +497,7 @@
     "label_release": {
       "behaviour": "6b2268f34e34a3e0db0ad51b7c953501f7311e58a0f2b8ee36dadbcbd2d6bff0",
       "contract": null,
-      "implementation": "e9e17cfcd78b05f9b94ea541ad0e72635774d32fd103ce8bc2c417e942bea0f4",
+      "implementation": "a74f1256c4cda87c4edd703275c2c1c914056ee4cd37dce7022292c14914e763",
       "interface": "bfeaa5d823ca794ecd7380d40e94d1300cd8ff9b3df67c780ac4d7d1e7365421",
       "rules": [
         "label_release.engine-decides",
@@ -724,16 +724,16 @@
       ]
     },
     "release_wave": {
-      "behaviour": "a7e4db4308bd1071cb90f8e8f93f38610667c1e6e876a52bf734d9337fb6f51a",
+      "behaviour": "080c2d205fe11acdd188032f609a49492afe78dad9ca1858dd429d68a3168a37",
       "contract": null,
-      "implementation": "5d96b5ea5c00d93a893924eb2534e0fcf3945bc77afae6ecc9404e969b2a6019",
-      "interface": "5c85cb676e4be3abe15c7ebfd9b292dd026ad482b7889dfa670f218e03b26e60",
+      "implementation": "1c7559c1db8daa5d08261d8393145f60f528b73d5d3dd95ddf8d89b3a305ac39",
+      "interface": "bf1891257228d662a1a95f67df50d667786b418a46bad65a3ee4ec5123c20f78",
       "rules": [
         "release_wave.approved",
         "release_wave.cut-leg",
         "release_wave.published"
       ],
-      "source": "63d9530ad229ed1b1801d28076ce2a6484e3176682bd6752912309f4bda131fc",
+      "source": "ead44cf5c4797cead0dd070ef7d82835c1c61a2fd62e47af1f83befff2c9d8f8",
       "tests": [],
       "third_party": [],
       "tier": 2,

@@ -194,6 +194,9 @@ CONFIGS = {  # what each configuration in the scenarios is: release.json's manif
                                            {"wheel": {"pypi": False}}),
     "Rust, published to crates.io": ({"kind": "cargo-package", "path": "Cargo.toml"}, "[package]\nname = \"{name}\"\n",
                                      {"kind": "rust", "crates": {"crates_io": True}}),
+    "Rust, with the .crate on the GitHub release only": ({"kind": "cargo-package", "path": "Cargo.toml"},
+                                                         "[package]\nname = \"{name}\"\n",
+                                                         {"kind": "rust", "crates": {"crates_io": False}}),
     "Rust, with no crates block": ({"kind": "cargo-package", "path": "Cargo.toml"}, "[package]\nname = \"{name}\"\n",
                                    {"kind": "rust"}),
     "Python, with no wheel block and no wheel.yml": ({"kind": "pyproject", "path": "pyproject.toml"},
@@ -240,7 +243,9 @@ def out_on(stage, package, version, places, late):
     places = [p.strip() for p in places.split(",")]
     stage.lookups[f"https://api.github.com/repos/Sustenaut/{package}/git/ref/tags/{tag}"] = [404, 200] if late else [200]
     norm = re.sub(r"[-_.]+", "_", name).lower()
-    assets = [{"name": f"{name}-{version}.crate"}, {"name": f"{norm}-{version}-py3-none-any.whl"}, "odd"]
+    crate = "cargo" in stage.files.get(f"https://raw.githubusercontent.com/Sustenaut/{package}/{tag}/release.json", "")
+    assets = [{"name": f"{name}-{version}.crate"} if crate else
+              {"name": f"{norm}-{version}-py3-none-any.whl"}, "odd"]
     stage.files[f"https://api.github.com/repos/Sustenaut/{package}/releases/tags/{tag}"] = json.dumps(
         {"assets": assets if "github-release" in places else []})
     if "pypi" in places:

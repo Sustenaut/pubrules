@@ -135,9 +135,9 @@ def _json(read: Read, url: str) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
-def destinations(read: Read, repository: str, tag: str) -> tuple[list[str], str]:
+def destinations(read: Read, repository: str, tag: str) -> tuple[list[str], str, str]:
     """Where the release at `tag` must appear, from its configuration at that tag, and the name
-    it is published under there. The tag always; then what pubrules.json's blocks publish:
+    it is published under there, and the manifest's kind. The tag always; then what pubrules.json's blocks publish:
     a `wheel` block puts the wheel on the GitHub release (wheel.yml), and on PyPI too with
     `"pypi": true`; a `crates` block puts the .crate on the GitHub release (crates.yml), and
     on crates.io too with `"crates_io": true`. An npm package is installed from its tag. The
@@ -149,21 +149,21 @@ def destinations(read: Read, repository: str, tag: str) -> tuple[list[str], str]
     section = SECTIONS.get(manifest.get("kind")) if isinstance(manifest, dict) else None
     path = manifest.get("path") if section else None
     if not (isinstance(path, str) and ".." not in path):
-        return ["tag"], ""
+        return ["tag"], "", ""
     try:
         name = tomllib.loads(read(base + path) or "").get(section, {}).get("name")
     except (ValueError, AttributeError):
         name = None
     if not (isinstance(name, str) and name):
-        return ["tag"], ""
+        return ["tag"], "", ""
     if section == "project":
         block, registry = wheel_block(config, read(base + WHEEL_PATH)), "pypi"
     else:
         block, registry = config.get("crates"), "crates"
     if not isinstance(block, dict):
-        return ["tag"], name
+        return ["tag"], name, section
     upload = block.get("pypi" if registry == "pypi" else "crates_io") is True
-    return ["tag", "github-release", *([registry] if upload else [])], name
+    return ["tag", "github-release", *([registry] if upload else [])], name, section
 
 
 def wheel_block(config: dict[str, Any], workflow: str | None) -> dict[str, Any] | None:
@@ -176,12 +176,12 @@ def wheel_block(config: dict[str, Any], workflow: str | None) -> dict[str, Any] 
     return None if workflow is None else {"pypi": wheel.own(workflow)["pypi"]}
 
 
-def asset(name: str, version: str, registry: str) -> re.Pattern[str]:
-    """The GitHub release asset wheel.yml or crates.yml attaches for a version: the wheel,
-    under its normalised name, or the .crate."""
-    if registry == "crates":
+def asset(name: str, version: str, section: str) -> re.Pattern[str]:
+    """The GitHub release asset wheel.yml or crates.yml attaches for a version: the wheel of a
+    Python package (pyproject's `project`), under its normalised name, or the .crate."""
+    if section == "package":
         return re.compile(re.escape(f"{name}-{version}.crate"))
-    norm = re.sub(r"[-_.]+", "_", name).lower()  # PEP 427: pg-backup's wheel is pg_backup-0.4.3-...
+    norm = re.sub(r"[-_.]+", "_", name).lower()  # PEP 427: a-b's wheel is a_b-0.4.3-...
     return re.compile(re.escape(f"{norm}-{version.replace('-', '_')}-") + r".+\.whl")
 
 
@@ -193,14 +193,14 @@ def found(lookup: Lookup, repository: str, package: str, version: str,
     api = f"https://api.github.com/repos/{repository}"
     if lookup(f"{api}/git/ref/tags/{urllib.parse.quote(tag)}") != 200:
         return {"repository": repository, "tag": tag, "registry": "none", "found": False}
-    where, name = destinations(read, repository, tag)
-    registry = "crates" if "crates" in where else "pypi"
+    where, name, kind = destinations(read, repository, tag)
     missing = []
     for place in where[1:]:
         if place == "github-release":
             assets = _json(read, f"{api}/releases/tags/{urllib.parse.quote(tag)}").get("assets")
             names = [a.get("name") for a in assets if isinstance(a, dict)] if isinstance(assets, list) else []
-            ok = any(isinstance(n, str) and asset(name, version, registry).fullmatch(n) for n in names)
+            wanted = asset(name, version, kind)
+            ok = any(isinstance(n, str) and wanted.fullmatch(n) for n in names)
         elif place == "pypi":
             ok = lookup(f"https://pypi.org/pypi/{urllib.parse.quote(name)}/{quoted}/json") == 200
         else:
