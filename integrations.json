@@ -97,6 +97,8 @@
         "src/pubrules/protect.py",
         "src/pubrules/release_wave.py",
         "src/pubrules/releases.py",
+        "src/pubrules/tools.json",
+        "src/pubrules/tools.py",
         "src/pubrules/wheel.py"
       ],
       "mode": "required"
