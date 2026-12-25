@@ -4,7 +4,8 @@ Local tools read secrets from `.env`: with-secrets reads its Bitwarden token
 there. A repository that doesn't ignore it is one `git add -A` from committing
 that token. `.venv` is the local environment, and pubrel's prepare links the
 checkout's into its worktree: `.venv/` matches only a directory, so a link
-went into a release commit. The rest of .gitignore is the repository's own,
+went into a release commit. A suite writes `coverage/` and `.coverage`: where git
+sees them, `make retest` takes the run's own files for changes. The rest of .gitignore is the repository's own,
 so `sync` only mends what is missing, and `sync --check` fails while anything
 is: a pattern that matches the name only as a directory (`/.venv/`) loses its
 slash where it stands, and a name no line covers is appended.
@@ -20,7 +21,12 @@ GITIGNORE = ".gitignore"
 REQUIRED = {
     ".env": "Local secrets, such as the Bitwarden token ./with-secrets reads: never committed.",
     ".venv": "The local environment, a directory or a link (pubrel prepare links it into its worktree).",
+    "coverage": "What the suite's runs write (make functional, links, coverage).",
+    ".coverage": "Python's coverage, run by hand.",
 }
+DIRECTORIES = {"coverage"}  # never a link, so a pattern for directories will do
+# As sync adds it, where the name alone would ignore more: a package may be called coverage.
+ADDED = {"coverage": "/coverage/"}
 
 
 def ignores(text: str, name: str) -> bool:
@@ -34,7 +40,9 @@ def ignores(text: str, name: str) -> bool:
         negated = line.startswith("!")
         pattern = line[1:] if negated else line
         if pattern.endswith("/"):  # only directories
-            continue
+            if name not in DIRECTORIES:
+                continue
+            pattern = pattern.rstrip("/")
         pattern = pattern.removeprefix("**/").removeprefix("/")
         if fnmatchcase(name, pattern):
             out = not negated
@@ -81,7 +89,7 @@ def heal(root: Path) -> list[str]:
         appended = [name for name in added if not ignores(text, name)]
         if appended and text:
             text += "\n"
-        text += "".join(f"# {REQUIRED[name]}\n{name}\n" for name in appended)
+        text += "".join(f"# {REQUIRED[name]}\n{ADDED.get(name, name)}\n" for name in appended)
         path.write_text(text, encoding="utf-8")
     return added
 

@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "Every repository ignores coverage/ and .coverage, which its suites write: `pubrules sync` adds them to .gitignore, and `sync --check` fails while either is missing"
+}
