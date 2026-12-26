@@ -61,7 +61,8 @@ retest: ## Run the tests of what changed since `make links`
 check: standard-check rules ## Everything CI runs
 
 models: .venv/bin/pubrules models/node_modules/.package-lock.json $(APALACHE)/apalache/lib/apalache.jar ## Search the Quint models in models/ (needs Node and Java)
-	cd models && python -m pytest -q -n 4
+	@# A search calls nothing outside, so this suite needs none of the data repository's cassettes.
+	cd models && PUBTEST_CASSETTES=0 python -m pytest -q -n 4
 
 models/node_modules/.package-lock.json: models/package-lock.json
 	cd models && npm ci --ignore-scripts --no-audit --no-fund
