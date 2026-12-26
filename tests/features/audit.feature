@@ -58,6 +58,9 @@ Feature: A release cites a current quality audit
     Then it succeeds
     And it prints the sha256 of the standard pubrules ships
 
+  @rule:audit.on-main
+  Rule: A release is refused unless the commit its audit judged is found from HEAD
+
   Scenario: An audit whose pull request landed by a merge commit is current
     Given an audit of "demo" "0.2.0" naming a commit of a branch that main took by a merge commit
     When I run pubrules "audit" "--check" "demo" "0.2.0"

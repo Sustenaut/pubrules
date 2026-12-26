@@ -789,6 +789,10 @@ again only the rules whose words changed. A report `prepare` wrote ends in a sco
 judged rules depends on changed after the commit it audited, and names the
 rule and the file.
 
+[models/](models/README.md) has a model of an audit's way to a release, and searches
+it in every order of its steps: that a release names a commit found on main, and that a
+moved version pin refuses none.
+
 ### Preparing the report
 
 ```sh
@@ -1625,6 +1629,7 @@ Every action these workflows use, pubrel's release workflow included, is pinned 
 ```sh
 make venv     # hash-locked environment, this checkout installed editable
 make check    # standard.json current, then the Gherkin suite
+make models   # search the Quint model in models/ (needs Node and Java)
 ```
 
 The suite drives the plugin through pytest's `pytester`. Each scenario
