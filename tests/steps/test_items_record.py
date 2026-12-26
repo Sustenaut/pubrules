@@ -108,9 +108,11 @@ def index(tmp_path, env, name, version, same, newer):
 def own_source(repo, name, seen):
     path = repo / "pyproject.toml"
     path.write_text(path.read_text().replace('name = "demo"', 'name = "pubdep"'))
-    (repo / "src").mkdir()
-    (repo / "src" / "pubdep_stand_in.py").write_text(
-        STAND_IN.replace(f'importlib.metadata.version("{name}")', repr(seen)))
+    package = repo / "src" / "pubdep"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("")
+    (package / "__main__.py").write_text(
+        STAND_IN.replace(f'importlib.metadata.version("{name}")', repr(seen)) + "\nmain()\n")
 
 
 @then(parsers.parse('the source tree\'s pubdep wrote the record, with "{name}" as "{seen}"'))

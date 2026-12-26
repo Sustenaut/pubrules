@@ -7,7 +7,7 @@ Feature: A package that keeps an items record has it checked
   pubdep.
 
   @rule:repository.items-check
-  Rule: A package with an items record pins the pubdep that checks it
+  Rule: A package with an items record pins the pubdep that checks it, unless it is pubdep, whose source tree does
 
   Scenario: A [tool.pubdep] table brings the pubdep that checks the record
     Given a Python repository that does not lint
@@ -21,6 +21,17 @@ Feature: A package that keeps an items record has it checked
     When I run pubrules "sync"
     Then it succeeds
     And tests/requirements-pubrules.txt names no pubdep
+
+  Scenario: pubdep's own repository pins no released pubdep, since its source tree checks the record
+    Given a Python repository that does not lint
+    And its pyproject.toml has a [tool.pubdep] table
+    And the package is pubdep itself, whose source records "demo" as "seen by the source tree"
+    And a lock that pins this pubrules and no pubdep
+    When I run pubrules "sync"
+    Then it succeeds
+    And tests/requirements-pubrules.txt names no pubdep
+    When I run pubrules "sync" "--check"
+    Then stderr does not mention "does not pin pubdep"
 
   Scenario: A lock without the pinned pubdep fails the check until pubrules lock
     Given a Python repository that does not lint
@@ -79,7 +90,6 @@ Feature: A package that keeps an items record has it checked
     And a file "tests/requirements.txt" holding:
       """
       demo==1.0
-      pubdep
       """
     When I run pubrules "lock"
     Then it succeeds

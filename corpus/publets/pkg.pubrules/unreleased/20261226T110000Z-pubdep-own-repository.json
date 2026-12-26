@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "pubdep's own repository can move to pubbase 0.3: `pubrules sync` no longer pins a released pubdep there (pubdep 0.1 wants pubbase 0.2, the source tree 0.3, so its lock could not resolve), and `pubrules lock` writes its record with the source tree's pubdep (`python -m pubdep` from src/). pubrules accepts pubbase 0.3, which changed only wording, beside 0.2."
+}
