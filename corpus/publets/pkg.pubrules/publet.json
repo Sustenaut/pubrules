@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.75.1 is released as v0.75.1 from commit cc12a1e5ed7693b070b01d7d27f83508dca35907.",
+      "content": "pubrules 0.75.2 is released as v0.75.2 from commit f9b08850962b89b08f06d5a7af560bb904a381c8.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.75.1",
+            "0.75.2",
             "pubrules --version",
-            "pubrules 0.75.1",
-            "v0.75.1",
-            "cc12a1e5ed7693b070b01d7d27f83508dca35907"
+            "pubrules 0.75.2",
+            "v0.75.2",
+            "f9b08850962b89b08f06d5a7af560bb904a381c8"
           ]
         ]
       },
-      "scope": "the published release v0.75.1 of pubrules",
+      "scope": "the published release v0.75.2 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "cc12a1e5ed7693b070b01d7d27f83508dca35907"
+          "revision": "f9b08850962b89b08f06d5a7af560bb904a381c8"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.75.1 was released on 2026-12-26 from commit cc12a1e5ed7693b070b01d7d27f83508dca35907 with these changes.",
+      "content": "pubrules 0.75.2 was released on 2026-12-26 from commit f9b08850962b89b08f06d5a7af560bb904a381c8 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,25 +57,29 @@
         ],
         "rows": [
           [
-            "added",
-            "`pubrules derived` and `pubrules lock` work with pubdep 0.2, which renamed the item to a cublet: they ask the pubdep beside them whether it has `cublets`, and then make and check cublets.json with `pubdep cublets`, else items.json with `pubdep items` as before. A repository moves when its own pubdep does; the managed make target, AGENTS.md rule and requirement comment follow pubrules' pubdep pin, which moves to 0.2 in a later release."
+            "internal",
+            "A Quint model of the release flow, whose two properties name the audit rules they check"
+          ],
+          [
+            "fixed",
+            "pubdep's own repository can move to pubbase 0.3: `pubrules sync` no longer pins a released pubdep there (pubdep 0.1 wants pubbase 0.2, the source tree 0.3, so its lock could not resolve), and `pubrules lock` writes its record with the source tree's pubdep (`python -m pubdep` from src/). pubrules accepts pubbase 0.3, which changed only wording, beside 0.2."
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.75.1 of pubrules",
+      "scope": "the published release v0.75.2 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "cc12a1e5ed7693b070b01d7d27f83508dca35907"
+          "revision": "f9b08850962b89b08f06d5a7af560bb904a381c8"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrules 0.75.1 passed these security checks before release on 2026-12-26.",
+      "content": "pubrules 0.75.2 passed these security checks before release on 2026-12-26.",
       "data": {
         "columns": [
           {
@@ -107,39 +111,39 @@
             "approval",
             "",
             "",
-            "https://github.com/Sustenaut/release-controlplane/actions/runs/51933811708"
+            "https://github.com/Sustenaut/release-controlplane/actions/runs/51977756723"
           ],
           [
             "approval",
             "approved_plan",
             "",
             "",
-            "6665634428fef547fd0b739dfd5325fca46975f288dd1a398e4ae1d56edf0289"
+            "09289c2a49f487957a07431ba754ea1381423dc8611706741c239079ee094408"
           ],
           [
             "approval",
             "approved_sha",
             "",
             "",
-            "cc12a1e5ed7693b070b01d7d27f83508dca35907"
+            "f9b08850962b89b08f06d5a7af560bb904a381c8"
           ],
           [
             "approval",
             "cut_sha",
             "",
             "",
-            "cc12a1e5ed7693b070b01d7d27f83508dca35907"
+            "f9b08850962b89b08f06d5a7af560bb904a381c8"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.75.1 of pubrules",
+      "scope": "the published release v0.75.2 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "cc12a1e5ed7693b070b01d7d27f83508dca35907"
+          "revision": "f9b08850962b89b08f06d5a7af560bb904a381c8"
         }
       ]
     }
