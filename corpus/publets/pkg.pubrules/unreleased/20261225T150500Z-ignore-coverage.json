@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "Every repository ignores coverage/ and .coverage, which its suites write: `pubrules sync` adds them to .gitignore, and `sync --check` fails while either is missing, so a repository that moves its pubrules pin without a sync goes red until one; the nightly's move syncs too"
-}
