@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "`pubrules derived` and `pubrules lock` work with pubdep 0.2, which renamed the item to a cublet: they ask the pubdep beside them whether it has `cublets`, and then make and check cublets.json with `pubdep cublets`, else items.json with `pubdep items` as before. A repository moves when its own pubdep does; the managed make target, AGENTS.md rule and requirement comment follow pubrules' pubdep pin, which moves to 0.2 in a later release."
+}

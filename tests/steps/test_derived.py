@@ -55,15 +55,22 @@ def pubdep_table(repo, name):
     pubdep(repo, "exit 0")
 
 
-def pubdep(repo, then):
+def pubdep(repo, then, known="items"):
     """A stand-in pubdep in the repository's .venv, which `derived` puts first on PATH:
-    `items --write` writes the record where pubdep would."""
+    `items --write` (`cublets` from pubdep 0.2) writes the record where pubdep would.
+    Another command fails, as argparse's does."""
     bin_ = repo / ".venv" / "bin"
     bin_.mkdir(parents=True, exist_ok=True)
     path = bin_ / "pubdep"
-    path.write_text('#!/bin/sh\nif [ "$2" = --write ]; then for d in src/*/; do echo "{}" > "$d/items.json"; done; '
+    path.write_text(f'#!/bin/sh\n[ "$1" = {known} ] || exit 2\n[ "$2" = --help ] && exit 0\n'
+                    f'if [ "$2" = --write ]; then for d in src/*/; do echo "{{}}" > "$d/{known}.json"; done; '
                     f"exit 0; fi\n{then}\n")
     path.chmod(0o755)
+
+
+@given(parsers.parse('the repository\'s .venv has a pubdep that knows "{known}" and not "{other}"'))
+def newer_pubdep(repo, known, other):
+    pubdep(repo, "exit 0", known)
 
 
 @given("the package it names has no directory")

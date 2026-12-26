@@ -12,6 +12,8 @@ import tomllib
 import urllib.request
 from pathlib import Path
 
+from .pubdep_names import names
+
 LOCK = Path("tests/requirements.lock")
 
 
@@ -147,9 +149,10 @@ def refresh_items(root: Path) -> None:
             return
         own = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8")).get("project", {}).get("name")
         env = {**os.environ, "PYTHONPATH": str(root / "src")} if own == "pubdep" else None
-        done = subprocess.run([str(pubdep), "items", "--write"], cwd=root, env=env, check=False)
+        command = names(pubdep, cwd=root, env=env)[0]
+        done = subprocess.run([str(pubdep), command, "--write"], cwd=root, env=env, check=False)
         if done.returncode != 0:
-            print("pubrules: warning: `pubdep items --write` failed (above), so the items record "
+            print(f"pubrules: warning: `pubdep {command} --write` failed (above), so the record "
                   "stays as it was", file=sys.stderr)
             return
     print(f"wrote the items record again, from {LOCK}")
