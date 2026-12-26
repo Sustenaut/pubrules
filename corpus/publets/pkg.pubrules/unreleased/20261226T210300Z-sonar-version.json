@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "The sonar scan gives SonarQube Cloud the package's version (sonar.projectVersion), so new code means since the last release"
+}

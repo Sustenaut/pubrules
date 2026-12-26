@@ -161,6 +161,77 @@ def gate_silent(world):
     pass
 
 
+@given("the run only reports")
+def report_only(world):
+    world["env"]["REPORT_ONLY"] = "true"
+
+
+@given("the finished analysis fails its gate")
+def finished_failed(world):
+    task(world, '"SUCCESS"', None)
+    gate(world, "ERROR", "new_coverage")
+
+
+@then(parsers.parse('it reported the error "{text}", in the summary too'))
+def reported(ran, text):
+    assert any(line.startswith("::error::") and text in line for line in ran["lines"]), ran
+    assert text in ran["summary"], ran
+
+
+MANIFESTS = {
+    "pyproject.toml": '[build-system]\nversion = "9.9.9"\n[project]\nname = "a"\nversion = "{}"\n[tool.x]\nversion = "8.8.8"\n',
+    "package.json": '{{"name": "a", "version": "{}"}}',
+    "Cargo.toml": '[package]\nname = "a"\nversion = "{}"\n[dependencies.b]\nversion = "7.7.7"\n',
+}
+
+
+@given(parsers.re(r"the repository's (?P<file>pyproject\.toml|package\.json|Cargo\.toml) of version (?P<version>.+)"))
+def manifest(world, file, version):
+    (world["work"] / file).write_text(MANIFESTS[file].format(version))
+
+
+@given(parsers.parse("the repository's Cargo.toml workspace of version {version}"))
+def workspace(world, version):
+    (world["work"] / "Cargo.toml").write_text(
+        f'[package]\nname = "a"\nversion.workspace = true\n[workspace.package] # shared\nversion = "{version}"\n')
+
+
+@given("the repository's release.json naming package.json, beside pyproject.toml")
+def named_manifest(world):
+    manifest(world, "pyproject.toml", "1.2.3")
+    manifest(world, "package.json", "0.4.0")
+    (world["work"] / "release.json").write_text(json.dumps({"manifest": {"kind": "npm", "path": "package.json"}}))
+
+
+@given("the repository's release.json of several packages, beside Cargo.toml")
+def several(world):
+    manifest(world, "Cargo.toml", "2.0.1")
+    (world["work"] / "release.json").write_text(json.dumps({"packages": [{"name": "a"}, {"name": "b"}]}))
+
+
+@given("the repository's pyproject.toml of no version")
+def no_version(world):
+    (world["work"] / "pyproject.toml").write_text('[project]\nname = "a"\ndynamic = ["version"]\n')
+
+
+@when("the version step runs", target_fixture="given_args")
+def version_step(world):
+    work = world["work"]
+    output = work / "output"
+    output.touch()
+    script = next(s for s in steps_of() if s.get("id") == "version")["run"]
+    subprocess.run(["bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "-c", script], check=True, cwd=work,
+                   env={**os.environ, "GITHUB_OUTPUT": str(output)})
+    return output.read_text().strip().removeprefix("args=")
+
+
+@then(parsers.re(r'the scan is given "(?P<args>.*)"'))
+def scan_given(given_args, args):
+    assert given_args == args
+    scan_step = next(s for s in steps_of() if s.get("id") == "scan")
+    assert "${{ steps.version.outputs.args }}" in scan_step["with"]["args"]
+
+
 @when("the gate step runs", target_fixture="ran")
 def run(world):
     work = world["work"]
