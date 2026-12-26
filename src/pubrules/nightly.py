@@ -456,10 +456,11 @@ def pypi_latest(name: str, mirror: str = "") -> str | None:
     return max(found, key=release_key)
 
 
-def names_by_release(root: Path, skip: set[str], changes: list[str]) -> list[Path]:
+def names_by_release(root: Path, changes: list[str]) -> list[Path]:
     """Each pub* package a requirements file pins by name (NAME_PIN) moved to
-    its newest release on PyPI, when that is newer. The moves said in
-    `changes`; the files moved returned. One whose newest release cannot be
+    its newest release on PyPI, when that is newer; pubrules itself to this
+    release, the one sync writes in tests/requirements-pubrules.txt, so that
+    one lock can hold both. The moves said in `changes`; the files moved returned. One whose newest release cannot be
     read, or is not newer, stays."""
     path = root / "pubrules.json"
     config = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
@@ -467,9 +468,8 @@ def names_by_release(root: Path, skip: set[str], changes: list[str]) -> list[Pat
     moved_files = []
 
     def move(m: re.Match[str], rel: str) -> str:
-        if m["name"] in skip:
-            return m.group(0)
-        latest = pypi_latest(m["name"], mirror if isinstance(mirror, str) else "")
+        latest = (__version__ if m["name"] == "pubrules"
+                  else pypi_latest(m["name"], mirror if isinstance(mirror, str) else ""))
         if latest is None or release_key(latest) <= release_key(m["version"]):
             return m.group(0)
         changes.append(f"{rel}: {m['name']} {m['version']} -> {latest}")
@@ -802,7 +802,7 @@ def pins(root: Path, pubrel: str, lock: bool = True, held: list[dict] | None = N
     # deploy.providers' wheels too: a hand-written requirement of one keeps up with
     # the providers entry its package's hook moved. pubrules' are sync's to write.
     wheels = wheels_by_release(root, {"pubrules"}, changes)
-    wheels += [p for p in names_by_release(root, {"pubrules"}, changes) if p not in wheels]
+    wheels += [p for p in names_by_release(root, changes) if p not in wheels]
     if (wheels or relock) and lock:
         relocked(root)
         recompile(root, wheels, changes)

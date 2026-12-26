@@ -15,7 +15,7 @@
     "api": {
       "behaviour": null,
       "contract": null,
-      "implementation": "d7e77d941efe3131a3144c439e778d281633f75a23326906b99c195abaa7c266",
+      "implementation": "beb5434cca6ff26b473c6def347c918c5d7b792eba919c0bb1358a4ce26a5aa4",
       "interface": "f3d55f69527ba5d58fd5f7af3d305814aa62614deabfe344d06785f70380b744",
       "source": "899f065bc6c9255220f6e4db46139aee650656928ee13e19055e292720ef2f33",
       "tests": [],
@@ -264,7 +264,7 @@
     "cli": {
       "behaviour": "b8eb0b0a12aef46d489e60e5f7e25cd12f10796d3fa87c547dd2b0c72a2e8e58",
       "contract": null,
-      "implementation": "e1ff090a05678697ef92b473c1b52a557f96c1d2df722b1bb03e32a52059608d",
+      "implementation": "4e7c3ad330d12fb0e26c0ba3e303c351264883a3b8c9830f1625b4be7a15cef8",
       "interface": "d564b20ebc8fbb07c2b5b3a313cd744b0db71bd9fbaf93877c0f0a9c96c142ae",
       "rules": [
         "cli.moved-commands"
@@ -597,10 +597,10 @@
       ]
     },
     "nightly": {
-      "behaviour": "d335661e188003892ead389520453bbb953280892e93c6bc89c17f7d3d201d34",
+      "behaviour": "6a1dc707afc9a58257c5993e513c6da1a9c48ed493a6cad4c96a1fb2ddf08434",
       "contract": null,
-      "implementation": "b211dec451b9e6b5bbd6e5ed1d23cb92cefbc9eb56d798335f74b7fef0bcd49d",
-      "interface": "4b45a97d6414f9e48d109bed490b7c98555af9eb5b788cbb1da1d73e261eaa7b",
+      "implementation": "24d20e5d64b75e12ce0049cd9dfef89c702ad0083d66669d9af3339d9cbc72f3",
+      "interface": "c6face0ee9b59e1464be08992b7b7e045dcefb70356f1cd0dd5b10885da08654",
       "rules": [
         "nightly.actions",
         "nightly.body",
@@ -617,7 +617,7 @@
         "nightly.unaudited-crates",
         "nightly.uv-locks"
       ],
-      "source": "87daf9663006c5f5392cc1def227365546848d89bc3875d2c2c948772966a842",
+      "source": "6c27df501fab3b46b916caff2d2252b54fa913a65498b221829146cff0b7b41a",
       "tests": [],
       "third_party": [],
       "tier": 2,

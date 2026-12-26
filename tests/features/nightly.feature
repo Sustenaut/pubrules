@@ -356,6 +356,17 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     And the file "requirements.in" includes "somelib[extra] @ https://github.com/o/somelib/releases/download/v0.3.0/somelib-0.3.0-py3-none-any.whl#sha256=cd31b2a8814189b5b5ab4372f960b925257992015911516bf5da0a7ec65f29e2"
     And the file "pyproject.toml" includes "/releases/download/v0.3.0/somelib-0.3.0-py3-none-any.whl#sha256=cd31b2a8814189b5b5ab4372f960b925257992015911516bf5da0a7ec65f29e2"
 
+  Scenario Outline: pins moves a repository's own pin of pubrules by name to this pubrules, never back
+    Given a file "requirements.in" holding "pubrules==<pinned>"
+    When I run pubrules "pins" "--no-lock"
+    Then it succeeds
+    And the file "requirements.in" pins <then>
+
+    Examples:
+      | pinned  | then            |
+      | 0.1.0   | this pubrules   |
+      | 999.0.0 | pubrules 999.0.0 |
+
   Scenario: A content repository is governed like any other: pins moves its pubrules and its release wheels
     Given a repository initialised as "content"
     And "o/somelib" releases "v0.3.0"
