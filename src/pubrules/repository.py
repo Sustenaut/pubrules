@@ -18,7 +18,7 @@ from .locking import (
     LOCK,
     REQUIREMENTS,
     _release,
-    records_items,
+    pins_pubdep,
 )
 from .refs import PUBRULES_PIN, owner_of, ref, release_commit, repin, stale_pins
 
@@ -359,7 +359,7 @@ def values(config: dict[str, str], root: Path | None = None, launchers: frozense
            "pypi": mirrors(config).get("pypi", ""),
            "provider_requirements": provider_requirements(wheels), "pubtest": pubtest_requirement(root),
            "ruff": RUFF_REQUIREMENT if lints(config) else "",
-           "pubdep": PUBDEP_REQUIREMENT if root is not None and records_items(root) else ""}
+           "pubdep": PUBDEP_REQUIREMENT if root is not None and pins_pubdep(root) else ""}
     from .providers import PUBDEPLOY as DEPLOYS  # noqa: PLC0415
     from .providers import PUBSEC as SECRETS
     from .providers import pinned
@@ -685,7 +685,7 @@ def sync(root: Path, check: bool) -> int:
     ruff_stale = linted and lock.exists() and not re.search(rf"^ruff=={re.escape(RUFF)}\b",
                                                             lock.read_text(encoding="utf-8"), re.M)
     # The functional job runs the pubdep requirements-pubrules.txt pins, from the lock.
-    pubdep_stale = (records_items(root) and lock.exists()
+    pubdep_stale = (pins_pubdep(root) and lock.exists()
                     and not re.search(rf"^pubdep=={re.escape(PUBDEP)}\b", lock.read_text(encoding="utf-8"), re.M))
     for path in replaced:
         print(f"pubrules: delete {path}: pubrules.json has no deploy block, so it has no needs to check",

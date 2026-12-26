@@ -116,6 +116,23 @@ def records_items(root: Path) -> bool:
     return "pubdep" in tomllib.loads(pyproject.read_text(encoding="utf-8")).get("tool", {})
 
 
+def project_name(root: Path) -> str | None:
+    """The name pyproject.toml gives the package, if it has one."""
+    pyproject = root / "pyproject.toml"
+    if not pyproject.is_file():
+        return None
+    return tomllib.loads(pyproject.read_text(encoding="utf-8")).get("project", {}).get("name")
+
+
+def pins_pubdep(root: Path) -> bool:
+    """Whether tests/requirements-pubrules.txt pins pubdep: where the package
+    keeps an items record, except in pubdep's own repository, where the
+    pubdep that checks the record is the source tree, installed beside the
+    lock, and a released pubdep would pull its own, older dependencies into
+    the lock (pubdep 0.1 wants pubbase 0.2 while the source wants 0.3)."""
+    return records_items(root) and project_name(root) != "pubdep"
+
+
 def refresh_items(root: Path) -> None:
     """The items record written again, from the lock just made, where
     pyproject.toml has a [tool.pubdep] table: an item's implementation id
@@ -124,9 +141,9 @@ def refresh_items(root: Path) -> None:
 
     pubdep runs in a throwaway environment holding exactly the lock: it reads
     the package's own code from the source tree, and the rest from what is
-    installed. In pubdep's own repository the pubdep that runs is the source
-    tree's, not the one the lock has, which may not know a record's newer
-    fields: a dependency its source adds must be in the lock for that to run. A failure is said, not raised:
+    installed. In pubdep's own repository the lock pins no pubdep: the
+    source tree's pubdep runs (`python -m pubdep` from src/) on the lock's
+    other packages, so a dependency its source adds must be in the lock. A failure is said, not raised:
     the lock stands, and the pull request's `pubdep items --check` shows the rest.
     """
     if not records_items(root) or not (root / LOCK).is_file():
@@ -142,15 +159,18 @@ def refresh_items(root: Path) -> None:
             print(f"pubrules: warning: the items record was not written again: {LOCK} did not install; "
                   "run `pubdep items --write` in the locked environment", file=sys.stderr)
             return
-        pubdep = venv / "bin" / "pubdep"
-        if not pubdep.is_file():
-            print(f"pubrules: warning: the items record was not written again: {LOCK} pins no pubdep; "
-                  "run `pubrules sync`, then `pubrules lock`", file=sys.stderr)
-            return
-        own = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8")).get("project", {}).get("name")
-        env = {**os.environ, "PYTHONPATH": str(root / "src")} if own == "pubdep" else None
+        if project_name(root) == "pubdep":
+            # pubdep's own repository: the source tree is the pubdep that runs.
+            pubdep: list[str] = [str(python), "-m", "pubdep"]
+            env = {**os.environ, "PYTHONPATH": str(root / "src")}
+        else:
+            if not (venv / "bin" / "pubdep").is_file():
+                print(f"pubrules: warning: the record was not written again: {LOCK} pins no pubdep; "
+                      "run `pubrules sync`, then `pubrules lock`", file=sys.stderr)
+                return
+            pubdep, env = [str(venv / "bin" / "pubdep")], None
         command, record = names(pubdep, cwd=root, env=env)
-        done = subprocess.run([str(pubdep), command, "--write"], cwd=root, env=env, check=False)
+        done = subprocess.run([*pubdep, command, "--write"], cwd=root, env=env, check=False)
         if done.returncode != 0:
             print(f"pubrules: warning: `pubdep {command} --write` failed (above), so the record "
                   "stays as it was", file=sys.stderr)
