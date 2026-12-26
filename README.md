@@ -1435,6 +1435,10 @@ the lock's hashes:
 "mirror": {"wheels": "https://storage.sustenaut.eu/wheels", "pypi": "https://storage.sustenaut.eu/pypi"}
 ```
 
+The nightly asks PyPI for a package's newest release, and the mirror only when
+PyPI cannot be read: a mirror that holds what the locks pin never has a release
+no lock has moved to yet.
+
 Filling the mirror is the mirror's own job. For storage.sustenaut.eu, an
 hourly workflow in Sustenaut/storage copies every wheel attached to a
 release of Sustenaut's public repositories, and the PyPI files and

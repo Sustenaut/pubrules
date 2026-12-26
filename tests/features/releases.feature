@@ -177,7 +177,14 @@ Feature: Other packages' releases are each repository's own pins
     Then the moves include "tests/requirements.txt: pubtestrules 0.4.0 -> 0.4.5"
     And the file "tests/requirements.txt" includes "pubtestrules==0.4.5"
 
-  Scenario: The nightly takes the newest release from the PyPI mirror where pubrules.json names one
+  Scenario: The nightly takes the newest release from PyPI, though pubrules.json's mirror has not copied it yet
+    Given a repository initialised as "utility"
+    And pubrules.json's PyPI mirror lists "pubtestrules-0.4.0-py3-none-any.whl" and "pubtestrules-0.4.1-py3-none-any.whl"
+    And PyPI's newest release of "pubtestrules" is "0.4.5"
+    When the nightly moves the repository's pins
+    Then the moves include "tests/requirements.txt: pubtestrules 0.4.0 -> 0.4.5"
+
+  Scenario: The nightly takes the newest release from the PyPI mirror when PyPI cannot be read
     Given a repository initialised as "utility"
     And pubrules.json's PyPI mirror lists "pubtestrules-0.4.6-py3-none-any.whl" and "pubtestrules-0.4.10-py3-none-any.whl"
     When the nightly moves the repository's pins
