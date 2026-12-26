@@ -28,11 +28,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-FN = re.compile(r"\s*pub (?:const )?fn (\w+)")
+# What may stand between `pub` and `fn`, as in `pub async fn`.
+QUALIFIERS = r"(?:(?:const|async|unsafe|safe|extern(?: \"[^\"]*\")?) )*"
+FN = re.compile(rf"\s*pub {QUALIFIERS}fn (\w+)")
 TYPE = re.compile(r"\s*pub (?:struct|enum|trait|type) (\w+)")
 IMPL = re.compile(r"\s*impl(?:<[^>]*>)?\s+")
 TRAIT = re.compile(r"[\w:<>, ]+")
-TEST_FN = re.compile(r"\s*(?:pub )?fn (\w+)")
+TEST_FN = re.compile(rf"\s*(?:pub )?{QUALIFIERS}fn (\w+)")
 COVERS = re.compile(r"//\s*covers:\s*(.+)")
 
 
