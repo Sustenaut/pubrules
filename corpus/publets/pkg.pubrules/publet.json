@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.75.0 is released as v0.75.0 from commit 83925d773c60d2d1961afa89d8273aec9a836963.",
+      "content": "pubrules 0.75.1 is released as v0.75.1 from commit cc12a1e5ed7693b070b01d7d27f83508dca35907.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.75.0",
+            "0.75.1",
             "pubrules --version",
-            "pubrules 0.75.0",
-            "v0.75.0",
-            "83925d773c60d2d1961afa89d8273aec9a836963"
+            "pubrules 0.75.1",
+            "v0.75.1",
+            "cc12a1e5ed7693b070b01d7d27f83508dca35907"
           ]
         ]
       },
-      "scope": "the published release v0.75.0 of pubrules",
+      "scope": "the published release v0.75.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "83925d773c60d2d1961afa89d8273aec9a836963"
+          "revision": "cc12a1e5ed7693b070b01d7d27f83508dca35907"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.75.0 was released on 2026-12-26 from commit 83925d773c60d2d1961afa89d8273aec9a836963 with these changes.",
+      "content": "pubrules 0.75.1 was released on 2026-12-26 from commit cc12a1e5ed7693b070b01d7d27f83508dca35907 with these changes.",
       "data": {
         "columns": [
           {
@@ -58,28 +58,24 @@
         "rows": [
           [
             "added",
-            "A Rust package's pubrules.mk has `make links`, `make rules` and `make retest`: the suite traced on programs built with the compiler's coverage, each rule's id held against that run, and the tests of what changed since. They need a pubtestrules later than 0.8.10 and a pubdep later than 0.1.2"
-          ],
-          [
-            "changed",
-            "Every repository ignores coverage/ and .coverage, which its suites write: `pubrules sync` adds them to .gitignore, and `sync --check` fails while either is missing, so a repository that moves its pubrules pin without a sync goes red until one; the nightly's move syncs too"
+            "`pubrules derived` and `pubrules lock` work with pubdep 0.2, which renamed the item to a cublet: they ask the pubdep beside them whether it has `cublets`, and then make and check cublets.json with `pubdep cublets`, else items.json with `pubdep items` as before. A repository moves when its own pubdep does; the managed make target, AGENTS.md rule and requirement comment follow pubrules' pubdep pin, which moves to 0.2 in a later release."
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.75.0 of pubrules",
+      "scope": "the published release v0.75.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "83925d773c60d2d1961afa89d8273aec9a836963"
+          "revision": "cc12a1e5ed7693b070b01d7d27f83508dca35907"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrules 0.75.0 passed these security checks before release on 2026-12-26.",
+      "content": "pubrules 0.75.1 passed these security checks before release on 2026-12-26.",
       "data": {
         "columns": [
           {
@@ -111,39 +107,39 @@
             "approval",
             "",
             "",
-            "https://github.com/Sustenaut/release-controlplane/actions/runs/51913464765"
+            "https://github.com/Sustenaut/release-controlplane/actions/runs/51933811708"
           ],
           [
             "approval",
             "approved_plan",
             "",
             "",
-            "27821deee3a6d16f54f2550fbf3a50f336097674189ee8e2aa07667053dcc639"
+            "6665634428fef547fd0b739dfd5325fca46975f288dd1a398e4ae1d56edf0289"
           ],
           [
             "approval",
             "approved_sha",
             "",
             "",
-            "83925d773c60d2d1961afa89d8273aec9a836963"
+            "cc12a1e5ed7693b070b01d7d27f83508dca35907"
           ],
           [
             "approval",
             "cut_sha",
             "",
             "",
-            "83925d773c60d2d1961afa89d8273aec9a836963"
+            "cc12a1e5ed7693b070b01d7d27f83508dca35907"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.75.0 of pubrules",
+      "scope": "the published release v0.75.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "83925d773c60d2d1961afa89d8273aec9a836963"
+          "revision": "cc12a1e5ed7693b070b01d7d27f83508dca35907"
         }
       ]
     }
