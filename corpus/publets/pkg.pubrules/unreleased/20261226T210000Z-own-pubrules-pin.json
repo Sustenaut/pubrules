@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "`pubrules pins` and the nightly move a repository's own `pubrules==X` in a requirements file to the pubrules they run, so a service that uses pubrules as a library keeps one version of it in its image's lock and its tests'"
+}

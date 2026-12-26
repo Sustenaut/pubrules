@@ -1399,6 +1399,34 @@ own (pubdep's `items --check` does for the items record).
 - `"built": true` waits for pubrel to record each built file's SHA-256 in the release it
   signs: until then a package whose dependents update on item hashes keeps its tracked copy.
 
+## Jobs
+
+A job is one of a repository's own workflows that a person can start: publishing a release
+again, deploying again, running an ingest. The package that does the work declares it once,
+and the repository's settings decide whether it has it. `pubrules jobs` prints a checkout's
+as JSON, and `pubrules.api.repository_jobs` answers for any repository from its pubrules.json
+and the text of its workflows, so a console can offer the jobs of many.
+
+- pubrules declares `publish-wheel` and `publish-crates` where it writes wheel.yml and
+  crates.yml, and `publish-records` where it writes make-public.yml.
+- pubdeploy declares a service's deploys. Any package declares its own through the entry-point group `sustenaut.jobs`: a function
+  of the repository's pubrules.json and of its workflows' texts by path.
+- A repository declares its own in the `jobs` block:
+
+  ```json
+  "jobs": {"ingest": {"workflow": ".github/workflows/run-ingest.yml", "title": "Run the ingest",
+                      "help": "Fetches what is new and builds the tables from it.", "care": "changes",
+                      "inputs": {"from": {"values": "options", "label": "First stage", "words": {"": "Every stage"}}}}}
+  ```
+
+  `care` is `reads` for a job that changes nothing, else `changes`. An input's `values` is
+  `options`, the ones the workflow lists (true and false for a boolean), or `releases`, the
+  versions released already; nobody types one. `sync --check` fails on a block that is wrong,
+  or whose workflow nobody can start with those inputs.
+
+A job is offered only while its workflow is there, starts on `workflow_dispatch`, and requires
+no input that the job does not name. src/pubrules/jobs.py gives a job's whole shape.
+
 ## Locking
 
 `pubrules lock` resolves with pip's own resolver (`pip install --dry-run

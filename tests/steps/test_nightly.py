@@ -666,3 +666,9 @@ def cargo_repository(repo, name, version):
 def workspace_requirement_moves(repo, name, version):
     (repo / "Cargo.toml").write_text(CARGO.format(name=name, version=version))
     assert nightly.commit(repo, "Nightly", [])
+
+
+@then(parsers.re(r'the file "(?P<name>[^"]+)" pins (?P<what>this pubrules|pubrules (?P<version>\S+))$'))
+def pins_pubrules_by_name(repo, name, what, version):
+    from pubrules import __version__  # noqa: PLC0415
+    assert (repo / name).read_text().strip() == f"pubrules=={version or __version__}"

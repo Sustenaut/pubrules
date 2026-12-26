@@ -11,10 +11,10 @@ the repository."""
 from __future__ import annotations
 
 import json
-import shlex
 import subprocess
 
 import pytest
+from conftest import exits
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from pubrules import cli
@@ -63,7 +63,7 @@ class Hook:
         return self.does
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def hooks(monkeypatch):
     """The sustenaut.sync and sustenaut.bump hooks installed: pubdeploy's,
     faked, unless a step changes them."""
@@ -77,11 +77,6 @@ def deployed(repo, **deploy):
     init(repo, "service")
     config = json.loads((repo / "pubrules.json").read_text())
     (repo / "pubrules.json").write_text(json.dumps(config | {"deploy": {"namespace": "example"} | deploy}, indent=2) + "\n")
-
-
-def exits(code):
-    """A command's return, as the program's exit: what pubtest reads."""
-    raise SystemExit(code)
 
 
 # --- the repository -----------------------------------------------------------
@@ -202,12 +197,6 @@ def latest_is(releases, slug, tag):
 
 
 # --- the action ------------------------------------------------------------------
-
-
-@when(parsers.parse('I call pubrules with "{command}"'), target_fixture="result")
-def call(pubtest_ctx, repo, hooks, command):
-    pubtest_ctx.attempt(lambda: exits(cli.main(shlex.split(command))))
-    return pubtest_ctx.outcome
 
 
 @when("I bump the repository", target_fixture="result")

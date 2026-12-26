@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "`pubrules jobs`, `pubrules.api.repository_jobs` and the entry-point group `sustenaut.jobs`: the workflows of a repository that a person can start, declared by the package that does the work (publishing a release to PyPI or crates.io again, copying the public records) or by the repository's own `jobs` block in pubrules.json"
+}

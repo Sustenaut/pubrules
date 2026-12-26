@@ -595,6 +595,9 @@ def sync(root: Path, check: bool) -> int:
     if bad := derived.problems(config.get(derived.BLOCK, {})):
         sys.exit(f"pubrules: {CONFIG}: {'; '.join(bad)}")
     built = [d.path for d in derived.files(root, config) if d.built]
+    from . import jobs  # noqa: PLC0415
+    if bad := jobs.problems(config.get(jobs.BLOCK, {})) or jobs.stopped(config, root):
+        sys.exit(f"pubrules: {CONFIG}: {'; '.join(bad)}")
     if wheel_block is not None:
         wanted.append((wheel.PATH, wheel.render(wheel_block, built)))
     from . import crates  # noqa: PLC0415

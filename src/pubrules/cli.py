@@ -121,7 +121,7 @@ from .repository import (  # noqa: F401
 # to this pubrules (bump, pins, nightly), start one (init, new), or act on
 # other repositories run as whichever pubrules is installed.
 PINNED_COMMANDS = {"sync", "lock", "supply-chain", "doc-coverage", "required", "conform", "gherkin", "audit",
-                   "record", "derived"}
+                   "record", "derived", "jobs"}
 
 
 def wrong_pubrules(root: Path, command: str) -> str | None:
@@ -200,6 +200,8 @@ def main(argv: list[str] | None = None) -> int:
     p = commands.add_parser("sync", help="rewrite, or with --check verify, the managed files")
     p.add_argument("--check", action="store_true")
     commands.add_parser("lock", help="pin tests/requirements.txt with hashes")
+    commands.add_parser("jobs", help="the workflows of this repository that a person can start, as JSON: "
+                        "what a package or the jobs block declares")
     p = commands.add_parser("derived", help="the generated files: make them, check them, or list them")
     mode = p.add_mutually_exclusive_group(required=True)
     mode.add_argument("--write", action="store_true", help="make every generated file")
@@ -322,6 +324,9 @@ def main(argv: list[str] | None = None) -> int:
                    key=not args.no_key, lock=not args.no_lock)
     if args.command == "sync":
         return sync(root, args.check)
+    if args.command == "jobs":
+        from .jobs import run as jobs  # noqa: PLC0415
+        return jobs(root, read_config(root))
     if args.command == "derived":
         from . import derived  # noqa: PLC0415
         config = read_config(root)
