@@ -39,7 +39,7 @@ by `init` and the repository's own from then on. Extensions go in seeded
 files (the Makefile includes `pubrules.mk`, or a Python package's `pubrules-python.mk`; requirements.txt includes
 requirements-pubrules.txt), so nothing managed is ever edited by hand. One
 file is neither: .gitignore is the repository's own, but `init` and `sync`
-add `.env` and `.venv` to it when they're missing (ignores.py), and `sync --check` fails
+add `.env`, `.venv`, `coverage` and `.coverage` to it when they're missing (ignores.py), and `sync --check` fails
 until they have.
 """
 

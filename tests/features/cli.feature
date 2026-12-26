@@ -90,7 +90,7 @@ Feature: Keeping a repository's shared files in step
     And stderr mentions ".gitignore doesn't ignore .env"
     When I run pubrules "sync"
     Then it succeeds
-    And it prints "updated  .gitignore (now ignores .env, .venv)"
+    And it prints "updated  .gitignore (now ignores .env, .venv, coverage, .coverage)"
     And ".gitignore" holds the line "/build/" once
     And ".gitignore" holds the line ".env" once
     And ".gitignore" holds the line ".venv" once
@@ -116,26 +116,38 @@ Feature: Keeping a repository's shared files in step
     Then it succeeds
     And ".gitignore" holds the line ".env" once
 
+  Scenario: What the suites write is ignored too, a package called coverage not
+    Given a repository initialised as "utility"
+    And the .gitignore reads ".env" and ".venv"
+    When I run pubrules "sync" "--check"
+    Then it fails
+    And stderr mentions ".gitignore doesn't ignore coverage. What the suite's runs write"
+    When I run pubrules "sync"
+    Then ".gitignore" holds the line "/coverage/" once
+    And ".gitignore" holds the line ".coverage" once
+    When I run pubrules "sync" "--check"
+    Then it succeeds
+
   Scenario: A .venv/ that matches only the directory fails the check, and sync drops its slash where it stands
     Given a repository initialised as "utility"
-    And the .gitignore reads "/.env" and "/.venv/" and "/build/"
+    And the .gitignore reads "coverage/" and ".coverage" and "/.env" and "/.venv/" and "/build/"
     When I run pubrules "sync" "--check"
     Then it fails
     And stderr mentions ".gitignore doesn't ignore .venv. The local environment, a directory or a link"
     When I run pubrules "sync"
     Then it succeeds
     And it prints "updated  .gitignore (now ignores .venv)"
-    And ".gitignore" reads "/.env" and "/.venv" and "/build/"
+    And ".gitignore" reads "coverage/" and ".coverage" and "/.env" and "/.venv" and "/build/"
     And ".gitignore" ignores .venv as a directory and as a link
     When I run pubrules "sync" "--check"
     Then it succeeds
 
   Scenario Outline: Every line that ignores .venv only as a directory loses its slash, and nothing is appended
     Given a repository initialised as "utility"
-    And the .gitignore reads <lines>
+    And the .gitignore reads "coverage/" and ".coverage" and <lines>
     When I run pubrules "sync"
     Then it succeeds
-    And ".gitignore" reads <mended>
+    And ".gitignore" reads "coverage/" and ".coverage" and <mended>
 
     Examples:
       | lines                           | mended                        |
@@ -145,10 +157,10 @@ Feature: Keeping a repository's shared files in step
 
   Scenario Outline: A wildcard that matches .venv only as a directory is left as it is, and .venv is appended
     Given a repository initialised as "utility"
-    And the .gitignore reads <lines>
+    And the .gitignore reads "coverage/" and ".coverage" and <lines>
     When I run pubrules "sync"
     Then it succeeds
-    And ".gitignore" reads <lines> and "" and "# The local environment, a directory or a link (pubrel prepare links it into its worktree)." and ".venv"
+    And ".gitignore" reads "coverage/" and ".coverage" and <lines> and "" and "# The local environment, a directory or a link (pubrel prepare links it into its worktree)." and ".venv"
     And ".gitignore" ignores .venv as a directory and as a link
 
     Examples:
@@ -159,14 +171,14 @@ Feature: Keeping a repository's shared files in step
 
   Scenario: A .venv that a later ! takes back is appended again, under its comment
     Given a repository initialised as "utility"
-    And the .gitignore reads ".env" and ".venv/" and "!.venv"
+    And the .gitignore reads "coverage/" and ".coverage" and ".env" and ".venv/" and "!.venv"
     When I run pubrules "sync"
     Then it succeeds
     And ".gitignore" ignores .venv as a directory and as a link
 
   Scenario Outline: A pattern that covers .env counts, and a later ! takes it back
     Given a repository initialised as "utility"
-    And the .gitignore reads <lines> and ".venv"
+    And the .gitignore reads "coverage/" and ".coverage" and <lines> and ".venv"
     When I run pubrules "sync" "--check"
     Then it <result>
 
