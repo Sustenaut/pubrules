@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "A Rust package's pubrules.mk has `make links`, `make rules` and `make retest`: the suite traced on programs built with the compiler's coverage, each rule's id held against that run, and the tests of what changed since. They need a pubtestrules later than 0.8.10 and a pubdep later than 0.1.2"
-}

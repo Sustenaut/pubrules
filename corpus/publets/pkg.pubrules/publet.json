@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.74.2 is released as v0.74.2 from commit b30fb89f7a09c7bb9b7a2fa91b74afff4a02753b.",
+      "content": "pubrules 0.75.0 is released as v0.75.0 from commit 83925d773c60d2d1961afa89d8273aec9a836963.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.74.2",
+            "0.75.0",
             "pubrules --version",
-            "pubrules 0.74.2",
-            "v0.74.2",
-            "b30fb89f7a09c7bb9b7a2fa91b74afff4a02753b"
+            "pubrules 0.75.0",
+            "v0.75.0",
+            "83925d773c60d2d1961afa89d8273aec9a836963"
           ]
         ]
       },
-      "scope": "the published release v0.74.2 of pubrules",
+      "scope": "the published release v0.75.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "b30fb89f7a09c7bb9b7a2fa91b74afff4a02753b"
+          "revision": "83925d773c60d2d1961afa89d8273aec9a836963"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.74.2 was released on 2026-12-25 from commit b30fb89f7a09c7bb9b7a2fa91b74afff4a02753b with these changes.",
+      "content": "pubrules 0.75.0 was released on 2026-12-26 from commit 83925d773c60d2d1961afa89d8273aec9a836963 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,25 +57,29 @@
         ],
         "rows": [
           [
-            "fixed",
-            "release-wave.yml's done job waits for each release exactly where its configuration at the tag publishes it, and nowhere else: the tag; the GitHub release's wheel or .crate when pubrules.json has a wheel or crates block (asked of GitHub's releases API); PyPI when the wheel block's pypi is true; crates.io when the crates block's crates_io is true, under the manifest's name. It no longer guesses PyPI, then crates.io, and 0.74.1's npm special case is gone (npm now has no block, so only its tag is waited for), so a wheel only on the GitHub release (observability) no longer holds the done job to its deadline. The summary names the places, such as \"on tag, github-release, pypi\"."
+            "added",
+            "A Rust package's pubrules.mk has `make links`, `make rules` and `make retest`: the suite traced on programs built with the compiler's coverage, each rule's id held against that run, and the tests of what changed since. They need a pubtestrules later than 0.8.10 and a pubdep later than 0.1.2"
+          ],
+          [
+            "changed",
+            "Every repository ignores coverage/ and .coverage, which its suites write: `pubrules sync` adds them to .gitignore, and `sync --check` fails while either is missing, so a repository that moves its pubrules pin without a sync goes red until one; the nightly's move syncs too"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.74.2 of pubrules",
+      "scope": "the published release v0.75.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "b30fb89f7a09c7bb9b7a2fa91b74afff4a02753b"
+          "revision": "83925d773c60d2d1961afa89d8273aec9a836963"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrules 0.74.2 passed these security checks before release on 2026-12-25.",
+      "content": "pubrules 0.75.0 passed these security checks before release on 2026-12-26.",
       "data": {
         "columns": [
           {
@@ -107,44 +111,44 @@
             "approval",
             "",
             "",
-            "https://github.com/Sustenaut/pubrules/actions/runs/51801789732"
+            "https://github.com/Sustenaut/release-controlplane/actions/runs/51913464765"
           ],
           [
             "approval",
             "approved_plan",
             "",
             "",
-            "67affe604d1f5f7a0ab34832da8bedac47df9d1c86db01e88590fd006d575774"
+            "27821deee3a6d16f54f2550fbf3a50f336097674189ee8e2aa07667053dcc639"
           ],
           [
             "approval",
             "approved_sha",
             "",
             "",
-            "b30fb89f7a09c7bb9b7a2fa91b74afff4a02753b"
+            "83925d773c60d2d1961afa89d8273aec9a836963"
           ],
           [
             "approval",
             "cut_sha",
             "",
             "",
-            "b30fb89f7a09c7bb9b7a2fa91b74afff4a02753b"
+            "83925d773c60d2d1961afa89d8273aec9a836963"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.74.2 of pubrules",
+      "scope": "the published release v0.75.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "b30fb89f7a09c7bb9b7a2fa91b74afff4a02753b"
+          "revision": "83925d773c60d2d1961afa89d8273aec9a836963"
         }
       ]
     }
   },
-  "created": "2026-12-25T00:00:00Z",
+  "created": "2026-12-26T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
