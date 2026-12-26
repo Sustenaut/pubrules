@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "`pubrules doc-coverage` counts a public function declared `async`, `unsafe` or `extern`, and a test that is an async function: it passed over them, so one without an example was not reported and TESTING.md left it out"
+}
