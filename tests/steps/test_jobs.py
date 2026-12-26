@@ -23,6 +23,7 @@ CHANGES = {
     'without the input "version"': lambda text: text.replace("version: {", "release: {", 1),
     "with another input that must be given":
         lambda text: text.replace("    inputs:\n", "    inputs:\n      why: { required: true, type: string }\n", 1),
+    "with its version a number": lambda text: text.replace("type: string", "type: number", 1),
     "not YAML": lambda text: text + "\n}{",
 }
 
@@ -134,6 +135,12 @@ def fails(hooks, name, message):
 @given(parsers.parse('the package "{name}" declares a job with no question'))
 def no_question(hooks, name):
     hooks.append(Hook(name, lambda config, workflows: [{k: v for k, v in jobs.WHEEL.items() if k != "question"}]))
+
+
+@given(parsers.parse('the package "{name}" declares a job whose question names "{what}"'))
+def names_another(hooks, name, what):
+    question = jobs.WHEEL["question"] | {"note": f"It is {what}."}
+    hooks.append(Hook(name, lambda config, workflows: [jobs.WHEEL | {"question": question}]))
 
 
 @given(parsers.parse('the package "{name}" declares pubrules\' "publish-wheel" too'))

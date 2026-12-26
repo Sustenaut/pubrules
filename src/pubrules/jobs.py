@@ -23,6 +23,8 @@ data:
   `options` (the ones the workflow lists, or true and false for a boolean), or `main` (the
   commit main is at, shown and never sent). `words` may name an option: {"": "Every stage"}.
   Nothing is free text.
+- `question`: its texts may name {repository}, {about} and the job's own inputs, such as
+  {version}, and nothing else in braces.
 
 pubrules' own are here: publishing a release again (wheel.yml, crates.yml), copying the public
 records (make-public.yml), and the ones a repository declares in pubrules.json's `jobs` block:
@@ -31,7 +33,8 @@ records (make-public.yml), and the ones a repository declares in pubrules.json's
                         "help": "...", "care": "changes", "inputs": {"from": {"values": "options", "label": "From"}}}}
 
 `offered` asks every hook, and keeps a job only where its workflow is there and a person can
-start it with the inputs the job names. `pubrules jobs` prints a checkout's.
+start it with the inputs the job names; of two jobs with the same id and part, the first stands,
+and the other is said. `pubrules jobs` prints a checkout's.
 """
 
 from __future__ import annotations
@@ -148,6 +151,11 @@ def problems(given: Any) -> list[str]:
     return out
 
 
+def _named(question: dict[str, Any]) -> set[str]:
+    """What a question's texts name in braces."""
+    return set(re.findall(r"\{([^{}]*)\}", " ".join([question["title"], question["note"], *question["lines"]])))
+
+
 def _is_job(job: Any) -> bool:
     """Whether a hook's answer has the shape of a job."""
     question = job.get("question") if isinstance(job, dict) else None
@@ -155,7 +163,8 @@ def _is_job(job: Any) -> bool:
             and ID.fullmatch(job["id"]) is not None and job["care"] in CARES
             and WORKFLOW.fullmatch(job["workflow"]) is not None and _texts(job["words"])
             and not _input_problems(job["inputs"]) and set(question) == QUESTION and _texts(question["lines"])
-            and all(isinstance(question[k], str) for k in QUESTION - {"lines"}))
+            and all(isinstance(question[k], str) for k in QUESTION - {"lines"})
+            and _named(question) <= {"repository", "about", *job["inputs"]})
 
 
 def dispatched(text: str) -> dict[str, dict[str, Any]] | None:
@@ -202,6 +211,8 @@ def _asked(job: dict[str, Any], workflow: str | None) -> list[dict[str, Any]] | 
     for name, asked in job["inputs"].items():
         options = _options(taken[name]) if asked["values"] == "options" else []
         if asked["values"] == "options" and not options:
+            return None
+        if asked["values"] == "releases" and taken[name].get("type", "string") != "string":
             return None
         words = asked.get("words", {})
         out.append({"name": name, "label": asked["label"], "help": asked.get("help", ""), "values": asked["values"],

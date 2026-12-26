@@ -35,6 +35,7 @@ Feature: The jobs a person can start for a repository
       | not started by hand                      |
       | without the input "version"              |
       | with another input that must be given    |
+      | with its version a number                |
       | not YAML                                 |
 
   Scenario: The choices are the ones the workflow lists, and it starts where GitHub's form does
@@ -81,13 +82,18 @@ Feature: The jobs a person can start for a repository
     And stderr mentions "pubrules: the sustenaut.jobs hook ships failed (ValueError)"
     And no secret appears in what it produced
 
-  Scenario: A job in another shape is left out and said
+  Scenario Outline: A job in another shape is left out and said
     Given its workflow "wheel.yml" is the one pubrules writes
-    And the package "ships" declares a job with no question
+    And the package "ships" declares a job <in another shape>
     When I call pubrules with "jobs"
     Then the exit code is 1
     And the jobs are "publish-wheel"
     And stderr mentions "the sustenaut.jobs hook ships gave a job in another shape"
+
+    Examples:
+      | in another shape                 |
+      | with no question                 |
+      | whose question names "{secret}"  |
 
   Scenario: A job another package has already is left out and said
     Given its workflow "wheel.yml" is the one pubrules writes
