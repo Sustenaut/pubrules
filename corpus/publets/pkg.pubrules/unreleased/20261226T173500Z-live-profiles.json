@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "`make links` links what a Rust program ran before a test killed it, as a suite does a server, from pubtestrules 0.8.13; an older one leaves such a program unlinked, as before"
-}
