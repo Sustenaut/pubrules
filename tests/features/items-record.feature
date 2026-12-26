@@ -52,8 +52,24 @@ Feature: A package that keeps an items record has it checked
       """
     When I run pubrules "lock"
     Then it succeeds
-    And it prints "wrote the items record again"
+    And it prints "wrote the record again"
     And pubdep wrote the record, with "demo" 1.0 installed beside it
+
+  Scenario: lock writes the cublets record with a pubdep from 0.2, which renamed the item to a cublet
+    pubdep 0.2 has `cublets` and cublets.json and no `items`; pubrules asks the
+    pubdep the lock installed which names it uses.
+    Given a Python repository that does not lint
+    And its pyproject.toml has a [tool.pubdep] table
+    And an index holding "demo" 1.0 and a pubdep 0.2 that records the "demo" it finds installed
+    And a file "tests/requirements.txt" holding:
+      """
+      demo==1.0
+      pubdep
+      """
+    When I run pubrules "lock"
+    Then it succeeds
+    And it prints "wrote the record again"
+    And pubdep 0.2 wrote its cublets record, with "demo" 1.0 installed beside it
 
   Scenario: In pubdep's own repository lock writes the record with the source tree's pubdep
     Given a Python repository that does not lint

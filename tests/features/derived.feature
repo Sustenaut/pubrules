@@ -18,6 +18,13 @@ Feature: Generated files, committed or built
     And it lists "src/demo/items.json" made by "pubdep items --write", checked by "pubdep items --check", committed
     And it lists "gen.txt" made by "python3 make.py", committed
 
+  Scenario: With a pubdep from 0.2 the record is cublets.json, made by `pubdep cublets`
+    Given its pyproject.toml has a [tool.pubdep] table for the package "demo"
+    And the repository's .venv has a pubdep that knows "cublets" and not "items"
+    When I run pubrules "derived" "--list"
+    Then it succeeds
+    And it lists "src/demo/cublets.json" made by "pubdep cublets --write", checked by "pubdep cublets --check", committed
+
   Scenario: A [tool.pubdep] table naming no package that is there gives no items record
     Given its pyproject.toml has a [tool.pubdep] table for the package "demo"
     And the package it names has no directory
