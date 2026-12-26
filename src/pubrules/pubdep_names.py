@@ -17,11 +17,13 @@ CUBLETS = ("cublets", "cublets.json")
 ITEMS = ("items", "items.json")
 
 
-def names(pubdep: str | Path, *, cwd: Path, env: dict[str, str] | None = None) -> tuple[str, str]:
-    """(command, record file name) of the pubdep that `pubdep` runs. A pubdep that
-    can't be started is taken as a current one, so its own error says why."""
+def names(pubdep: str | Path | list[str], *, cwd: Path, env: dict[str, str] | None = None) -> tuple[str, str]:
+    """(command, record file name) of the pubdep that `pubdep` runs: a program,
+    or the words that start one (`python -m pubdep`). A pubdep that can't be
+    started is taken as a current one, so its own error says why."""
+    argv = list(pubdep) if isinstance(pubdep, list) else [str(pubdep)]
     try:
-        done = subprocess.run([str(pubdep), CUBLETS[0], "--help"], cwd=cwd, env=env,
+        done = subprocess.run([*argv, CUBLETS[0], "--help"], cwd=cwd, env=env,
                               capture_output=True, check=False)
     except OSError:
         return CUBLETS
