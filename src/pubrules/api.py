@@ -20,6 +20,7 @@ from .freshness import pinned as pinned_pubrules
 from .hosting import SEP as HOSTING_SEP
 from .hosting import dnskey
 from .hosting import settings as hosting_settings
+from .jobs import offered as repository_jobs
 from .nightly import PUBREL_VERSION as PUBREL_VERSION_INPUT
 from .paths import confined
 from .protect import github_caller, on_default_branch, on_release_tags, remote_config, ruleset, tag_ruleset
@@ -55,6 +56,8 @@ __all__ = [
     "confined",
     # The hosting block's shape.
     "HOSTING_SEP", "dnskey", "hosting_settings",
+    # The jobs a person can start for a repository, from every installed package's hook.
+    "repository_jobs",
     # Advisory floors: a floors file's problems, a repository's locked copies, a
     # version's sort key, and whether one lies in an advisory's affected ranges.
     "floors_problems", "locked_copies", "version_key", "in_affected_range",

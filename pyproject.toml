@@ -19,6 +19,9 @@ Repository = "https://github.com/Sustenaut/pubrules"
 [project.scripts]
 pubrules = "pubrules.cli:main"
 
+[project.entry-points."sustenaut.jobs"]
+pubrules = "pubrules.jobs:jobs"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

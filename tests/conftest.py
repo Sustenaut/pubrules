@@ -9,6 +9,7 @@ registers a step only in the module that defines it, or in a conftest.
 from __future__ import annotations
 
 import json
+import shlex
 import shutil
 import subprocess
 import sys
@@ -157,6 +158,31 @@ def initialised(repo, run, kind):
 @pytest.fixture
 def env():
     return {}
+
+
+def exits(code):
+    """A command's return, as the program's exit: what pubtest reads."""
+    raise SystemExit(code)
+
+
+def _program(arguments):
+    """pubrules' own exit, its last words on stderr as Python leaves them."""
+    from pubrules import cli  # noqa: PLC0415
+    try:
+        return cli.main(arguments)
+    except SystemExit as end:
+        if not isinstance(end.code, str):
+            raise
+        print(end.code, file=sys.stderr)
+        return 1
+
+
+@when(parsers.parse('I call pubrules with "{command}"'), target_fixture="result")
+def call_pubrules(pubtest_ctx, repo, monkeypatch, command):
+    """In this process, so the hooks it loads are the ones a step fakes."""
+    monkeypatch.chdir(repo)
+    pubtest_ctx.attempt(lambda: exits(_program(shlex.split(command))))
+    return pubtest_ctx.outcome
 
 
 @when(parsers.re(r'I run pubrules (?P<args>(?:"[^"]*" ?)+)'), target_fixture="result")

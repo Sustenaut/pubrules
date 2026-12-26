@@ -1,5 +1,5 @@
-"""What installed packages do when pubrules syncs or bumps a repository,
-through two entry-point groups, so pubrules imports none of their code:
+"""What installed packages do when pubrules syncs or bumps a repository, and the
+jobs they declare for it, through three entry-point groups, so pubrules imports none of their code:
 
 - `sustenaut.sync`: `check(root, config, check) -> (lines, failed)`, after
   `pubrules sync`'s own work; `--check` fails when one says so. pubdeploy's is
@@ -7,6 +7,8 @@ through two entry-point groups, so pubrules imports none of their code:
 - `sustenaut.bump`: `bump(root) -> lines`, after `pubrules bump` has moved
   pubrules' own pins. pubdeploy's moves deploy.providers and the uses of
   pubdeploy's workflows.
+- `sustenaut.jobs`: `jobs(config, workflows) -> jobs`, the workflows of a repository
+  that a person can start (jobs.py).
 
 A hook that raises is said by its name and the error's type alone, never
 its message, and fails `sync --check`. A repository with a deploy block and
@@ -21,6 +23,7 @@ from typing import Any
 
 SYNC = "sustenaut.sync"
 BUMP = "sustenaut.bump"
+JOBS = "sustenaut.jobs"
 PUBDEPLOY = "pubdeploy"
 
 

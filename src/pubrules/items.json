@@ -15,9 +15,9 @@
     "api": {
       "behaviour": null,
       "contract": null,
-      "implementation": "d168e19fd97df4e5256011c4ce99bccc46ffab9b1a49b1101d14440dc385325b",
-      "interface": "e8b631abefe9df7a37a4fd11e8c0eca8636157daf8716632484d9f8b6a963455",
-      "source": "b6f13c6db8a8dbf8fdaaea49c5803e32f07653edc749b15cc75d2083d3bcfcae",
+      "implementation": "90e8138467e1ac204ede1ba03e0ee3e094b19abfbc91103c5f3c36cf82102d40",
+      "interface": "f3d55f69527ba5d58fd5f7af3d305814aa62614deabfe344d06785f70380b744",
+      "source": "899f065bc6c9255220f6e4db46139aee650656928ee13e19055e292720ef2f33",
       "tests": [],
       "third_party": [],
       "tier": 2,
@@ -27,6 +27,7 @@
         "floors",
         "freshness",
         "hosting",
+        "jobs",
         "nightly",
         "paths",
         "protect",
@@ -263,12 +264,12 @@
     "cli": {
       "behaviour": "b8eb0b0a12aef46d489e60e5f7e25cd12f10796d3fa87c547dd2b0c72a2e8e58",
       "contract": null,
-      "implementation": "8c507930631277c9cce11074acb8d86e59f3f9a1a4d45b1f6a4045098b789231",
+      "implementation": "79fac7c5fdde69a9ecb0a425d082dcbe60a0760129b03111447313d2f0a61f3b",
       "interface": "d564b20ebc8fbb07c2b5b3a313cd744b0db71bd9fbaf93877c0f0a9c96c142ae",
       "rules": [
         "cli.moved-commands"
       ],
-      "source": "d65892d576f2c0a02fea6b490063098a68a9dae86e2dbcaf9d06fd57fe2e5a8c",
+      "source": "0f5749cc97590969c7e810c5cf59c12df8ab3928fc311d33a344dbfd5d401a89",
       "tests": [],
       "third_party": [],
       "tier": 2,
@@ -284,6 +285,7 @@
         "floors",
         "freshness",
         "gherkin",
+        "jobs",
         "label_release",
         "locking",
         "new",
@@ -458,12 +460,12 @@
     "hooks": {
       "behaviour": "94cbe2255530af8bbbb0a9288dcf0e52b21433b6b0c9ba1e04ad8b479a6f69ff",
       "contract": null,
-      "implementation": "5b27112642fa8fe54d0f173ceed7a2c66a192b825f641ccbbd49a94923e7243c",
-      "interface": "eed83344d4fe019e57686fe87dabea41e13d758a55a48d3ad9c8a75d05c3359a",
+      "implementation": "f7e742b030af258ee7bdc2f05180c2e5950dac2315330f354b95b9e9458b5890",
+      "interface": "9e7d4fc8da6ccb930c00b8ef34a44b496d5dac12c921e3b2ef03066197af2b20",
       "rules": [
         "hooks.run"
       ],
-      "source": "a721e922493f0120e32d9b9f6d8a635e35e2a0631d9a490f7dbd555b7287e169",
+      "source": "014c9164be056f4159a9a3dc52263f6103de18fa22a5676e85cd5a65de9d3b22",
       "tests": [],
       "third_party": [],
       "tier": 2,
@@ -506,6 +508,29 @@
       "uses": [
         "conform",
         "refs"
+      ]
+    },
+    "jobs": {
+      "behaviour": "d8ed81c840b5e96062e1990a9c9fa50478771d2740e2f164cf06d07286cb65e4",
+      "contract": null,
+      "implementation": "4e7191393aec8e38c04bf7ab0823b18e7ccc5deea2826be3afcafc2cf0e47161",
+      "interface": "bcc2d821c982d0549d8afc425738386dd66012e8ff75018cf4a726370e44bad3",
+      "rules": [
+        "jobs.block",
+        "jobs.hooks",
+        "jobs.offered"
+      ],
+      "source": "caef0a8fd30d31ec2495ffb0f9237d33f295ea1d50bdd38abde1347d395b4074",
+      "tests": [],
+      "third_party": [
+        "pypi:PyYAML"
+      ],
+      "tier": 2,
+      "uses": [
+        "crates",
+        "hooks",
+        "publishing",
+        "wheel"
       ]
     },
     "label_release": {
@@ -552,7 +577,7 @@
     "new": {
       "behaviour": "4472a23ac24a5ff66d673de0834bd423c45873b1810b4bc1973c20b15d12e6ca",
       "contract": null,
-      "implementation": "fcf0a20d338ec218cde3905a08287a7292cddc17cec50c91860fa938aee71ced",
+      "implementation": "0a2aad03da4637782f2905c53ff558ff7ba566d8ac9a8cce88d227364e7e2f71",
       "interface": "41700373905a454fefa4c0661c65db345fc68332c671f85e8c1acbf90a4ffd77",
       "rules": [
         "new.conforming"
@@ -574,7 +599,7 @@
     "nightly": {
       "behaviour": "d335661e188003892ead389520453bbb953280892e93c6bc89c17f7d3d201d34",
       "contract": null,
-      "implementation": "42675d3efb8aabe966b9c6579b59c54e7d57498b025151040cbc141de464e1bb",
+      "implementation": "aad254c431462eb7ab848e76bfe7c9c6332896423267b9407c720611aea648b5",
       "interface": "4b45a97d6414f9e48d109bed490b7c98555af9eb5b788cbb1da1d73e261eaa7b",
       "rules": [
         "nightly.actions",
@@ -808,7 +833,7 @@
     "repository": {
       "behaviour": "7749930b625634e71c756e6dd2b0a9fd9bd9c30cea74148474395a4f9435942b",
       "contract": null,
-      "implementation": "0e4057e6019bcfe335bbaf42e6ad3308926667d6b785730a3110e817de61b307",
+      "implementation": "21a02ea2a3861d1553f6cbbfe794f612a43ba07cef1097906c381b1f15230ff6",
       "interface": "51da18ae43213475b07e3d585edfb7046aad7030c2175fb6b520e988d221a45b",
       "rules": [
         "repository.content",
@@ -820,7 +845,7 @@
         "repository.retries",
         "repository.service"
       ],
-      "source": "a7694c54228a225cd84a861c533e1e8e368f0a1cd26d301f6aadd87e3b528f8c",
+      "source": "d7baba13398918cb1766c00feaadfd990f484514a0589889279dfc7437376710",
       "tests": [],
       "third_party": [],
       "tier": 2,
@@ -838,6 +863,7 @@
         "hooks",
         "hosting",
         "ignores",
+        "jobs",
         "locking",
         "nightly_settings",
         "paths",
