@@ -1,0 +1,4 @@
+{
+  "category": "internal",
+  "change": "A Quint model of the release flow, whose two properties name the audit rules they check"
+}

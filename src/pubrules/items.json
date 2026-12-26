@@ -36,11 +36,17 @@
       ]
     },
     "audit": {
-      "behaviour": "c978cd148feebf883b45da80ae37557c0497bc044faeff3f2b6c0d890eb4ee4d",
+      "behaviour": "384cbbb429f309843017ed253f5850fa195819b9e3caef8a60fa026bcb6c69cf",
       "contract": null,
       "implementation": "9f392f02b1755534e5190421148f3f7f4db7f8c37d04db13ba7caa526e2a5d5f",
       "interface": "6374d2500ea1d18353aca25233ba78c1616fb9f0b790661dd69fd816513aecf3",
+      "models": {
+        "audit.on-main": [
+          "auditedOnMain"
+        ]
+      },
       "rules": [
+        "audit.on-main",
         "audit.release-needs-audit"
       ],
       "source": "c49cb31876b2f40065768557dfa31e750a7ef7cf79357a23015d47ff5e849e07",
@@ -143,12 +149,18 @@
       ]
     },
     "audit_scope": {
-      "behaviour": "21d976de969ba1b52b01c630ef4aa02be460c751826d19c4d0ee2b20fd32c4be",
+      "behaviour": "902aed982b4596b9d0a578ecb558278f5d8a66d343bbd540faff719a7d2d0252",
       "contract": null,
       "implementation": "16926c57466991bbe8fe577d948649715de8577fb09b405b0ca0faca2c4ce9fc",
       "interface": "6b0236b46719db53f95a17aa3add1fd320e93a80d8380dec3d40ff3ee3a90e0a",
+      "models": {
+        "audit_scope.pins": [
+          "refusesOnlyRealChange"
+        ]
+      },
       "rules": [
-        "audit_scope.carry"
+        "audit_scope.carry",
+        "audit_scope.pins"
       ],
       "source": "192dba468e704b01ee346e1dd6ed19c62a666d6a26a2c4f11e40b1beecec503c",
       "tests": [],
