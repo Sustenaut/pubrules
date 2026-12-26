@@ -33,6 +33,37 @@ Feature: The sonar job tells a failed quality gate from SonarQube Cloud being do
     When the gate step runs
     Then the step failed with the error "quality gate failed on: new_coverage"
 
+  Scenario Outline: On a push to main, what is wrong is reported and the job passes
+    Given the run only reports
+    And the scan passed and the scanner wrote a report
+    And <answers>
+    When the gate step runs
+    Then the step passed
+    And it reported the error "<error>", in the summary too
+    And nothing was bypassed
+
+    Examples:
+      | answers                                | error                              |
+      | the finished analysis fails its gate   | quality gate failed on: new_coverage |
+      | the analysis task answers with 401     | refused the analysis task (401)    |
+      | the analysis task answers with 503     | gave no answer                     |
+
+  Scenario Outline: The scan names the version of the manifest, so new code is what came since the last release
+    Given the repository's <files>
+    When the version step runs
+    Then the scan is given "<args>"
+
+    Examples:
+      | files                                                                | args                            |
+      | pyproject.toml of version 1.2.3                                      | -Dsonar.projectVersion=1.2.3    |
+      | package.json of version 0.4.0                                        | -Dsonar.projectVersion=0.4.0    |
+      | Cargo.toml of version 2.0.1                                          | -Dsonar.projectVersion=2.0.1    |
+      | Cargo.toml workspace of version 3.1.0                                | -Dsonar.projectVersion=3.1.0    |
+      | release.json naming package.json, beside pyproject.toml              | -Dsonar.projectVersion=0.4.0    |
+      | release.json of several packages, beside Cargo.toml                  |                                 |
+      | pyproject.toml of no version                                         |                                 |
+      | pyproject.toml of version 1.0 -Dsonar.host.url=https://example.org   |                                 |
+
   Scenario: A failed gate is not bypassed by the label
     Given the scan passed and the scanner wrote a report
     And the pull request carries the label sonar-down

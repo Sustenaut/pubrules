@@ -437,21 +437,27 @@ def read_url(url: str) -> str:
 @functools.cache
 def pypi_latest(name: str, mirror: str = "") -> str | None:
     """The newest X.Y.Z release of `name` on PyPI with a file not yanked, from
-    its JSON API, or from the simple index of the PyPI mirror (mirror.pypi)
-    where one is set; None, with a warning, when neither says."""
+    its JSON API, or, when PyPI cannot be read, from the simple index of the PyPI
+    mirror (mirror.pypi) where one is set; None, with a warning, when neither says.
+    PyPI comes first because a mirror may hold only what locks already pin, and so
+    never a release no lock has moved to yet."""
     from .locking import INDEX_JSON  # noqa: PLC0415
     index = os.environ.get("PUBRULES_INDEX_JSON", INDEX_JSON).rstrip("/")
-    url = f"{mirror}/simple/{name}/" if mirror else f"{index}/{name}/json"
+    found: list[str] = []
     try:
-        body = read_url(url)
-        found = (re.findall(rf"{name}-([0-9]+\.[0-9]+\.[0-9]+)-py3-none-any\.whl", body) if mirror
-                 else [v for v, files in json.loads(body).get("releases", {}).items()
-                       if RELEASE_TAG.fullmatch(f"v{v}") and any(not f.get("yanked") for f in files)])
+        releases = json.loads(read_url(f"{index}/{name}/json")).get("releases", {})
+        found = [v for v, files in releases.items()
+                 if RELEASE_TAG.fullmatch(f"v{v}") and any(not f.get("yanked") for f in files)]
     except (OSError, ValueError):
-        found = []
+        if mirror:
+            try:
+                found = re.findall(rf"{name}-([0-9]+\.[0-9]+\.[0-9]+)-py3-none-any\.whl",
+                                   read_url(f"{mirror}/simple/{name}/"))
+            except (OSError, ValueError):
+                found = []
     if not found:
-        print(f"pubrules: warning: no release of {name} on {mirror or index} to read, so its pins stay",
-              file=sys.stderr)
+        print(f"pubrules: warning: no release of {name} on {index}{f' or {mirror}' if mirror else ''} to read, "
+              "so its pins stay", file=sys.stderr)
         return None
     return max(found, key=release_key)
 

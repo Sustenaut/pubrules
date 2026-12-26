@@ -372,6 +372,27 @@ def accepted(text: str) -> str | None:
     return None
 
 
+# What `pubrules audit prepare` writes under a carried verdict, in every version so far.
+UNCHANGED = re.compile(r"^Neither the rule's words nor what it depends on \(.*?\) changed since [^\n]*(?:\n|\Z)",
+                       re.S | re.M)
+SENTENCE = re.compile(r".*?[.](?=\s|\Z)", re.S)
+
+
+def said_by_person(verdict_text: str) -> str:
+    """A verdict without the lines earlier releases' prepare added to it."""
+    return UNCHANGED.sub("", verdict_text).strip()
+
+
+def kept(verdict_text: str) -> str:
+    """What a carried verdict keeps: its first sentence, "Verdict: met, with
+    finding 12.". The rest told what had changed in the release it was judged
+    for, and would read as if it were about this one; that release's report has it."""
+    said = said_by_person(verdict_text)
+    first = said.split("\n\n", 1)[0]
+    m = SENTENCE.match(first)
+    return " ".join((m.group(0) if m else first).split())
+
+
 def verdict(text: str, key: str) -> str:
     """A judged rule's verdict in a report, without its heading: the body of
     its `<!-- rule KEY ... -->` block, or "" when the report has none."""
@@ -466,9 +487,9 @@ def carry(pkg, rules: list[dict], pending: set[str], scopes: Scopes) -> dict:
             if changed is None:
                 continue
             if changed:
-                out["partial"][key] = (sorted(changed), said, judged_in)
+                out["partial"][key] = (sorted(changed), said_by_person(said), judged_in)
                 continue
-        out["rules"][key] = {"verdict": said, "judged_in": judged_in}
+        out["rules"][key] = {"verdict": kept(said), "judged_in": judged_in}
         for f in findings(text):
             if names_rule(f[1], f[3], key):
                 out["findings"].append(f)

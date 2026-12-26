@@ -1039,7 +1039,8 @@ def render(pkg: Package, audit: Audit, today: str, quick: bool, waived: dict[str
             out += [f"<!-- rule {r['id']} carried -->", f"### {rule_label(j)} ({since})", ""]
             out.append(j.verdict or f"The verdict in `audit/{pkg.name}-{j.judged_in}.md` stands.")
             out += ["", "Neither the rule's words nor what it depends on ("
-                    + ", ".join(f"`{p}`" for p in r["scope"]) + f") changed since {carried['from']}.",
+                    + ", ".join(f"`{p}`" for p in r["scope"]) + f") changed since {j.judged_in}, whose report "
+                    f"(`audit/{pkg.name}-{j.judged_in}.md`) gives the reasons.",
                     "<!-- /rule -->", ""]
         if out[-1] == "":
             out.pop()

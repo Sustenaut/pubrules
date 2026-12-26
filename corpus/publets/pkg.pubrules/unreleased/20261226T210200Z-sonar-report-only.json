@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "On a push to main the sonar job reports a failed quality gate or an outage as an error on the run and passes, so it no longer holds a release the pull request was already checked for"
+}

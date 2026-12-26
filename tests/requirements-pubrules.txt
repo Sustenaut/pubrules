@@ -16,4 +16,4 @@ pubtestrules>=0.4.0
 pubrules==0.69.0
 # pubdep, which the functional job runs as `pubdep items --check`, since
 # pyproject.toml has a [tool.pubdep] table (its items record):
-pubdep==0.1.0
+pubdep==0.1.3

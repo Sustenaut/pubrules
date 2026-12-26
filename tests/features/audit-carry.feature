@@ -31,6 +31,15 @@ Feature: A release's audit carries the verdicts nothing has changed under
     Then it succeeds
     And the report "demo-tool" "0.1.1" lists under "Worth considering" "**§7.1 SECURITY.md**. SECURITY.md does not say what fuzzing has found (carried from 0.1.0)."
 
+  Scenario: A carried verdict keeps its first sentence, and one line on what has not changed
+    Given the tool "demo-tool" released as "v0.1.0" with its audit accepted
+    And its "0.1.0" report says of rule "9.1" "Verdict: met, with finding 3 (0.0.9's finding 2). Since v0.0.9 one pull request changed the usage."
+    And that report already carries rule "9.1"'s line on what has not changed
+    And since then only versions moved: its own, a workflow pin and a test lock
+    When I run pubrules "audit" "prepare" "--package" "demo-tool" "--version" "0.1.1" "--quick"
+    Then it succeeds
+    And the report "demo-tool" "0.1.1" says of rule "9.1" only "Verdict: met, with finding 3 (0.0.9's finding 2)." and that nothing changed since "0.1.0"
+
   Scenario Outline: One changed source file marks only the per-file rules again, for that file
     Given the tool "demo-tool" released as "v0.1.0" with its audit accepted
     And since then "src/words.rs" changed
