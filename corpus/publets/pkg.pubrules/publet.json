@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.75.2 is released as v0.75.2 from commit f9b08850962b89b08f06d5a7af560bb904a381c8.",
+      "content": "pubrules 0.76.0 is released as v0.76.0 from commit 00aa31e8fa813d80dc63c1f295cf469fcb98a121.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.75.2",
+            "0.76.0",
             "pubrules --version",
-            "pubrules 0.75.2",
-            "v0.75.2",
-            "f9b08850962b89b08f06d5a7af560bb904a381c8"
+            "pubrules 0.76.0",
+            "v0.76.0",
+            "00aa31e8fa813d80dc63c1f295cf469fcb98a121"
           ]
         ]
       },
-      "scope": "the published release v0.75.2 of pubrules",
+      "scope": "the published release v0.76.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "f9b08850962b89b08f06d5a7af560bb904a381c8"
+          "revision": "00aa31e8fa813d80dc63c1f295cf469fcb98a121"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.75.2 was released on 2026-12-26 from commit f9b08850962b89b08f06d5a7af560bb904a381c8 with these changes.",
+      "content": "pubrules 0.76.0 was released on 2026-12-26 from commit 00aa31e8fa813d80dc63c1f295cf469fcb98a121 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,29 +57,25 @@
         ],
         "rows": [
           [
-            "internal",
-            "A Quint model of the release flow, whose two properties name the audit rules they check"
-          ],
-          [
-            "fixed",
-            "pubdep's own repository can move to pubbase 0.3: `pubrules sync` no longer pins a released pubdep there (pubdep 0.1 wants pubbase 0.2, the source tree 0.3, so its lock could not resolve), and `pubrules lock` writes its record with the source tree's pubdep (`python -m pubdep` from src/). pubrules accepts pubbase 0.3, which changed only wording, beside 0.2."
+            "changed",
+            "`make links` links what a Rust program ran before a test killed it, as a suite does a server, from pubtestrules 0.8.13; an older one leaves such a program unlinked, as before"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.75.2 of pubrules",
+      "scope": "the published release v0.76.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "f9b08850962b89b08f06d5a7af560bb904a381c8"
+          "revision": "00aa31e8fa813d80dc63c1f295cf469fcb98a121"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrules 0.75.2 passed these security checks before release on 2026-12-26.",
+      "content": "pubrules 0.76.0 passed these security checks before release on 2026-12-26.",
       "data": {
         "columns": [
           {
@@ -111,39 +107,39 @@
             "approval",
             "",
             "",
-            "https://github.com/Sustenaut/release-controlplane/actions/runs/51977756723"
+            "https://github.com/Sustenaut/release-controlplane/actions/runs/52005019264"
           ],
           [
             "approval",
             "approved_plan",
             "",
             "",
-            "09289c2a49f487957a07431ba754ea1381423dc8611706741c239079ee094408"
+            "cd306d477cdd1c0c23a759228135b2955e281cd7ab9cbcbb9e8a423fd411c63f"
           ],
           [
             "approval",
             "approved_sha",
             "",
             "",
-            "f9b08850962b89b08f06d5a7af560bb904a381c8"
+            "00aa31e8fa813d80dc63c1f295cf469fcb98a121"
           ],
           [
             "approval",
             "cut_sha",
             "",
             "",
-            "f9b08850962b89b08f06d5a7af560bb904a381c8"
+            "00aa31e8fa813d80dc63c1f295cf469fcb98a121"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.75.2 of pubrules",
+      "scope": "the published release v0.76.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "f9b08850962b89b08f06d5a7af560bb904a381c8"
+          "revision": "00aa31e8fa813d80dc63c1f295cf469fcb98a121"
         }
       ]
     }
