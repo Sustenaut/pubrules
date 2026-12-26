@@ -52,7 +52,7 @@ Feature: A package that keeps an items record has it checked
       """
     When I run pubrules "lock"
     Then it succeeds
-    And it prints "wrote the items record again"
+    And it prints "wrote the record again"
     And pubdep wrote the record, with "demo" 1.0 installed beside it
 
   Scenario: lock writes the cublets record with a pubdep from 0.2, which renamed the item to a cublet
@@ -68,7 +68,7 @@ Feature: A package that keeps an items record has it checked
       """
     When I run pubrules "lock"
     Then it succeeds
-    And it prints "wrote the items record again"
+    And it prints "wrote the record again"
     And pubdep 0.2 wrote its cublets record, with "demo" 1.0 installed beside it
 
   Scenario: In pubdep's own repository lock writes the record with the source tree's pubdep

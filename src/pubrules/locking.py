@@ -149,13 +149,13 @@ def refresh_items(root: Path) -> None:
             return
         own = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8")).get("project", {}).get("name")
         env = {**os.environ, "PYTHONPATH": str(root / "src")} if own == "pubdep" else None
-        command = names(pubdep, cwd=root, env=env)[0]
+        command, record = names(pubdep, cwd=root, env=env)
         done = subprocess.run([str(pubdep), command, "--write"], cwd=root, env=env, check=False)
         if done.returncode != 0:
             print(f"pubrules: warning: `pubdep {command} --write` failed (above), so the record "
                   "stays as it was", file=sys.stderr)
             return
-    print(f"wrote the items record again, from {LOCK}")
+    print(f"wrote the record again ({record}), from {LOCK}")
 
 
 def _release(version: str) -> tuple[int, ...]:
