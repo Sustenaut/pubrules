@@ -74,6 +74,18 @@ def library_no_example(repo, name, fn):
     crate(repo, name, f"//! A crate.\n\n/// No example.\npub fn {fn}() {{}}\n")
 
 
+@given(parsers.parse('a library "{name}" whose public function "{fn}" is declared "{declaration}" with no example'))
+def library_declared(repo, name, fn, declaration):
+    # The feature writes an ABI as 'C', since the step quotes the declaration.
+    declaration = declaration.replace("'", '"')
+    crate(repo, name, f"//! A crate.\n\n/// No example.\n{declaration}\n")
+
+
+@given(parsers.parse('a library "{name}" whose async function "{fn}" has an example and an async test that covers it'))
+def library_async(repo, name, fn):
+    crate(repo, name, TWICE.replace("pub fn", "pub async fn"), tests=TEST.replace("\nfn ", "\nasync fn "))
+
+
 @given(parsers.parse('a library "{name}" whose test covers "{item}", which does not exist'))
 def library_bad_cover(repo, name, item):
     crate(repo, name, TWICE, tests=f"// covers: {item}\n#[test]\nfn t() {{}}\n")

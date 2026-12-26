@@ -34,6 +34,26 @@ Feature: Every public function has an example, and tests say what they cover
     Then it fails
     And stderr mentions "`twice` has no example"
 
+  Scenario Outline: A function of any kind needs an example
+    Given a library "demo" whose public function "twice" is declared "<declaration>" with no example
+    When I run pubrules "doc-coverage" "--check" "demo"
+    Then it fails
+    And stderr mentions "`twice` has no example"
+
+    Examples:
+      | declaration                      |
+      | pub const fn twice() {}          |
+      | pub async fn twice() {}          |
+      | pub unsafe fn twice() {}         |
+      | pub extern 'C' fn twice() {}     |
+      | pub const unsafe fn twice() {}   |
+
+  Scenario: A test that is an async function covers what it names
+    Given a library "demo" whose async function "twice" has an example and an async test that covers it
+    When I run pubrules "doc-coverage" "demo"
+    Then it succeeds
+    And the file "TESTING.md" includes "| `twice` | 1 | `doubles` |"
+
   Scenario: A test that covers an item which does not exist fails the check
     Given a library "demo" whose test covers "thrice", which does not exist
     When I run pubrules "doc-coverage" "--check" "demo"

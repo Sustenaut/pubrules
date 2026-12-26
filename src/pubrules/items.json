@@ -64,7 +64,7 @@
     "audit_draft": {
       "behaviour": "4d271a509cfda3e7be714829f47f5dcc8e51c8df9d5f07c6b1c64196682489b7",
       "contract": null,
-      "implementation": "14a61707666ff874faec345678f54d5d02f4463595c90bf742a04fd75e96827e",
+      "implementation": "4b1cc05cb184025f2a612c805495a26fac6b1dc3c0a98c241463ef65d04f78af",
       "interface": "0695c9555e68c48fd0e2a1ef154248d8fb71a5e6e693a4a97381a15334d83b45",
       "rules": [
         "audit_draft.person-decides"
@@ -84,7 +84,7 @@
     "audit_interface": {
       "behaviour": "568e0e091a5b36dbe928c89cb1115d40825bddbf16efaf34e799c85e55f03045",
       "contract": null,
-      "implementation": "2c6dd8b8518ca3419e4ccc48aff9efd3b15f195364fae3f56431f6004df30f20",
+      "implementation": "f08c27b17c3b98bd852065d30d08cb102a3a62fccae2f7344eaf0c42b25c4575",
       "interface": "70ad8c02336fce8c109e4347b5f41a88c1b6baedb51719f09a6b15f191dd5693",
       "rules": [
         "audit_interface.changes"
@@ -112,7 +112,7 @@
     "audit_prepare": {
       "behaviour": "8a0a96a252112f155fe3d537c5b540d0afbe54df415ddfd3d61051f1226eff17",
       "contract": null,
-      "implementation": "0152512ce513ccd18684b4fca3a7beac787c671efa6eb90c13054a5989ef299c",
+      "implementation": "e50f56498449c4ccdda3a8808a15cb34e472915e2d7a60103321dc70d3531382",
       "interface": "159a906b28c50bf5b2a2b853f28044d07fbb91b17af92c1417a37e79fdba94a7",
       "rules": [
         "audit_prepare.machine-decides"
@@ -264,7 +264,7 @@
     "cli": {
       "behaviour": "b8eb0b0a12aef46d489e60e5f7e25cd12f10796d3fa87c547dd2b0c72a2e8e58",
       "contract": null,
-      "implementation": "79fac7c5fdde69a9ecb0a425d082dcbe60a0760129b03111447313d2f0a61f3b",
+      "implementation": "1591b04056b5c672a933d0cffde438bd10cb0db7c931b447983a3b8cfbc4a844",
       "interface": "d564b20ebc8fbb07c2b5b3a313cd744b0db71bd9fbaf93877c0f0a9c96c142ae",
       "rules": [
         "cli.moved-commands"
@@ -370,14 +370,14 @@
       ]
     },
     "doc_coverage": {
-      "behaviour": "8b2f885256f2413b4c70679bfc64283f49e6b6b487857ea3d7e4aa4dfbce64d9",
+      "behaviour": "0b85a543354b2c1127de9a57b9b7e5e156f9fca237532d2d645a8dc550e04de6",
       "contract": null,
-      "implementation": "111f732be9cbf98a1c7fb6e5888ed293519a1b6968f8a445c37f59edfcf85eef",
-      "interface": "5fc846c43c94822deddba3659a77c3bd356116b7c4da6d6dbe5c176193e90fb3",
+      "implementation": "5be591ee70c1613a7bbd6cf6d44a9a4fd0104d8fa6c6687d6abd1ba94f228443",
+      "interface": "bb5f34b77897938dfbcf49252c807a5339d00b90ae0301c8f669c287c70015e4",
       "rules": [
         "doc_coverage.examples"
       ],
-      "source": "3b033924e4439519c01616c0f07f4172069ec36e484697a4d8024a626d9a1e52",
+      "source": "2e9615aee9aa5c4dec022b6e4aec191a01a797f28964fb21683f690e1d322d75",
       "tests": [],
       "third_party": [],
       "tier": 2,
@@ -577,7 +577,7 @@
     "new": {
       "behaviour": "4472a23ac24a5ff66d673de0834bd423c45873b1810b4bc1973c20b15d12e6ca",
       "contract": null,
-      "implementation": "0a2aad03da4637782f2905c53ff558ff7ba566d8ac9a8cce88d227364e7e2f71",
+      "implementation": "8f16d75e89dc8417e65505c4cb8b54bd01d16a2cb96c86d4ec7ee90fa05ba9cf",
       "interface": "41700373905a454fefa4c0661c65db345fc68332c671f85e8c1acbf90a4ffd77",
       "rules": [
         "new.conforming"
