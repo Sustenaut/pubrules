@@ -12,7 +12,17 @@
 # pattern (find -name) to that property. layout, where the code and its
 # tests are, which `pubrules sync` works out, comes first: sonar-args, then
 # the properties pubrules.json adds (security.sonar.args), come after it, so
-# a repository's own setting of the same property wins.
+# a repository's own setting of the same property wins. The version its
+# manifest states goes along as sonar.projectVersion, so that SonarQube
+# Cloud's new code is what came since the last release: with no version its
+# window never closes, and a finding of months ago in unchanged code counts
+# as new.
+#
+# With report-only, which the entry workflows give on a push to main, a
+# failed gate, a refusal or an outage is said (an error on the run, and a note
+# in its summary) and the job passes: the pull request was held to the gate
+# before it merged, and what main's run releases does not wait for SonarQube
+# Cloud to be right again.
 #
 # One job of the CI `pubrules sync` writes from the ci block of pubrules.json
 # (src/pubrules/ci.py), so a repository runs only the jobs it asks for and
@@ -26,6 +36,7 @@ on:
       sonar-args: { type: string, default: '', description: "Extra SonarQube Cloud properties, such as -Dsonar.exclusions=vendor/**." }
       layout: { type: string, default: '', description: "Where the code and its tests are, as SonarQube Cloud properties, such as -Dsonar.sources=src -Dsonar.tests=tests; pubrules sync gives it from the directories the repository has. sonar-args comes after it, so the repository's own wins." }
       coverage-run: { type: string, default: '', description: "Another run of this commit whose coverage artifacts to read, such as the merge queue's that a push to main skipped its tests for; the caller grants actions: read. Empty reads this run's." }
+      report-only: { type: boolean, default: false, description: "Say what is wrong (the gate, a refusal, an outage) and pass, rather than fail: on a push to main, whose release would otherwise wait for it." }
       reports: { type: string, required: true, description: "Where the coverage reports go: space-separated property=pattern pairs, such as sonar.rust.lcov.reportPaths=lcov.info sonar.python.coverage.reportPaths=*.xml." }
     secrets:
       SONAR_TOKEN: { required: false, description: "A SonarQube Cloud token: with it, the sonar job analyses the code. Pass it by name: secrets: inherit does not reach a workflow of another owner." }
@@ -80,6 +91,36 @@ jobs:
           organization=$(jq -r '.security.sonar.organization // ""' pubrules.json 2>/dev/null || true)
           echo "organization=${organization:-${OWNER,,}}" >> "$GITHUB_OUTPUT"
         env: { OWNER: '${{ github.repository_owner }}' }
+      # The version, from the manifest release.json names, or else the first
+      # of pyproject.toml, package.json and Cargo.toml. A repository of several
+      # packages has no one version, so it gives none, nor does one with none.
+      - if: env.SONAR_TOKEN != ''
+        id: version
+        shell: bash
+        run: |
+          set -uo pipefail
+          manifest=""
+          if [[ -f release.json ]]; then
+            manifest="$(jq -r '.manifest.path? // ""' release.json 2> /dev/null || true)"
+          else
+            for file in pyproject.toml package.json Cargo.toml; do
+              if [[ -f "$file" ]]; then manifest="$file"; break; fi
+            done
+          fi
+          version=""
+          case "$manifest" in
+            *.json) version="$(jq -r '.version // ""' "$manifest" 2> /dev/null || true)" ;;
+            *.toml)
+              version="$(awk '
+                /^\[/ { table = $0; sub(/[ \t]*#.*/, "", table); next }
+                (table == "[project]" || table == "[package]" || table == "[workspace.package]") \
+                  && /^version[ \t]*=[ \t]*"/ { split($0, part, "\""); print part[2]; exit }' "$manifest" 2> /dev/null || true)" ;;
+          esac
+          if [[ "$version" =~ ^[0-9][0-9A-Za-z.+-]*$ ]]; then
+            echo "args=-Dsonar.projectVersion=$version" >> "$GITHUB_OUTPUT"
+          else
+            echo "No one version to give SonarQube Cloud."
+          fi
       # A report a pull request committed would name any host for the gate
       # step to send SONAR_TOKEN to: only the scanner's own is read.
       - if: env.SONAR_TOKEN != ''
@@ -96,6 +137,7 @@ jobs:
             -Dsonar.organization=${{ steps.settings.outputs.organization }}
             -Dsonar.projectKey=${{ github.repository_owner }}_${{ github.event.repository.name }}
             -Dsonar.qualitygate.wait=false
+            ${{ steps.version.outputs.args }}
             ${{ inputs.layout }}
             ${{ steps.report.outputs.args }}
             ${{ inputs.sonar-args }}
@@ -110,11 +152,13 @@ jobs:
       #     fails, unless the pull request carries the label sonar-down, which
       #     lets it pass with a warning and a note in the job's summary that
       #     the commit was not analysed. The next run on main analyses it.
+      #   - With report-only, either is said and the job passes.
       - if: env.SONAR_TOKEN != ''
         id: gate
         shell: bash
         env:
           SCAN: ${{ steps.scan.outcome }}
+          REPORT_ONLY: ${{ inputs.report-only }}
           EVENT: ${{ github.event_name }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GITHUB_API: ${{ github.api_url }}
@@ -128,7 +172,13 @@ jobs:
           body=""
           code=""
           say() { echo "$*"; echo "$*" >> "$GITHUB_STEP_SUMMARY"; }
-          fail() { echo "::error::$*"; exit 1; }
+          fail() {
+            echo "::error::$*"
+            if [[ "${REPORT_ONLY:-false}" != true ]]; then exit 1; fi
+            say "### SonarQube Cloud needs a look"
+            say "$* This run only reports it, so nothing after it waited."
+            exit 0
+          }
           # One call to SonarQube Cloud: $code is the HTTP status, 000 for no
           # answer at all, and $body what came back.
           request() {

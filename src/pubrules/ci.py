@@ -135,8 +135,10 @@ that run's coverage, since SonarQube Cloud measures main from a push to it)
 and the release; not found, as without a queue, every job runs as before.
 The merge queue never scans: SonarQube Cloud analyses pull requests and
 main and refuses the queue's gh-readonly-queue branch, the pull request's
-run scanned the change, and main's push scans the merge. Every check reads
-under `ci`: `ci / passed`, and `ci / <job> / <job>` for each job, such as
+run scanned the change, and main's push scans the merge. On that push the scan
+only reports (job-sonar.yml's report-only), so a gate that turned red there, or
+SonarQube Cloud being down, holds no release. Every check reads under `ci`:
+`ci / passed`, and `ci / <job> / <job>` for each job, such as
 `ci / sonar / sonar`.
 
 ci.yml is the only workflow sync writes: it removes the per-event pr.yml,
@@ -235,7 +237,10 @@ NODE_TEST = ("node-version", "python-version", "apt-packages", "setup", "test", 
              "coverage-report", "fuzz-runs", "fuzz-runs-scheduled")
 PYTHON_TEST = ("python-version", "apt-packages", "setup", "test", "sync-check",
                "coverage-report", "fuzz-runs", "fuzz-runs-scheduled")
-SONAR_INTERNAL = ("reports", "layout", "coverage-run")
+SONAR_INTERNAL = ("reports", "layout", "coverage-run", "report-only")
+# On a push to main the scan only reports: the pull request was held to the
+# gate, and a release must not wait for SonarQube Cloud.
+SONAR_REPORTS = {"report-only": "${{ github.event_name == 'push' }}"}
 RUST_REQUIRED = ("required",)
 DATA_REPO = ("data-repo",)
 # The home node a repository has attached, its variable, which ci.yml gives the
@@ -255,7 +260,7 @@ JOBS: dict[str, dict[str, Job]] = {
         "osv": Job("job-osv.yml"),
         "review": Job("job-review.yml", events=("pr",)),
         "sonar": Job("job-sonar.yml", ("sonar-args",), needs=("test", "browser"), secrets=True,
-                     fixed={"reports": "sonar.javascript.lcov.reportPaths=*"},
+                     fixed={**SONAR_REPORTS, "reports": "sonar.javascript.lcov.reportPaths=*"},
                      internal=SONAR_INTERNAL),
     },
     "python": {
@@ -268,7 +273,8 @@ JOBS: dict[str, dict[str, Job]] = {
         "osv": Job("job-osv.yml"),
         "review": Job("job-review.yml", events=("pr",)),
         "sonar": Job("job-sonar.yml", ("sonar-args",), needs=("functional", "browser"), secrets=True,
-                     fixed={"reports": "sonar.python.coverage.reportPaths=*.xml "
+                     fixed={**SONAR_REPORTS,
+                            "reports": "sonar.python.coverage.reportPaths=*.xml "
                                        "sonar.javascript.lcov.reportPaths=lcov.info"},
                      internal=SONAR_INTERNAL),
     },
@@ -294,7 +300,8 @@ JOBS: dict[str, dict[str, Job]] = {
         "toolchains": Job("job-rust-toolchains.yml", ("scheduled-toolchains", "test-args"),
                           needs=("gates",), events=("nightly",)),
         "sonar": Job("job-sonar.yml", ("sonar-args",), needs=("functional",), secrets=True,
-                     fixed={"reports": "sonar.rust.lcov.reportPaths=lcov.info "
+                     fixed={**SONAR_REPORTS,
+                            "reports": "sonar.rust.lcov.reportPaths=lcov.info "
                                        "sonar.python.coverage.reportPaths=*.xml"},
                      internal=SONAR_INTERNAL),
     },
@@ -309,7 +316,8 @@ JOBS: dict[str, dict[str, Job]] = {
                      when="test", internal=DATA_REPO, suite=True),
         "lint": Job("job-python-lint.yml", ("python-version", "setup", "lint"), when="lint"),
         "sonar": Job("job-sonar.yml", ("sonar-args",), needs=("tests",), secrets=True,
-                     fixed={"reports": "sonar.python.coverage.reportPaths=*.xml "
+                     fixed={**SONAR_REPORTS,
+                            "reports": "sonar.python.coverage.reportPaths=*.xml "
                                        "sonar.javascript.lcov.reportPaths=lcov.info"},
                      internal=SONAR_INTERNAL),
     },
