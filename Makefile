@@ -8,7 +8,13 @@ export PATH := $(CURDIR)/.venv/bin:$(PATH)
 PYTEST_ARGS ?= -n auto -p pubtest.trace
 export COVERAGE_CORE = ctrace
 
-.PHONY: help venv lock standard standard-check functional links rules retest check wheel protect protect-check clean
+# Quint runs its searches with TLC, from Apalache's release: the one Quint
+# asks for, fetched here so that its hash is checked first.
+APALACHE_VERSION := 0.62.4
+APALACHE_SHA256 := 8ac8488422c30d552735bae11b92a2d014d8e02e8608702acc08f9a2d8a9abb2
+APALACHE := models/.quint/apalache-dist-$(APALACHE_VERSION)
+
+.PHONY: help venv lock standard standard-check functional links rules retest check wheel protect protect-check models clean
 
 help: ## Show available targets
 	@grep -hE '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -54,6 +60,21 @@ retest: ## Run the tests of what changed since `make links`
 
 check: standard-check rules ## Everything CI runs
 
+models: .venv/bin/pubrules models/node_modules/.package-lock.json $(APALACHE)/apalache/lib/apalache.jar ## Search the Quint models in models/ (needs Node and Java)
+	@# A search calls nothing outside, so this suite needs none of the data repository's cassettes.
+	cd models && PUBTEST_CASSETTES=0 python -m pytest -q -n 4
+
+models/node_modules/.package-lock.json: models/package-lock.json
+	cd models && npm ci --ignore-scripts --no-audit --no-fund
+	touch $@
+
+$(APALACHE)/apalache/lib/apalache.jar:
+	mkdir -p $(APALACHE)
+	curl -fsSL --retry 3 -o $(APALACHE).tgz https://github.com/apalache-mc/apalache/releases/download/v$(APALACHE_VERSION)/apalache.tgz
+	echo "$(APALACHE_SHA256)  $(APALACHE).tgz" | sha256sum -c -
+	tar -xzf $(APALACHE).tgz -C $(APALACHE)
+	rm $(APALACHE).tgz
+
 wheel: ## Build the wheel a release carries
 	.venv/bin/pip wheel --quiet --no-deps . -w dist
 
@@ -64,4 +85,4 @@ protect-check: .venv/bin/pubrules ## Show how each repository differs from the r
 	.venv/bin/pubrules protect --check $(REPOS)
 
 clean: ## Remove build artifacts
-	rm -rf build dist coverage src/*.egg-info .pytest_cache tests/.pytest_cache
+	rm -rf build dist coverage src/*.egg-info .pytest_cache tests/.pytest_cache models/.pytest_cache models/node_modules models/.quint

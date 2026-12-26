@@ -140,6 +140,9 @@ Feature: A release's audit carries the verdicts nothing has changed under
     Then it fails
     And stderr mentions "audited against another version of the standard"
 
+  @rule:audit_scope.pins
+  Rule: An audit stays current when a workflow's version pins move, and goes stale when what CI runs changes
+
   Scenario: An audit stays current when pubrules moves its pin, its generated release list and a version input
     Given the tool "demo-tool" released as "v0.1.0" with its audit accepted
     And since then "src/words.rs" changed
