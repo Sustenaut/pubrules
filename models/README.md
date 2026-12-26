@@ -11,6 +11,10 @@ so an order nobody thought of is found too.
 | `auditedOnMain` | `audit.on-main` | Does a release always name an audit whose commit is on main? |
 | `refusesOnlyRealChange` | `audit_scope.pins` | Is one refused only when the audited code really changed? |
 
+`refusesOnlyRealChange` checks the first half of its rule, that a moved pin leaves an
+audit current. That a change to what CI runs makes one stale is for the rule's
+scenarios to show.
+
 ```sh
 make models        # needs Node and Java
 ```
