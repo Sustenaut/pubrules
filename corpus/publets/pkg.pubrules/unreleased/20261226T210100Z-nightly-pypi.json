@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "The nightly asks PyPI for a package's newest release, and the wheel mirror only when PyPI cannot be read: a mirror holds only what some lock already pins, so mirrored repositories never moved"
-}
