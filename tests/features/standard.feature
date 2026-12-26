@@ -42,7 +42,7 @@ Feature: The required checks come from the standard
       """
       rm -rf coverage/profiles
       LLVM_PROFILE_FILE=/dev/null cargo build
-      pytest -q -n auto -p pubtest.trace
+      PUBTEST_PROFILES_LIVE=1 pytest -q -n auto -p pubtest.trace
       pubtest links --programs target/debug
       || status=$?
       cargo build --workspace
@@ -67,8 +67,8 @@ Feature: The required checks come from the standard
       """
 
   Scenario: The traced build adds the compiler's coverage to the command cargo gives it
-    When I make the rust pubrules.mk's "target/rustc-traced" and run it as "echo rustc main.rs"
-    Then it prints "rustc main.rs -Cinstrument-coverage"
+    When I make the rust pubrules.mk's "target/rustc-traced-live" and run it as "echo rustc main.rs"
+    Then it prints "rustc main.rs -Cinstrument-coverage -Cllvm-args=-runtime-counter-relocation"
 
   Scenario: A library is held to every rule
     Given a Rust repository whose crate "demo" has a library

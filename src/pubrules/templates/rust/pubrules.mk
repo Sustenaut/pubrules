@@ -75,12 +75,14 @@ functional: build $(VENV) ## The Gherkin suite against the built binaries
 
 # The compiler's own coverage, for the workspace's crates alone: cargo runs
 # rustc for them through this script. cargo keeps such a build beside the plain
-# one, so going from one to the other compiles nothing.
-TRACED := target/rustc-traced
+# one, so going from one to the other compiles nothing. The counters go to the
+# file as a program runs, so a server that a test kills is linked too. cargo
+# knows a build by this script's name: a change of its flags needs a new one.
+TRACED := target/rustc-traced-live
 
 $(TRACED):
 	mkdir -p target
-	printf '#!/bin/sh\nexec "$$@" -Cinstrument-coverage\n' > $@
+	printf '#!/bin/sh\nexec "$$@" -Cinstrument-coverage -Cllvm-args=-runtime-counter-relocation\n' > $@
 	chmod +x $@
 
 # The suite runs the same paths as in `functional`, which hold the traced
@@ -89,7 +91,7 @@ links: $(TRACED) $(VENV) ## Run the suite and link each function to the tests th
 	rustup component add llvm-tools
 	rm -rf coverage/profiles && mkdir -p coverage/profiles
 	RUSTC_WORKSPACE_WRAPPER=$(CURDIR)/$(TRACED) LLVM_PROFILE_FILE=/dev/null $(CARGO) build $(CARGO_SCOPE)
-	status=0; { (cd tests && PUBTEST_PROFILES=$(CURDIR)/coverage/profiles pytest -q $(PYTEST_ARGS) -p pubtest.trace) \
+	status=0; { (cd tests && PUBTEST_PROFILES=$(CURDIR)/coverage/profiles PUBTEST_PROFILES_LIVE=1 pytest -q $(PYTEST_ARGS) -p pubtest.trace) \
 	  && .venv/bin/pubtest links --programs target/debug; } || status=$$?; \
 	  $(CARGO) build $(CARGO_SCOPE); exit $$status
 
