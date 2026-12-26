@@ -560,6 +560,29 @@ def tool_with_finding(repo, run, env, tag, words, label):
     release_tool(repo, run, env, tag, accepted=True, finding=(label, words))
 
 
+def rewrite_verdict(repo, version, key, change):
+    """Rule `key`'s verdict in the tagged report, changed, and the tag moved to it."""
+    path = repo / "audit" / f"demo-tool-{version}.md"
+    text, found = re.subn(rf"(<!-- rule {re.escape(key)} \w+ -->\n### [^\n]*\n\n)(.*?)(<!-- /rule -->)",
+                          lambda m: m[1] + change(m[2]) + m[3], path.read_text(), flags=re.S)
+    assert found == 1, text
+    path.write_text(text)
+    git(repo, "commit", "-q", "-am", "the verdict")
+    git(repo, "tag", "-f", f"v{version}")
+
+
+@given(parsers.parse('its "{version}" report says of rule "{key}" "{words}"'))
+def says_of(repo, version, key, words):
+    rewrite_verdict(repo, version, key, lambda _: f"{words}\n")
+
+
+@given(parsers.parse('that report already carries rule "{key}"\'s line on what has not changed'))
+def already_unchanged(repo, key):
+    """As a report of an earlier pubrules, whose carried verdict piled up one line a release."""
+    line = "Neither the rule's words nor what it depends on (`usage`, `readme:commands`) changed since 0.0.{}.\n"
+    rewrite_verdict(repo, "0.1.0", key, lambda said: said + "\n" + line.format(8) + "\n" + line.format(9))
+
+
 @given("since then only versions moved: its own, a workflow pin and a test lock")
 def versions_moved(repo):
     for name, old, new in (("Cargo.toml", 'version = "0.1.0"', 'version = "0.1.1"'),
@@ -648,6 +671,16 @@ def carries_rule(repo, package, version, rule, before):
     assert f"(carried from {before})" in head, head
     key = rule.split()[0].removeprefix("§")
     assert f"Met: judged for {before} (§{key})." in block, block
+
+
+@then(parsers.parse('the report "{package}" "{version}" says of rule "{key}" only "{words}" and that '
+                    'nothing changed since "{judged}"'))
+def says_only(repo, package, version, key, words, judged):
+    block = report_text(repo, package, version).split(f"<!-- rule {key} carried -->\n", 1)[1].split("<!-- /rule -->", 1)[0]
+    lines = [line for line in block.splitlines()[1:] if line]
+    assert lines[0] == words, block
+    assert len(lines) == 2 and lines[1].startswith("Neither the rule's words"), block
+    assert f"changed since {judged}, whose report (`audit/{package}-{judged}.md`)" in lines[1], block
 
 
 @then(parsers.parse('the report "{package}" "{version}" marks again for "{name}" only "{rule}"'))
