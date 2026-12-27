@@ -56,6 +56,7 @@ fetched and hashed). With neither, the command stops and says so.
 ```sh
 pubrules init --kind=rust --bin=pub   # or --kind=utility, --kind=service --project=NAME, or --kind=content
 pubrules lock                         # pin tests/requirements.txt, with hashes
+pubrules lock --take NAME             # the same, taking NAME's newest version however new it is
 pubrules sync --check                 # CI: fail if a managed file drifted
 pubrules sync                         # after bumping pubrules: rewrite them
 ```
@@ -1307,6 +1308,28 @@ request per repository on its `pubrules-nightly` branch. The commits:
 Each commit regenerates `SUPPLY-CHAIN.md` where there is one and records an
 `internal` pubrel row for each package it changes. An open pull request is
 updated, never a second one opened, by pubfleet's loop.
+
+### A new release waits
+
+A malicious release is usually found and removed within hours, so nothing here
+takes a third-party version until it is 3 days old: `pubrules lock` (yours too,
+not only the nightly's), the `uv pip compile` locks, npm packages, crates,
+GitHub Actions and the tools `ci.tools` pins, each with the packages it brings
+along. The newest version old enough is taken, so a package that releases every
+day still moves, and none ever moves back. The pull request lists what waits
+and until when, and `pubrules lock` says it on stderr.
+
+- **Ours don't wait:** the packages `OWN` in `src/pubrules/age.py` lists by
+  name, our npm scope, our GitHub owner's repositories and the crates
+  `nightly.pins.crates` names. What they depend on waits.
+- **A security fix waits 6 hours:** the lowest version an advisory floor's
+  advisories give as fixed above the one locked. Newer versions, and what the
+  fix brings along, wait as any other. A floor whose fix still waits is left
+  out of the repository's `floors.json` until it can be raised.
+- **To take one now:** `pubrules lock --take NAME`. The nightly then keeps it.
+- **What can't be read waits:** a version whose age the registry doesn't give.
+
+It does not reach what CI fetches without a lock, such as `npx NAME`.
 
 ### Update and security settings
 

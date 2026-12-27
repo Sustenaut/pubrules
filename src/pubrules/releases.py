@@ -116,14 +116,35 @@ def _github() -> Caller:
     return github_caller()
 
 
+def ready(repo: str, release: dict) -> bool:
+    """Whether a release may be pinned: ours at once, another owner's once it
+    is old enough (age.py), by when GitHub says it was published."""
+    from . import age  # noqa: PLC0415
+    return repo.split("/", 1)[0].lower() == OWNER.lower() or age.old_enough(age.moment(release.get("published_at")))
+
+
 def latest_release(repo: str) -> str | None:
-    """The tag of `repo`'s latest release, or None when GitHub does not say."""
+    """The tag of `repo`'s latest release, or None when GitHub does not say.
+    While another owner's latest waits (`ready`), the newest before it that
+    does not."""
     try:
         found = gh_api(_github(), "GET", f"repos/{repo}/releases/latest", operation="release-read")
     except (GhRefused, Unavailable):
         return None
     tag = (found or {}).get("tag_name") if isinstance(found, dict) else None
-    return tag if isinstance(tag, str) and tag else None
+    if not isinstance(tag, str) or not tag:
+        return None
+    if ready(repo, found):
+        return tag
+    from . import age  # noqa: PLC0415
+    age.remember("github", repo, tag, age.moment(found.get("published_at")))
+    alike = [t for t in release_tags(repo) if tag_prefix(t) == tag_prefix(tag) and age.key(numbers(t)) < age.key(numbers(tag))]
+    return max(alike, key=lambda t: age.key(numbers(t)), default=None)
+
+
+def numbers(tag: str) -> str:
+    """The version a release tag ends in, whatever is before it."""
+    return tag[len(tag_prefix(tag) or ""):]
 
 
 def tag_prefix(tag: str) -> str | None:
@@ -148,14 +169,14 @@ def latest_release_like(repo: str, tag: str) -> str | None:
 
 
 def release_tags(repo: str) -> list[str]:
-    """The tags of `repo`'s last hundred releases, drafts and prereleases aside;
-    none when GitHub does not say."""
+    """The tags of `repo`'s last hundred releases, drafts, prereleases and those
+    that wait (`ready`) aside; none when GitHub does not say."""
     try:
         found = gh_api(_github(), "GET", f"repos/{repo}/releases?per_page=100", operation="release-read")
     except (GhRefused, Unavailable):
         return []
     return [r["tag_name"] for r in found if isinstance(r, dict) and isinstance(r.get("tag_name"), str)
-            and not r.get("draft") and not r.get("prerelease")] if isinstance(found, list) else []
+            and not r.get("draft") and not r.get("prerelease") and ready(repo, r)] if isinstance(found, list) else []
 
 
 def release_assets(repo: str, tag: str) -> dict[str, str] | None:

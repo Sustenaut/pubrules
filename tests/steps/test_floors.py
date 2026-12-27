@@ -170,7 +170,7 @@ def cargo_vet_misses(repo, monkeypatch, state, name, version, missing):
 
 @given(parsers.parse('the lock stands in, moving "{name}" to "{version}"'))
 def lock_stands_in(repo, monkeypatch, state, name, version):
-    def fake(root):
+    def fake(root, floors):
         assert (root / "tests/constraints.txt").is_file(), "the lock ran before the constraints were written"
         write(root / "tests/requirements.lock", f"{name}=={version} \\\n    {HASH}\n")
         return 0

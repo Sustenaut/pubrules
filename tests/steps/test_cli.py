@@ -38,6 +38,8 @@ def indexed(tmp_path, env, name, version, a, b):
     api.mkdir(parents=True)
     (api / "json").write_text(json.dumps(
         {"urls": [{"digests": {"sha256": a}}, {"digests": {"sha256": b}}]}))
+    (api.parent / "json").write_text(json.dumps(
+        {"releases": {version: [{"upload_time_iso_8601": "2020-01-01T00:00:00Z"}]}}))
     env.update(PIP_NO_INDEX="1", PIP_FIND_LINKS=str(links),
                PUBRULES_INDEX_JSON=(tmp_path / "index").as_uri())
     env["resolved"] = hashlib.sha256(wheel.read_bytes()).hexdigest()

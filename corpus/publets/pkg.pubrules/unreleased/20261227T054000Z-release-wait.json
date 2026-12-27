@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "the nightly, `pubrules lock` and `floors apply` take a third-party version only once it is 3 days old (6 hours for the fix an advisory names) and list what waits: Python and npm packages, crates, GitHub Actions and ci.tools, with what each brings along; our own packages don't wait"
+}

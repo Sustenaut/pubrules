@@ -26,7 +26,7 @@ def latest(monkeypatch, slug, tag):
 @given(parsers.re(r'"(?P<slug>[^"]+)" has the releases (?P<tags>".+")'))
 def has_releases(monkeypatch, slug, tags):
     """GitHub's list of `slug`'s releases, with a draft and a prerelease newer than each, which don't count."""
-    listed = [{"tag_name": t} for t in re.findall(r'"([^"]+)"', tags)]
+    listed = [{"tag_name": t, "published_at": "2026-01-01T00:00:00Z"} for t in re.findall(r'"([^"]+)"', tags)]
     listed += [{"tag_name": "v9.0.0", "draft": True}, {"tag_name": "v9.0.1", "prerelease": True}]
 
     def gh_api(_caller, _method, path, operation):

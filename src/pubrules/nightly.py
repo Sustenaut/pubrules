@@ -48,6 +48,7 @@ and the pull request.
 from __future__ import annotations
 
 import contextlib
+import datetime as dt
 import functools
 import io
 import json
@@ -58,7 +59,9 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import __version__
+from . import __version__, age
+from .advisories import fixes, standing
+from .floors import cargo_copies, settle
 from .nightly_settings import (  # noqa: F401
     FUZZ,
     LANGUAGES,
@@ -67,6 +70,7 @@ from .nightly_settings import (  # noqa: F401
     by_language,
     named_crates,
 )
+from .npm_age import aged
 from .paths import confined
 from .refs import (
     ANY_OWNER,
@@ -424,6 +428,8 @@ def wheels_by_release(root: Path, skip: set[str], changes: list[str]) -> list[Pa
 
 # The pub* packages PyPI has, which a requirements file pins by name
 # (`name==X`): the nightly moves each to its newest release there.
+# (age.OWN has all of ours; pubbase, pubdep and pubcli are left out here, since the
+# packages that need them cap their version, and a pin moved alone would not lock.)
 PUBLISHED = ("pubrules", "pubdeploy", "pubsec", "pubfleet", "pubhost", "pubtestrules", "pubdocrules", "pubint")
 NAME_PIN = re.compile(r"^(?P<name>" + "|".join(PUBLISHED) + r")==(?P<version>[0-9]+\.[0-9]+\.[0-9]+)"
                       r"(?=[ \t]*(?:#|;|\\|$))", re.M)
@@ -546,6 +552,44 @@ def relocked(root: Path) -> None:
               "tests/requirements.lock stays as it was", file=sys.stderr)
 
 
+def compiled(root: Path, lock: Path, argv: list[str]) -> subprocess.CompletedProcess:
+    """A `uv pip compile` run again. Where it takes a version that waits (age.py),
+    the lock is put back and uv asked once more for what was published before the
+    wait began, but for our own packages, those it had and a floor's fix."""
+    from .locking import locked_versions  # noqa: PLC0415
+    saved, had, floors = lock.read_bytes(), locked_versions(lock), standing(root)
+
+    def run(more: list[str]) -> tuple[subprocess.CompletedProcess, list[tuple[str, str]]]:
+        # The lock's header names the command, which stays the one a person runs.
+        done = subprocess.run([*argv, *more], cwd=lock.parent, capture_output=True, text=True, check=False,
+                              env={**os.environ, "UV_CUSTOM_COMPILE_COMMAND": " ".join(argv)} if more else None)
+        return done, [] if done.returncode else [
+            (n, v) for n, found in locked_versions(lock).items() for v in found
+            if age.waits("pypi", n, v, had.get(n, set()), fixes(floors, "pypi", n, had.get(n, set())))]
+
+    done, early = run([])
+    if not early:
+        return done
+    for name, version in early:
+        age.note("pypi", name, version)
+    lock.write_bytes(saved)
+    free = {n: age.now() for n in age.OWN["pypi"]}
+    for name, versions in had.items():
+        of = age.releases("pypi", name) if name not in free else {}
+        kept = [t for v in versions | fixes(floors, "pypi", name, versions)
+                if (t := of.get(v)) and age.old_enough(t, age.FIX_WAIT if v not in versions else dt.timedelta())]
+        if kept and not age.old_enough(max(kept)):
+            free[name] = max(kept) + dt.timedelta(seconds=1)
+    more = ["--exclude-newer", f"{age.now() - age.WAIT:%Y-%m-%dT%H:%M:%SZ}"]
+    for name, until in sorted(free.items()):
+        more += ["--exclude-newer-package", f"{name}={until:%Y-%m-%dT%H:%M:%SZ}"]
+    done, early = run(more)
+    if early:
+        done = subprocess.CompletedProcess(argv, 1, "", "uv took " + ", ".join(" ".join(e) for e in early)
+                                           + ", which waits")
+    return done
+
+
 def recompile(root: Path, moved: list[Path], changes: list[str]) -> None:
     """Each `uv pip compile` lock (its header names the command) whose input
     moved, compiled again with that command, so its hashes are the new wheels'.
@@ -566,8 +610,9 @@ def recompile(root: Path, moved: list[Path], changes: list[str]) -> None:
         if not any((here / a).as_posix() in names for a in argv if a.endswith((".in", ".txt", ".toml"))):
             continue
         rel = lock.relative_to(root).as_posix()
+        saved = lock.read_bytes()
         try:
-            done = subprocess.run(argv, cwd=lock.parent, capture_output=True, text=True, check=False)
+            done = compiled(root, lock, argv)
         except FileNotFoundError:
             print(f"pubrules: warning: {rel} could not be compiled again: no {argv[0]} installed",
                   file=sys.stderr)
@@ -575,6 +620,7 @@ def recompile(root: Path, moved: list[Path], changes: list[str]) -> None:
         if done.returncode != 0:
             print(f"pubrules: warning: {rel} could not be compiled again: "
                   f"{(done.stderr.strip().splitlines() or ['uv failed'])[-1]}", file=sys.stderr)
+            lock.write_bytes(saved)
             continue
         changes.append(f"{rel}: compiled again")
 
@@ -686,8 +732,14 @@ def move_pinned(root: Path, crate: str) -> dict | None:
     `cargo vet` misses an audit for what moved, everything goes back, and the
     move is returned as `crates` reports one it skips."""
     saved, old = snapshot(root), locked(root)
+    had = set(cargo_copies(root))
     cargo(root, "update", "--quiet", "-p", crate)
+    stuck = settle(root, had, pin_crates(root), cargo)
     new = locked(root)
+    if stuck:
+        restore(saved)
+        return {"crate": crate, "from": old[crate], "to": new[crate],
+                "why": f"held: it needs {stuck[0]}, which waits until it is {age.DAYS} days old"}
     if new == old or not (root / "supply-chain").is_dir():
         return None
     vet = cargo(root, "vet")
@@ -857,8 +909,10 @@ def npm(root: Path) -> list[str]:
     if not (root / "package-lock.json").is_file():
         return []
     old = npm_locked(root)
-    subprocess.run(["npm", "update", "--package-lock-only", "--ignore-scripts",
-                    "--no-audit", "--no-fund"], cwd=root, check=True, capture_output=True)
+    floors = standing(root)
+    aged(root / "package-lock.json", lambda name, has: fixes(floors, "npm", name, has), lambda: subprocess.run(
+        ["npm", "update", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"],
+        cwd=root, check=True, capture_output=True))
     return changed(old, npm_locked(root)) or (["indirect dependencies"]
                                               if git(root, "status", "--porcelain") else [])
 
@@ -1007,11 +1061,20 @@ def upgrade(root: Path) -> tuple[list[str], list[dict]]:
             continue
         if not has(root, crate, old):
             continue
+        copies = set(cargo_copies(root))
+        if age.waits("crates", crate, new):
+            age.note("crates", crate, new)
+            ready = [v for v in age.before("crates", crate, new, old) if v != old]
+            if not ready:
+                continue
+            new = ready[0]
         before = snapshot(root)
         step = cargo(root, "update", "--quiet", "-p", f"{crate}@{old}", "--precise", new)
         why = ""
         if step.returncode:
             why = "cargo updates it only together with other crates:\n" + tail(step)
+        elif stuck := settle(root, copies, pin_crates(root), cargo):
+            why = f"it needs {stuck[0]}, which waits until it is {age.DAYS} days old"
         else:
             vet = cargo(root, "vet")
             if vet.returncode:
@@ -1115,11 +1178,19 @@ def details(skipped: list[dict]) -> list[str]:
     return out
 
 
+def late(waiting: list[str] | None) -> list[str]:
+    """The body's list of the versions that wait."""
+    return ["", "## Waiting", "", f"A third-party release is taken once it is {age.DAYS} days old, or "
+            f"{age.FIX_HOURS} hours for the fix an advisory names. These are newer:", "",
+            *(f"- {line}" for line in waiting)] if waiting else []
+
+
 def body(pinned: list[str], updated: list[str], skipped: list[dict],
          others: dict[str, list[str]] | None = None, update: bool = True,
-         held: list[dict] | None = None) -> str:
+         held: list[dict] | None = None, waiting: list[str] | None = None) -> str:
     """The pull request's body. `held` is the pinned crates that stay for
-    want of an audit. `others` is each further section's lines,
+    want of an audit, and `waiting` the new versions not yet old enough
+    (age.py), with until when. `others` is each further section's lines,
     by heading; with `update` off, the body says the repository takes no
     third-party updates instead of listing them."""
     out = ["Opened by pubrules' nightly workflow, which updates this pull request each night "
@@ -1132,7 +1203,7 @@ def body(pinned: list[str], updated: list[str], skipped: list[dict],
     if not update:
         out += ["", "## Other dependencies", "",
                 "None: this repository takes no third-party updates; its pubrules.json sets `\"update\": false`."]
-        return "\n".join(out) + "\n"
+        return "\n".join(out + late(waiting)) + "\n"
     number = 2
     if updated or skipped:
         out += ["", f"## {number}. Other crates", "",
@@ -1148,7 +1219,7 @@ def body(pinned: list[str], updated: list[str], skipped: list[dict],
         out += ["", "### Skipped", "",
                 "Each needs an audit before the nightly takes it. cargo vet recommends, as `cargo vet suggest` would:", ""]
         out += details(skipped)
-    return "\n".join(out).rstrip("\n") + "\n"
+    return "\n".join(out + late(waiting)).rstrip("\n") + "\n"
 
 
 def nightly(root: Path, pubrel: str, body_path: Path) -> int:
@@ -1187,7 +1258,7 @@ def nightly(root: Path, pubrel: str, body_path: Path) -> int:
             if commit(root, title, others[heading]):
                 made.append(name)
     body_path.write_text(body(pinned, result["updated"], result["skipped"], others,
-                              any(update.values()), held),
+                              any(update.values()), held, age.waiting()),
                          encoding="utf-8")
     print(" ".join(made))
     return 0

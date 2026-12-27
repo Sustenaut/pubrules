@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -12,12 +13,22 @@ import tomllib
 import urllib.request
 from pathlib import Path
 
+from . import age
+from .advisories import fixes as fixes_of, standing
+from .age import INDEX_JSON
 from .pubdep_names import names
 
 LOCK = Path("tests/requirements.lock")
 
 
 REQUIREMENTS = Path("tests/requirements.txt")
+# A package a requirements lock pins by version.
+PINNED = re.compile(r"^([A-Za-z0-9][A-Za-z0-9_.-]*)(?:\[[^\]]*\])?==([^\s\\;]+)", re.M)
+
+
+def normal(name: str) -> str:
+    """A distribution's name as PEP 503 normalises it."""
+    return re.sub(r"[-_.]+", "-", name).lower()
 
 
 def sha256_of(url: str) -> str:
@@ -26,9 +37,6 @@ def sha256_of(url: str) -> str:
         for chunk in iter(lambda: response.read(1 << 16), b""):
             digest.update(chunk)
     return digest.hexdigest()
-
-
-INDEX_JSON = "https://pypi.org/pypi"
 
 
 def published_hashes(name: str, version: str) -> list[str]:
@@ -59,25 +67,77 @@ def pip() -> list[str]:
     return [sys.executable, f"{wheels[0]}/pip"]
 
 
-def lock(root: Path) -> int:
-    """Resolve requirements.txt and pin every package, with its sha256s.
+def resolved(root: Path, limits: dict[str, str]) -> list[dict]:
+    """What pip would install for requirements.txt within `limits`, a
+    constraint line per package held back, and the advisory floors' constraints."""
+    with tempfile.TemporaryDirectory() as tmp:
+        report, held = Path(tmp) / "report.json", Path(tmp) / "held.txt"
+        held.write_text("".join(f"{line}\n" for line in limits.values()), encoding="utf-8")
+        # The advisory floors' constraints, where the nightly wrote them (floors.py).
+        constraints = root / "tests" / "constraints.txt"
+        subprocess.run(
+            [*pip(), "install", "--dry-run", "--ignore-installed",
+             "--quiet", "--report", str(report), "-r", str(root / REQUIREMENTS),
+             *(["-c", str(constraints)] if constraints.is_file() else []),
+             *(["-c", str(held)] if limits else [])],
+            check=True, stdout=subprocess.DEVNULL,
+        )
+        return json.loads(report.read_text(encoding="utf-8"))["install"]
+
+
+def locked_versions(path: Path) -> dict[str, set[str]]:
+    """Package, by its normal name -> the versions a requirements lock pins of it."""
+    found: dict[str, set[str]] = {}
+    if path.is_file():
+        for name, version in PINNED.findall(path.read_text(encoding="utf-8")):
+            found.setdefault(normal(name), set()).add(version)
+    return found
+
+
+def old_enough(root: Path, floors: list[dict], take: tuple[str, ...]) -> list[dict]:
+    """What pip resolves with every version that waits (age.py) left out: each
+    new one it picks that waits is excluded with the package's others that do,
+    and pip asked again, until it picks none. When pip then finds no set, that
+    is said, with what was held back, and its error raised."""
+    had = locked_versions(root / LOCK)
+    limits: dict[str, str] = {}
+    while True:
+        try:
+            items = resolved(root, limits)
+        except subprocess.CalledProcessError:
+            if limits:
+                print(f"pubrules: pip finds no set of versions without those that wait ({', '.join(limits)}); "
+                      f"`pubrules lock --take NAME` takes one now", file=sys.stderr)
+            raise
+        again = False
+        for item in items:
+            name, version = normal(item["metadata"]["name"]), item["metadata"]["version"]
+            if item.get("is_direct") or name in take:
+                continue
+            has = had.get(name, set())
+            fixes = fixes_of(floors, "pypi", name, has)
+            if not age.waits("pypi", name, version, has, fixes):
+                continue
+            if name in limits:  # held already, and picked all the same: the index and pip disagree
+                raise SystemExit(f"pubrules: {name} {version} waits, and pip takes no other version of it")
+            age.note("pypi", name, version, fixes)
+            held = age.young("pypi", name, has, fixes) | {version}
+            limits[name] = name + ",".join(f"!={v}" for v in sorted(held, key=age.key))
+            again = True
+        if not again:
+            return items
+
+
+def lock(root: Path, take: tuple[str, ...] = (), floors: list[dict] | None = None) -> int:
+    """Resolve requirements.txt and pin every package, with its sha256s. A
+    third-party version new to the lock is taken once it is old enough
+    (age.py), or when `take` names its package.
 
     pip's own resolver, through `--dry-run --report`, so locking needs
     nothing beyond pip; the index's JSON API then supplies the hash of every
     file of each pinned version, so the lock installs on any platform.
     """
-    with tempfile.TemporaryDirectory() as tmp:
-        report = Path(tmp) / "report.json"
-        given = root / REQUIREMENTS
-        # The advisory floors' constraints, where the nightly wrote them (floors.py).
-        constraints = root / "tests" / "constraints.txt"
-        subprocess.run(
-            [*pip(), "install", "--dry-run", "--ignore-installed",
-             "--quiet", "--report", str(report), "-r", str(given),
-             *(["-c", str(constraints)] if constraints.is_file() else [])],
-            check=True, stdout=subprocess.DEVNULL,
-        )
-        items = json.loads(report.read_text(encoding="utf-8"))["install"]
+    items = old_enough(root, standing(root) if floors is None else floors, tuple(normal(n) for n in take))
     # pubtest's distribution is pubtestrules: a "pubtest" is PyPI's other
     # project, or a wheel of a pubtest before the name changed.
     if any(i["metadata"]["name"].lower() == "pubtest" for i in items):

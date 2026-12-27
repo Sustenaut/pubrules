@@ -11,10 +11,42 @@
       "tier": 2,
       "uses": []
     },
+    "advisories": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "d988a9234786d80404af15e7a6b3d071ba178b016a350586c8a39b0cd78bc1c6",
+      "interface": "c52bac3c03062dfab76494193f83f3f828f29c41d849df9db703e5a98490cda7",
+      "source": "746bb22043863920828d0c71107f8945242e26968107e20c297e8fab51d0f7de",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "pubbase:blocks",
+        "pubbase:canonical",
+        "pubbase:env",
+        "pubbase:errors",
+        "pubbase:files",
+        "pubbase:ids",
+        "pubbase:paths"
+      ]
+    },
+    "age": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "aef86d4d177d3a8d5fc55ff6fb3760017429d011e58ad96c78a39e47b3eecaac",
+      "interface": "7b3dae695b2a0381e98f2808f6e7647ec46772b8dc6302ec87130c66f4e5a49d",
+      "source": "07b06caf4c2cd26a60d9898e0a0dc3ca46a386cf585c8ec7404b69e7cca3669a",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "refs"
+      ]
+    },
     "api": {
       "behaviour": null,
       "contract": null,
-      "implementation": "0608998af598732c1294d678b6a394469036386a471588e198bffe8d078ce823",
+      "implementation": "2f93a0e7fda2f42fdd3545ca104aa66d6966b4b4fe4e6c347d08dea271f5061f",
       "interface": "c60a63b24608ca4de43b213b1ff09c045d4216a2af75d4efb2771b2b4a378989",
       "source": "a9bd8a0c1cc41de9462cc1cbe6586e3cdd81a4be2750712b21ee25ccb189a088",
       "tests": [],
@@ -222,7 +254,7 @@
     "ci": {
       "behaviour": "f13b219206e6ad1318c518bf1aa478ca1fe0652f659d39dc3c103d9b9c3d59f4",
       "contract": null,
-      "implementation": "f158fc921ec3fca1e50ad59cb05eadb7d3d0da48f83b4998a4306fcb51e4b76d",
+      "implementation": "67d7a71c7986be8b423f109228bd63b396a31a0051ada7ebf89c49c080f33d7c",
       "interface": "48e70223f4ac904a7c801c4993630af1da3791f8de45b2aefdaa8ac574d0b0b8",
       "rules": [
         "ci.actions-allowed",
@@ -263,17 +295,18 @@
     "cli": {
       "behaviour": "9c97fe21fbe05013a0ed89256a134a1c289be09a7547d029e39a4a814325952d",
       "contract": null,
-      "implementation": "ca248137e2e2bcd3761e5cd4afcca0743b96bcff7f43f00ae676152c9bd086e1",
+      "implementation": "ab13bbb87a68587cb4d29c33e73e414d89f1aa32c3eb1873f447ace553ab4c7e",
       "interface": "861595dbaad5e30f2e003437f97cfe42f03e63802675930c4d7cf19fc8fcc74d",
       "rules": [
         "cli.moved-commands"
       ],
-      "source": "502c67e01cea5e1b7d26d748f986a72b25c0d34e97ed61e8b3349170e6c70c9f",
+      "source": "e3387ebc0a24614d25651ce209186596345c134b9fb8b4b800d3d0f189728476",
       "tests": [],
       "third_party": [],
       "tier": 2,
       "uses": [
         "__init__",
+        "age",
         "audit",
         "audit_draft",
         "audit_prepare",
@@ -318,7 +351,7 @@
     "crates": {
       "behaviour": "5276955b16f0cb7ad4e612b3de12a8f213f81672addaa851699d5e99ee4f2f3f",
       "contract": null,
-      "implementation": "55b22c74f8f2a724039fe8cb95be98695c390dc9c3e6bd10690a9a6a25feedbe",
+      "implementation": "c9587c3142fa61ac191e413106612e3f3faece895f24f723b5b398d59a3bf583",
       "interface": "0a49b464a648da73108429dd20df048318f4b4f0290a2ebf8da09a85f5fe3679",
       "rules": [
         "crates.order",
@@ -336,7 +369,7 @@
     "decisions": {
       "behaviour": "840edf60c1c248d4cb79f88eb7d179c568e7dbb1e53298d7d59e73e0e8819bbb",
       "contract": null,
-      "implementation": "780fd73bedb8aac9fc90676305cf181ae18f82d0201ab155d98d436d238ebc7d",
+      "implementation": "c4b5de2ba9b83ff6fd23f794396480a2e89c491a0f39be08dcbd69ac675b1a49",
       "interface": "8b162526b6a271cb6b61fcaca95be42a233c8a5de5f3ce4b965793f254c70dfa",
       "rules": [
         "decisions.guard",
@@ -385,7 +418,7 @@
     "engine_calls": {
       "behaviour": null,
       "contract": null,
-      "implementation": "03563a9cf7c4803e11d6c2fbb0598105225bee97459bc70a5f8a9e33f801e3f4",
+      "implementation": "51440ce3cc16816dc65f91ec6a08e7b35226596df807cf24ced4109f83b0f9d1",
       "interface": "ba59fa427ff80c9c98cac05b95209853b1be6d9fc8af3519c6df139f3d7fe838",
       "source": "cfd7ef8d951d1e0d9d400e90e3dc54c728064a51a25f337eefee4396b55a9696",
       "tests": [],
@@ -397,29 +430,26 @@
       ]
     },
     "floors": {
-      "behaviour": "ed7c5d6b003e0c7cac17f5b9e2c63be17dd61a2e8f207caad8536722b1f8dff4",
+      "behaviour": "89aee4d0ea33be3f5f83dc4b78310fb10dc666fa9aceec20ddc985c2b853e0e9",
       "contract": null,
-      "implementation": "621f8224790b7b0a2d75391a385317d37d44c643c78d2b00a54fb1836e46a04c",
-      "interface": "b735872de2b2325e74180cffdbfd8cc97a6ea48e54bd2c0ce656a974db557f5f",
+      "implementation": "224bdfdbcbb749a276b2495e583083960928ee5bd81ec7a49398646e6694aaf2",
+      "interface": "84cb939cdd4de41d509383b8387cda21db3d5e6e4ce79f45e2e33db39b7f25fd",
       "rules": [
         "floors.applied",
         "floors.judged",
-        "floors.raised"
+        "floors.raised",
+        "floors.waits"
       ],
-      "source": "122d6d48dbc99388b6b6d71791b9767b6bd5630f73bbf9df2968d94a60cff416",
+      "source": "a0eaef4bb09eca6458ddb41ab1dcef004b02de193a77ca03d607408194e107f3",
       "tests": [],
       "third_party": [],
       "tier": 2,
       "uses": [
+        "advisories",
+        "age",
         "freshness",
         "locking",
-        "pubbase:blocks",
-        "pubbase:canonical",
-        "pubbase:env",
-        "pubbase:errors",
-        "pubbase:files",
-        "pubbase:ids",
-        "pubbase:paths"
+        "npm_age"
       ]
     },
     "freshness": {
@@ -512,7 +542,7 @@
     "jobs": {
       "behaviour": "0e899986d6f75bf86340c44e6ec32d177afd2a8293108b599216f253d2370ee9",
       "contract": null,
-      "implementation": "e7d5d922d52b6c285684a7bc5c5d7e289aa9f0456895ec677255881625b8ae3b",
+      "implementation": "b66328fcbbb280621dd1fa868126f033631e6b2b0ac432a14c2cdce743724c1e",
       "interface": "af91c99cb80a2e1d1afc2f3dfd3d98f079d16641539b76149ce8bddd4345cc99",
       "rules": [
         "jobs.block",
@@ -535,7 +565,7 @@
     "label_release": {
       "behaviour": "4b3f57810983a3151d57bebff38aa1b48ae8ad84b2e800864e5adbe3e6ffc7a9",
       "contract": null,
-      "implementation": "de22253e5334b3eab438f44d9edff4caa10163f732430ab9cfbf8b95d2d3b291",
+      "implementation": "9f1018a21f93c22cb7ed5cc2de8b8302f3bd06cdc779dc9789583a56a49e14d3",
       "interface": "c02cdff9eaae84d238e33c8b1345c548598ebab9bb01ccc76588cce16e6ecf43",
       "rules": [
         "label_release.engine-decides",
@@ -557,26 +587,29 @@
       ]
     },
     "locking": {
-      "behaviour": "f97a08bbe26d6a750aea25aaa88326ef0c20b60d5f26e62c9bc7eaa05d774917",
+      "behaviour": "f3e80413daf623e6a3e37cdd857f3dbfcadb19e411e6542fc7022c2dba50c789",
       "contract": null,
-      "implementation": "f663ad6689cb4a22fdc6aff6dc7c19b2d8d85ff45dc310d4cdbd84f7cd47c4ff",
-      "interface": "11ff8ae4aa73d94a97adc2c923760120342f33a13aa2a609c92a55b1bc6c7758",
+      "implementation": "ff61ee1810d4075450637fff78ca78a12f791d4a9becd4408bb7af27984072a8",
+      "interface": "06f57ec43e7cf7b44a3633775675711573c39d741154815a0e3c6cbbf6b42048",
       "rules": [
         "locking.items-record",
+        "locking.waits",
         "locking.whole-lock"
       ],
-      "source": "49a4f4226a44403bbeb2e5dcda0e2dd13eeafebea4a31b92f22bef212dab3da8",
+      "source": "3ee0c5d7045af57e3730ead82f82957abb1081e6efdbc2abf6a8ada7bf1181b5",
       "tests": [],
       "third_party": [],
       "tier": 2,
       "uses": [
+        "advisories",
+        "age",
         "pubdep_names"
       ]
     },
     "new": {
       "behaviour": "2050f2233e0369ddb49cde26d83ce908c446559cc9c61c0de36dfe7cfb838fc7",
       "contract": null,
-      "implementation": "ebad9d24028d464828b7170a131ac9a1044d77e0b2093d6de99b7ca7429f0413",
+      "implementation": "ee053466cf149a92f534500cae367d2eeca1584e9a5404215e754dfdfdbf70dc",
       "interface": "f2980bc1979f18ca6cf73e1edcc050e8364c05ae8b05a123cfe41f79cc83b6ca",
       "rules": [
         "new.conforming"
@@ -596,40 +629,48 @@
       ]
     },
     "nightly": {
-      "behaviour": "1fc964fe85e2660558059ef5b32be1dcdb9f5cc53b738731abcb1e99c4195c57",
+      "behaviour": "b30e526d436977417757af4b4841b93fa1e52d807f5901d41f4f5d1424f6c75f",
       "contract": null,
-      "implementation": "33e9aa2d3d86242ec5a56e3f2c07bda13dc894dbe5274ca63d4bc36cd720526b",
-      "interface": "8da95f9faa9908789efe770d0d52a86c6a959713a14fcde8121970ad9eae1e36",
+      "implementation": "2242905d5ea3a4e47cbb0581026258c1aa7d6528649f2ac5131f118ee1f9505b",
+      "interface": "12e98807307298a21994afbcba9e51565f1d8d6d4c726c870fa8904f8eb2140e",
       "rules": [
         "nightly.actions",
         "nightly.body",
         "nightly.change-rows",
+        "nightly.crates-wait",
         "nightly.exact-moves",
         "nightly.integrations-shape",
         "nightly.modules-and-wheels",
         "nightly.no-needless-change",
+        "nightly.npm-waits",
         "nightly.other-pins",
         "nightly.pinned-crates",
         "nightly.pubrel-arguments",
         "nightly.pubrules-pins",
+        "nightly.says-what-waits",
         "nightly.settings",
         "nightly.unaudited-crates",
-        "nightly.uv-locks"
+        "nightly.uv-locks",
+        "nightly.uv-waits"
       ],
-      "source": "30c8f92b604b8d6f496220c75137fb43d3d1efd202acd20494b22f879411ba78",
+      "source": "075ae0a1161a939c9615fb04e2754d2a3a31068d2e46d856a82cc6b301f0d952",
       "tests": [],
       "third_party": [],
       "tier": 2,
       "uses": [
         "__init__",
+        "advisories",
+        "age",
         "ci",
         "conform",
+        "floors",
         "freshness",
         "gherkin",
         "hooks",
         "integrations_file",
         "locking",
         "nightly_settings",
+        "npm_age",
         "paths",
         "providers",
         "refs",
@@ -642,7 +683,7 @@
     "nightly_settings": {
       "behaviour": "9ef579ee8236e3bb0722855bb87def133c959189bae5f050699406dfe415da95",
       "contract": null,
-      "implementation": "0e9977be7c4b8ce30320e8eff311cb7f9ad796ce9469127bc87f08078ff56cd2",
+      "implementation": "f1fb3b1f825abf43ab8199d59c8b63e801c926ac4b9db8293d820bb9a831165a",
       "interface": "fa079f89ce835b19e2160b0540143f1c949eac78886befb2754435e053ac853d",
       "rules": [
         "nightly_settings.sound-block"
@@ -653,6 +694,19 @@
       "tier": 2,
       "uses": [
         "ci"
+      ]
+    },
+    "npm_age": {
+      "behaviour": null,
+      "contract": null,
+      "implementation": "947f2937d68d52b0eeba278f6f0e32f6d88757dbe2c9cd411e4cd90c42b842ac",
+      "interface": "c218f9449f93d37cdedef2d5e664cd6977387acc3dfb4358ea0d5689dc1a9a07",
+      "source": "c029e4344dd35786ca49f2431f5f125d6254d44f8acc156160b2a0872267d12f",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": [
+        "age"
       ]
     },
     "paths": {
@@ -707,7 +761,7 @@
     "providers": {
       "behaviour": "97efd92f7255a9df6cbe79c1c4c83a971d1eb6cf22f0f4d5248a24e1e20ea06b",
       "contract": null,
-      "implementation": "c0528e6d63297217b663c737c9e60ba2ed250b95f1749a919afa673dd501a6c5",
+      "implementation": "a895395d349ba260ea8e3712a4fc41bc03866230e1557b262e166f659a3d7a2c",
       "interface": "ba99b0c3c9e087fb27524b7410c882273297a94d71dee3ea49b3cf627215a307",
       "rules": [
         "providers.launchers"
@@ -734,7 +788,7 @@
     "publishing": {
       "behaviour": "d9f10228537d83570a51efa76230c1900cec319c1e55f3b3545ca077f69eb9f0",
       "contract": null,
-      "implementation": "e7c72572e92b596e4bcc0c8aaa2f716644054b847eeeed68f7c4845b1a3bd0e1",
+      "implementation": "e35ed397e6bdb1e6ba529380ef418d02e6388b297ea142840969ab7826c80e73",
       "interface": "f9c5cc202987f7bc3453af3ee52b0a089a919abc221e7607213523102f29a6d8",
       "rules": [
         "publishing.one-writer"
@@ -761,7 +815,7 @@
     "release_cut": {
       "behaviour": "0d2491b25e2d3efeb96ac78eeccdec8936aaecfea6a342299d79ee1829834f39",
       "contract": null,
-      "implementation": "2074de1f5fbcd74f6553f2ffe9b5318ef8c08d93248782962edd28f6e9b65ced",
+      "implementation": "3bd177ea4712e8bacdd337b597c31326a68540c37d4266c590cfd9ab7d2c6db1",
       "interface": "579e7ff2a3afc12c26e71e559aff628a7ed40e64c7f88dcde519723a5dd2b554",
       "rules": [
         "release_cut.signed-by-approver"
@@ -777,7 +831,7 @@
     "release_wave": {
       "behaviour": "4a43d09472331d6dcf24c904634c2b7a6d39f4d86547745665eb1a07599527d8",
       "contract": null,
-      "implementation": "90a5b10e59a2e6f90747398490b41d29ddc3dad0c44a729f56ff3eb9ca07a889",
+      "implementation": "a921de634efd04b0caa56802359b044fbe227ccd55e7e138a5eaf27ea2785044",
       "interface": "792ff49df09cafa4b1374095e7620d5729e9462d523dbcc3f6d7345670223ca4",
       "rules": [
         "release_wave.approved",
@@ -795,21 +849,23 @@
       ]
     },
     "releases": {
-      "behaviour": "ccc026ef04597d0dd9f6a1970b2537aee9fd666fa94ddb9e63e9f7a95acdfdb1",
+      "behaviour": "7a5608665247d27d4610f8a2713e8d255561a4d5beb2d6442d9c09d2e493ee6c",
       "contract": null,
-      "implementation": "a3c7393f173c818d9fbcacef99dae94c7a2dd1b7483d9c15fc906753aeba2632",
-      "interface": "469038f01ba84f310a10380551f380f7c5b5460ee172e4aece28c2d828d4aaec",
+      "implementation": "79a458a5de3e6c7fa85d00e2e3c22f57ed5dc2f19bc9afa30b6f98235b695611",
+      "interface": "3dd1ab99df1ccfb4c14a3e29e853cb6e721dfb796caa10575eeb30154b4aea83",
       "rules": [
         "releases.new-package",
-        "releases.own-pins"
+        "releases.own-pins",
+        "releases.waits"
       ],
-      "source": "8b5f5f6fdc5e3ce18d15b26979856638d2755fe4583677ddca282c724d558c49",
+      "source": "3524d9ecf3d42eab51703ad61bb2862d3f64fb9260db91a94b7927e72de54fe7",
       "tests": [],
       "third_party": [
         "pypi:pubint"
       ],
       "tier": 2,
       "uses": [
+        "age",
         "locking",
         "protect",
         "refs"
@@ -832,7 +888,7 @@
     "repository": {
       "behaviour": "00cee3926078f3fec6965a57a47b95296bafa908d548a1f382353fab7057a523",
       "contract": null,
-      "implementation": "05eced3af0d9f731bf4620d99867258dfa32bdc60fb2363a6bc1187f40ef331e",
+      "implementation": "22e24af6d34c01bca5770ebb76709f9e8abe7fc6ec3622e7ba1129ab9948812e",
       "interface": "cacf461899f3e2d712d059e8dba552cb3c8fee5d1473e32f88a509f4655d38f3",
       "rules": [
         "repository.content",
@@ -910,7 +966,7 @@
     "security": {
       "behaviour": "1783b62964c8181f6fff6b3c5e20a697643b7e8af3108b8a8abbac33e8ccce29",
       "contract": null,
-      "implementation": "8c6df8f331d82d2e1774c6ce26638f643baa26b96c83323022879b5120b3bda1",
+      "implementation": "3aa928c5210c9427a90567ca5ec8fc1bfcb9eea542d8c589b91a2f34ef3b813d",
       "interface": "7961f74db7fd462bbb3fdc400f8b93c94b59c5b7822183df2b0b188a69b628b4",
       "rules": [
         "security.dependabot"
@@ -927,7 +983,7 @@
     "service_needs": {
       "behaviour": "f8a9fa10a98705c98b2995e003e254f2641f95cdab5a42e90542a031ee09db93",
       "contract": null,
-      "implementation": "12968f47e8bc95a2cc8688464927f4518a62453db17e35af84c8c1693a4fb719",
+      "implementation": "b82770c189fe3b4e0daf18e8e395d9895f9720bd9670a308f67b0d90613dc7bd",
       "interface": "b282eaf42b38d08612ed6e706e8722c4a3fa76bc44942a5ad15e0c9cb91109c0",
       "rules": [
         "service_needs.caller",
@@ -1062,7 +1118,7 @@
     "wheel": {
       "behaviour": "30cbda13f3f1829a7494bb1f7cba0cc9242c37f0dd719eba56a26c83befb6959",
       "contract": null,
-      "implementation": "adae0e00a3c72a4562020dbdf0d5b95320b7d6aa5be0ea6161f409cc740cdec2",
+      "implementation": "e1fdf3dc9d84aa351da69ffd047c53d6161bfd50717539901bcd0e79e6c8dce5",
       "interface": "b5c6cc7d9030a46ecf76260f8cacef50b00215b8988e82f9f0261bcb5613e624",
       "rules": [
         "wheel.release-only"
