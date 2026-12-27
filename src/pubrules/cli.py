@@ -51,6 +51,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .age import say as waits
 from .locking import (  # noqa: F401
     INDEX_JSON,
     LOCK,
@@ -199,7 +200,10 @@ def main(argv: list[str] | None = None) -> int:
                    help="do not lock the test requirements, which needs the network")
     p = commands.add_parser("sync", help="rewrite, or with --check verify, the managed files")
     p.add_argument("--check", action="store_true")
-    commands.add_parser("lock", help="pin tests/requirements.txt with hashes")
+    p = commands.add_parser("lock", help="pin tests/requirements.txt with hashes, each new third-party version once "
+                            "it is 3 days old")
+    p.add_argument("--take", action="append", default=[], metavar="NAME",
+                   help="take this package's newest version now, however new it is; may be given again")
     commands.add_parser("jobs", help="the workflows of this repository that a person can start, as JSON: "
                         "what a package or the jobs block declares")
     p = commands.add_parser("derived", help="the generated files: make them, check them, or list them")
@@ -356,15 +360,19 @@ def main(argv: list[str] | None = None) -> int:
         from .nightly import pins
         for line in pins(root, args.pubrel, lock=not args.no_lock):
             print(line)
+        waits()
         return 0
     if args.command == "actions":
         from .nightly import actions
         for line in actions(root):
             print(line)
+        waits()
         return 0
     if args.command == "crates":
         from .nightly import crates
-        return crates(root, args.report)
+        done = crates(root, args.report)
+        waits()
+        return done
     if args.command == "record":
         from .nightly import record
         for package in record(root, args.text, args.category):
@@ -416,7 +424,10 @@ def main(argv: list[str] | None = None) -> int:
             sys.exit("pubrules: audit takes prepare, draft, --check or --standard")
         from .audit import run as audit
         return audit(root, args.check if args.check is not None else [], args.standard)
-    return lock(root)
+    try:
+        return lock(root, tuple(args.take))
+    finally:
+        waits()
 
 
 if __name__ == "__main__":

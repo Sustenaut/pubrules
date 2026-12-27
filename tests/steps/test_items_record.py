@@ -101,6 +101,8 @@ def index(tmp_path, env, name, version, same, newer):
         api.mkdir(parents=True)
         (api / "json").write_text(json.dumps(
             {"urls": [{"digests": {"sha256": hashlib.sha256(wheel.read_bytes()).hexdigest()}}]}))
+        (api.parent / "json").write_text(json.dumps(
+            {"releases": {release: [{"upload_time_iso_8601": "2020-01-01T00:00:00Z"}]}}))
     env.update(PIP_NO_INDEX="1", PIP_FIND_LINKS=str(links), PUBRULES_INDEX_JSON=(tmp_path / "index").as_uri())
 
 

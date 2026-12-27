@@ -678,7 +678,7 @@ Feature: The nightly keeps every pub* repository current, through a pull request
       """
       ["requirements.lock: compiled again"]
       """
-    And "uv" was run with "pip compile --generate-hashes requirements.in -o requirements.lock"
+    And "uv" was run with "pip compile --generate-hashes requirements.in -o requirements.lock --only-binary :all:"
     And "uv" was run 1 times
 
   Scenario: A uv lock that fails to compile is said and left

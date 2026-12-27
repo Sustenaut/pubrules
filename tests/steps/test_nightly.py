@@ -590,13 +590,6 @@ def committed_action(repo, monkeypatch, slug, old, latest):
     monkeypatch.setattr(nightly, "tag_commit", lambda s, tag: "2" * 40)
 
 
-@when(parsers.parse('the nightly compiles again the locks made from "{source}"'))
-def recompiles(pubtest_ctx, source):
-    root = pubtest_ctx.directory
-    changes = []
-    pubtest_ctx.attempt(lambda: (nightly.recompile(root, [root / source], changes), changes)[1])
-
-
 @when(parsers.parse('I find the pubrules pins in a lock pinning "{wheel}"'))
 def pins_in_lock(pubtest_ctx, wheel):
     from pubrules.freshness import PIN  # noqa: PLC0415

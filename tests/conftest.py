@@ -8,6 +8,7 @@ registers a step only in the module that defines it, or in a conftest.
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import shlex
 import shutil
@@ -17,6 +18,8 @@ from pathlib import Path
 
 import pytest
 from pytest_bdd import given, parsers, then, when
+
+LONG_AGO = dt.datetime(2020, 1, 1, tzinfo=dt.timezone.utc)
 
 # This checkout: the workflows and actions pubrules ships are its own.
 SOURCE = Path(__file__).resolve().parents[1]
@@ -94,6 +97,34 @@ def pypi_pages(monkeypatch):
     monkeypatch.setattr(nightly, "read_url", read)
     nightly.pypi_latest.cache_clear()
     return pages
+
+
+class AllOld(dict):
+    """A package no scenario lists: each version of it was published long ago."""
+
+    def __contains__(self, version):
+        return True
+
+    def __getitem__(self, version):
+        return LONG_AGO
+
+    def get(self, version, default=None):
+        return LONG_AGO
+
+
+@pytest.fixture(autouse=True)
+def listed(monkeypatch):
+    """The registries, as pubrules reads the age of a release there, when a
+    scenario runs it in this process: (ecosystem, package) -> {version: when}.
+    One not listed is old. Run as a program it reads PUBRULES_INDEX_JSON and the
+    rest, so a scenario gives those pages; its clock is far ahead, so that what
+    a recording holds is old too, until a scenario says what the time is."""
+    from pubrules import age  # noqa: PLC0415
+    found: dict[tuple[str, str], dict] = {}
+    monkeypatch.setattr(age, "releases", lambda ecosystem, name: found.get((ecosystem, name), AllOld()))
+    monkeypatch.setattr(age, "WAITING", {})
+    monkeypatch.setenv("PUBRULES_AGE_NOW", "2099-01-01T00:00:00Z")
+    return found
 
 
 @pytest.fixture(autouse=True)
@@ -432,3 +463,11 @@ def _map_files(ctx, mapping) -> None:
         mapped = mapping(text, found)
         if mapped != text:
             path.write_text(mapped, encoding="utf-8")
+
+
+@when(parsers.parse('the nightly compiles again the locks made from "{source}"'))
+def recompiles(pubtest_ctx, source):
+    from pubrules import nightly  # noqa: PLC0415
+    root = pubtest_ctx.directory
+    changes = []
+    pubtest_ctx.attempt(lambda: (nightly.recompile(root, [root / source], changes), changes)[1])

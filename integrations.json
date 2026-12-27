@@ -26,6 +26,7 @@
       "plugin": "crates-io.publish",
       "paths": [
         "plugins/rust-crate-quality/.claude-plugin/plugin.json",
+        "src/pubrules/age.py",
         "src/pubrules/audit_prepare.py",
         "src/pubrules/crates.py",
         "src/pubrules/jobs.py",
@@ -112,6 +113,13 @@
       "mode": "required"
     },
     {
+      "plugin": "npm.publish",
+      "paths": [
+        "src/pubrules/age.py"
+      ],
+      "mode": "required"
+    },
+    {
       "plugin": "osv.audit",
       "paths": [
         ".github/workflows/job-osv.yml"
@@ -121,7 +129,7 @@
     {
       "plugin": "pypi.publish",
       "paths": [
-        "src/pubrules/locking.py",
+        "src/pubrules/age.py",
         "src/pubrules/release_wave.py"
       ],
       "mode": "required"
