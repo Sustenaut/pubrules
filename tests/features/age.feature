@@ -27,6 +27,15 @@ Feature: A third-party release waits before a repository takes it
     Then it succeeds
     And "tests/requirements.lock" pins "helper==2.0"
 
+  Scenario: A source release that waits runs none of its own code
+    Given PyPI has "demo" 1.0 of "2026-11-01"
+    And PyPI has a source release of "demo", 1.1 of "2026-12-27", that leaves a mark when built
+    And a file "tests/requirements.txt" holding "demo"
+    When I run pubrules "lock"
+    Then it succeeds
+    And "tests/requirements.lock" pins "demo==1.0"
+    And nothing of the source release ran
+
   Scenario: A version the lock already has stays, however new it is
     Given PyPI has "demo" 1.0 of "2026-11-01", 1.1 of "2026-12-26" and 1.2 of "2026-12-27"
     And a file "tests/requirements.txt" holding "demo"
@@ -55,6 +64,15 @@ Feature: A third-party release waits before a repository takes it
     Then it succeeds
     And "tests/requirements.lock" pins "demo==1.0"
     And stderr mentions "waits: demo 1.1, since when it was published could not be read"
+
+  Scenario: A package whose ages cannot be read at all stays where it is
+    Given PyPI has "demo" 1.0 of "2026-11-01" and 1.1 of "2026-12-01"
+    And PyPI does not answer when the versions of "demo" came
+    And a file "tests/requirements.txt" holding "demo"
+    And a file "tests/requirements.lock" holding "demo==1.0"
+    When I run pubrules "lock"
+    Then it succeeds
+    And "tests/requirements.lock" pins "demo==1.0"
 
   Scenario: A version is as new as the newest of its files
     Given PyPI has "demo" 1.0 of "2026-11-01" and 1.1 of "2026-12-01"
@@ -143,11 +161,36 @@ Feature: A third-party release waits before a repository takes it
     When the nightly updates the npm packages
     Then the npm lock has "demo" at 1.1.0
 
-  Scenario: npm takes our own scope's package at once
+  Scenario: npm's packages under our name are no exception, since anyone may take a name there
     Given an npm registry with "@sustenaut/theme" 1.0.0 of "2026-11-01" and 1.1.0 of "2026-12-27"
     And an npm lock with "@sustenaut/theme" at 1.0.0
     When the nightly updates the npm packages
-    Then the npm lock has "@sustenaut/theme" at 1.1.0
+    Then the npm lock has "@sustenaut/theme" at 1.0.0
+
+  Scenario: A package from our own git repositories is not npm's to judge
+    Given an npm lock with "theme" at 1.0.0 from "git+ssh://git@github.com/Sustenaut/theme.git#9b5539a"
+    When the versions in the npm lock are read
+    Then the result is "{}"
+
+  Scenario: An update that would lose a platform's build is put back
+    Given an npm registry with "demo" 1.0.0 of "2026-11-01" and 1.1.0 of "2026-12-27T01:00:00"
+    And an npm registry with "helper" 1.0.0 of "2026-11-01" and 1.1.0 of "2026-12-27T01:00:00"
+    And each version of "demo" there has the optional "helper" of the same version
+    And a floors.json whose advisory gives the npm package "demo" 1.1.0 as fixed
+    And an npm lock with "demo" and its "helper" at 1.0.0
+    When the nightly updates the npm packages
+    Then the npm lock has "demo" at 1.0.0 and "helper" at 1.0.0
+    And stderr mentions "package-lock.json stays as it was: npm left out helper (of demo 1.1.0), which waits"
+
+  Scenario: An npm that fails is said, and the nightly goes on
+    Given an npm registry with "demo" 1.0.0 of "2026-11-01" and 1.1.0 of "2026-12-27T01:00:00"
+    And an npm registry with "helper" 1.0.0 of "2026-11-01" and 1.1.0 of "2026-12-27T01:00:00"
+    And each version of "demo" there needs the "helper" of the same version
+    And a floors.json whose advisory gives the npm package "demo" 1.1.0 as fixed
+    And an npm lock with "demo" and its "helper" at 1.0.0
+    When the nightly updates the npm packages
+    Then the npm lock has "demo" at 1.0.0 and "helper" at 1.0.0
+    And stderr mentions "package-lock.json stays as it was: npm failed: npm error code ETARGET"
 
   Scenario: npm takes the fix an advisory names after 6 hours, and nothing newer
     Given an npm registry with "demo" 1.0.0 of "2026-11-01", 1.1.0 of "2026-12-27T01:00:00" and 1.2.0 of "2026-12-27T02:00:00"
@@ -232,6 +275,37 @@ Feature: A third-party release waits before a repository takes it
       | 5 hours | left for later   | npm       | 2026-12-27T07:00:00 |       |
       | 5 hours | left for later   | pypi      | 2026-12-27T07:00:00 |       |
       | 7 hours | copied in        | crates    | 2026-12-27T05:00:00 | demo  |
+
+  Scenario: A fix npm can't install without a version that waits is left for a person
+    Given an npm registry with "app" 1.0.0 of "2026-11-01"
+    And every version of "app" there needs "demo"
+    And an npm registry with "demo" 1.0.0 of "2026-11-01" and 1.1.0 of "2026-12-27T01:00:00"
+    And an npm registry with "helper" 1.0.0 of "2026-11-01" and 1.1.0 of "2026-12-27T01:00:00"
+    And each version of "demo" there needs the "helper" of the same version
+    And an npm lock of "app" 1.0.0, "demo" 1.0.0 and "helper" 1.0.0
+    And a floors file whose advisory gives the "npm" package "demo" 1.1.0 as fixed
+    When the floors are applied
+    Then package.json is as it was
+    And the npm lock has "demo" at 1.0.0 and "helper" at 1.0.0
+    And what is left says "ETARGET" and "take it by hand, or wait"
+
+  Scenario: A raised floor that waits leaves the one in force where it is
+    Given the "npm" lock has "demo" at 1.1.0
+    And a floors.json whose advisory gives the npm package "demo" 1.1.0 as fixed
+    And package.json holds "demo" up to the floors.json
+    And the registry lists the "npm" package "demo" with 1.1.0 of "2026-11-01" and 1.2.0 of "2026-12-27T11:00:00"
+    And a floors file whose advisory gives the "npm" package "demo" 1.2.0 as fixed
+    When the floors the night can raise are read
+    Then package.json is as it was
+    And the floor of "demo" copied in is 1.1.0
+
+  Scenario: One copy's fix that waits does not hold back another's
+    Given a Cargo.lock with two copies of "demo", 1.0.0 and 2.0.0
+    And the registry lists the "crates" package "demo" with 1.0.1 of "2026-11-01" and 2.0.1 of "2026-12-27T11:00:00"
+    And a floors file whose advisory gives the crate "demo" 1.0.1 and 2.0.1 as fixed
+    And a cargo that moves a crate where it is told
+    When the floors are applied
+    Then the copies of "demo" are now 1.0.1 and 2.0.0
 
   Scenario: Of several fixes only the lowest above the locked version is exempt
     When the fixes of "demo" 5.5.0 are read, where one branch is fixed in 5.7.3 and another in 7.8.6

@@ -6,7 +6,9 @@ the versions that wait left out, so npm resolves the rest as it always does:
 the newest old enough within each range, for what a package brings along too.
 The packages themselves still come from the registry: the lock keeps its
 addresses and hashes. Then the lock npm made is read, and put back as it was
-if a version that waits is in it all the same.
+if a version that waits is in it all the same, or is missing from it: npm leaves
+an optional dependency it can't find out of the lock without a word, and a
+package's platform builds are optional dependencies published with it.
 """
 
 from __future__ import annotations
@@ -15,6 +17,8 @@ import contextlib
 import http.server
 import json
 import os
+import re
+import subprocess
 import sys
 import threading
 import urllib.error
@@ -23,17 +27,39 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 from . import age
+from .refs import OWNER
+
+# Where a lock says a package comes from, when that is a git repository of ours.
+OUR_GIT = re.compile(rf"git\+(?:ssh|https)://(?:git@)?github\.com/{OWNER}/", re.I)
 
 
 def versions(lock: Path) -> dict[str, set[str]]:
     """Package -> the versions package-lock.json has of it. An alias is read
-    by the name of the package it stands for."""
+    by the name of the package it stands for. Those from our own git
+    repositories are left out: they don't come from npm's registry."""
     found: dict[str, set[str]] = {}
     for where, entry in json.loads(lock.read_text(encoding="utf-8")).get("packages", {}).items():
-        if "node_modules/" in where and "version" in entry and not entry.get("link"):
+        if "node_modules/" in where and "version" in entry and not entry.get("link") \
+                and not OUR_GIT.match(str(entry.get("resolved", ""))):
             name = entry.get("name") or where.rsplit("node_modules/", 1)[1]
             found.setdefault(name, set()).add(entry["version"])
     return found
+
+
+def missing(lock: Path) -> dict[tuple[str, str], str]:
+    """The optional dependencies a package in the lock names and the lock does
+    not hold: (the package with its version, the dependency) -> the range asked for."""
+    packages = json.loads(lock.read_text(encoding="utf-8")).get("packages", {})
+    out = {}
+    for where, entry in packages.items():
+        for name, wanted in entry.get("optionalDependencies", {}).items():
+            at = where
+            while f"{at}/node_modules/{name}".lstrip("/") not in packages:
+                if not at:
+                    out[(f"{where.rsplit('node_modules/', 1)[-1]} {entry.get('version', '')}".strip(), name)] = wanted
+                    break
+                at = at.rpartition("node_modules/")[0].rstrip("/")
+    return out
 
 
 def without(page: dict, hidden: set[str]) -> dict:
@@ -100,13 +126,15 @@ def registry(hidden: Callable[[str], set[str]]) -> Iterator[None]:
         server.server_close()
 
 
-def aged(lock: Path, fixes: Callable[[str, set[str]], set[str]], run: Callable[[], object]) -> bool:
+def aged(lock: Path, fixes: Callable[[str, set[str]], set[str]],
+         run: Callable[[], subprocess.CompletedProcess]) -> str:
     """`run`, an npm command that writes `lock`, with the versions that wait
     out of its reach. `fixes` says which are security fixes for the versions
-    locked of a package, whose wait is shorter. False when the lock npm
-    made has one all the same: it is put back, with package.json."""
+    locked of a package, whose wait is shorter. Empty when all went well. When
+    npm fails, or its lock has a version that waits or lacks an optional one
+    that does, the lock and package.json are put back, and why is said and returned."""
     saved = {p: p.read_bytes() for p in (lock, lock.parent / "package.json") if p.is_file()}
-    had = versions(lock)
+    had, lacked = versions(lock), missing(lock)
 
     def limits(name: str) -> dict:
         has = had.get(name, set())
@@ -123,13 +151,24 @@ def aged(lock: Path, fixes: Callable[[str, set[str]], set[str]], run: Callable[[
         return out
 
     with registry(hidden):
-        run()
+        done = run()
+    why = ""
+    if done.returncode:
+        said = [line for line in str(done.stderr or "").splitlines() if line.strip()]
+        why = f"npm failed: {' '.join(said[:2]) or f'exit {done.returncode}'}"
     taken = [f"{name} {v}" for name, found in sorted(versions(lock).items())
              for v in sorted(found) if age.waits("npm", name, v, **limits(name))]
-    if not taken:
-        return True
+    # Asked for by a range, any version of it that waits may be the one npm wanted.
+    dropped = [f"{name} (of {of})" for (of, name), wanted in ({} if why else missing(lock)).items()
+               if (of, name) not in lacked and (young := age.young("npm", name, **limits(name)))
+               and (wanted in young or not age.STABLE.fullmatch(wanted))]
+    if not why and taken:
+        why = f"npm took {', '.join(taken)}, which {'waits' if len(taken) == 1 else 'wait'}"
+    if not why and dropped:
+        why = f"npm left out {', '.join(dropped)}, which {'waits' if len(dropped) == 1 else 'wait'}"
+    if not why:
+        return ""
     for path, data in saved.items():
         path.write_bytes(data)
-    print(f"pubrules: warning: {lock.name} stays as it was: npm took {', '.join(taken)}, which "
-          f"{'waits' if len(taken) == 1 else 'wait'}", file=sys.stderr)
-    return False
+    print(f"pubrules: warning: {lock.name} stays as it was: {why}", file=sys.stderr)
+    return why

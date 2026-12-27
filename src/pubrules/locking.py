@@ -69,7 +69,9 @@ def pip() -> list[str]:
 
 def resolved(root: Path, limits: dict[str, str]) -> list[dict]:
     """What pip would install for requirements.txt within `limits`, a
-    constraint line per package held back, and the advisory floors' constraints."""
+    constraint line per package held back, and the advisory floors' constraints.
+    Wheels only: pip runs a source release's own code to learn what it needs,
+    which would be before its age is looked at."""
     with tempfile.TemporaryDirectory() as tmp:
         report, held = Path(tmp) / "report.json", Path(tmp) / "held.txt"
         held.write_text("".join(f"{line}\n" for line in limits.values()), encoding="utf-8")
@@ -77,7 +79,7 @@ def resolved(root: Path, limits: dict[str, str]) -> list[dict]:
         constraints = root / "tests" / "constraints.txt"
         subprocess.run(
             [*pip(), "install", "--dry-run", "--ignore-installed",
-             "--quiet", "--report", str(report), "-r", str(root / REQUIREMENTS),
+             "--only-binary", ":all:", "--quiet", "--report", str(report), "-r", str(root / REQUIREMENTS),
              *(["-c", str(constraints)] if constraints.is_file() else []),
              *(["-c", str(held)] if limits else [])],
             check=True, stdout=subprocess.DEVNULL,
@@ -119,10 +121,13 @@ def old_enough(root: Path, floors: list[dict], take: tuple[str, ...]) -> list[di
             if not age.waits("pypi", name, version, has, fixes):
                 continue
             if name in limits:  # held already, and picked all the same: the index and pip disagree
-                raise SystemExit(f"pubrules: {name} {version} waits, and pip takes no other version of it")
+                print(f"pubrules: {name} {version} waits, and pip takes no other version of it", file=sys.stderr)
+                raise subprocess.CalledProcessError(1, "pip")
             age.note("pypi", name, version, fixes)
             held = age.young("pypi", name, has, fixes) | {version}
             limits[name] = name + ",".join(f"!={v}" for v in sorted(held, key=age.key))
+            if has and not age.releases("pypi", name):  # no ages to read: it stays where it is
+                limits[name] = f"{name}=={max(has, key=age.key)}"
             again = True
         if not again:
             return items

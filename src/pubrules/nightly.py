@@ -555,14 +555,15 @@ def relocked(root: Path) -> None:
 def compiled(root: Path, lock: Path, argv: list[str]) -> subprocess.CompletedProcess:
     """A `uv pip compile` run again. Where it takes a version that waits (age.py),
     the lock is put back and uv asked once more for what was published before the
-    wait began, but for our own packages, those it had and a floor's fix."""
+    wait began, but for our own packages, those it had and a floor's fix. Wheels
+    only, as `pubrules lock` (locking.resolved)."""
     from .locking import locked_versions  # noqa: PLC0415
     saved, had, floors = lock.read_bytes(), locked_versions(lock), standing(root)
 
     def run(more: list[str]) -> tuple[subprocess.CompletedProcess, list[tuple[str, str]]]:
         # The lock's header names the command, which stays the one a person runs.
-        done = subprocess.run([*argv, *more], cwd=lock.parent, capture_output=True, text=True, check=False,
-                              env={**os.environ, "UV_CUSTOM_COMPILE_COMMAND": " ".join(argv)} if more else None)
+        done = subprocess.run([*argv, "--only-binary", ":all:", *more], cwd=lock.parent, capture_output=True, text=True, check=False,
+                              env={**os.environ, "UV_CUSTOM_COMPILE_COMMAND": " ".join(argv)})
         return done, [] if done.returncode else [
             (n, v) for n, found in locked_versions(lock).items() for v in found
             if age.waits("pypi", n, v, had.get(n, set()), fixes(floors, "pypi", n, had.get(n, set())))]
@@ -905,14 +906,15 @@ def changed(old: dict[str, str], new: dict[str, str]) -> list[str]:
 def npm(root: Path) -> list[str]:
     """Every npm package updated to the newest version its range in
     package.json allows, in package-lock.json only and without running an
-    install script. The direct dependencies that moved, one line each."""
+    install script. The direct dependencies that moved, one line each; none when
+    npm fails, which is said."""
     if not (root / "package-lock.json").is_file():
         return []
     old = npm_locked(root)
     floors = standing(root)
     aged(root / "package-lock.json", lambda name, has: fixes(floors, "npm", name, has), lambda: subprocess.run(
         ["npm", "update", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"],
-        cwd=root, check=True, capture_output=True))
+        cwd=root, check=False, capture_output=True, text=True))
     return changed(old, npm_locked(root)) or (["indirect dependencies"]
                                               if git(root, "status", "--porcelain") else [])
 

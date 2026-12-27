@@ -394,16 +394,14 @@ def raise_npm_package(root: Path, lock: Path, floors: list[dict], found: list[Be
         config["overrides"] = kept
     else:
         config.pop("overrides", None)
-    before = manifest.read_text(encoding="utf-8")
 
-    def install() -> None:
+    def install() -> subprocess.CompletedProcess:
         manifest.write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        run(package, "npm", "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund")
+        return run(package, "npm", "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund")
 
-    if not aged(root / lock, lambda name, has: fixes(floors, "npm", name, has), install):
-        manifest.write_text(before, encoding="utf-8")
-        left += [f"{b.copy.package} {b.copy.version} at {npm_at(b.copy)}: its fix brings a version less than "
-                 f"{age.DAYS} days old: take it by hand, or wait" for b in found if not across_major(b)]
+    if why := aged(root / lock, lambda name, has: fixes(floors, "npm", name, has), install):
+        left += [f"{b.copy.package} {b.copy.version} at {npm_at(b.copy)}: its fix can't go in with what is "
+                 f"{age.DAYS} days old ({why}): take it by hand, or wait" for b in found if not across_major(b)]
         return
     moved = {c.where: c.version for c in npm_copies(root) if c.lock == lock.as_posix()}
     for b in found:
@@ -466,9 +464,15 @@ def apply(root: Path, path: Path) -> tuple[list[str], list[str]]:
     for b in early:
         age.note(b.copy.ecosystem, b.copy.package, b.floor["min"],
                  fixes([b.floor], b.copy.ecosystem, b.copy.package, [b.copy.version]))
-    floors = [f for f in floors if not any(f is b.floor for b in early)]
-    found = [b for b in found if not any(b.floor is e.floor for e in early)]
-    raise_crates(root, [b for b in found if b.copy.ecosystem == "crates"], out, left)
+    # The one the repository already has for that package stays until then. A crate's
+    # other copies, each raised by itself, needn't wait for it.
+    crates = [b for b in found if b.copy.ecosystem == "crates" and b not in early]
+    floors = [g for f in floors for g in ([f] if not any(f is b.floor for b in early) else [
+        h for h in held if (h["ecosystem"], normal(h["ecosystem"], h["package"]))
+        == (f["ecosystem"], normal(f["ecosystem"], f["package"]))])]
+    found = below(root, floors)
+    crates += [b for b in found if b.copy.ecosystem == "crates" and b.copy not in [c.copy for c in crates]]
+    raise_crates(root, crates, out, left)
     raise_npm(root, floors, [b for b in found if b.copy.ecosystem == "npm"], out, left)
     raise_python(root, floors, [b for b in found if b.copy.ecosystem == "pypi"], out, left)
     for b in below(root, floors):

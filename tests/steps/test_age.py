@@ -79,6 +79,35 @@ def pypi_has(tmp_path, env, name, text):
     on_pypi(tmp_path, env, name, times(text))
 
 
+@given(parsers.parse('PyPI has a source release of "{name}", {version} of "{day}", that leaves a mark when built'))
+def source_release(tmp_path, name, version, day):
+    top = f"{name}-{version}"
+    files = {
+        "pyproject.toml": '[build-system]\nrequires = []\nbuild-backend = "backend"\nbackend-path = ["."]\n',
+        "PKG-INFO": f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n",
+        "backend.py": f"open({str(tmp_path / 'built')!r}, 'w').close()\n",
+    }
+    with tarfile.open(tmp_path / "links" / f"{top}.tar.gz", "w:gz") as tar:
+        for path, text in files.items():
+            entry = tarfile.TarInfo(f"{top}/{path}")
+            entry.size = len(text.encode())
+            tar.addfile(entry, io.BytesIO(text.encode()))
+    path = tmp_path / "index" / name / "json"
+    page = json.loads(path.read_text())
+    page["releases"][version] = [{"upload_time_iso_8601": when_of(day)}]
+    path.write_text(json.dumps(page))
+
+
+@then("nothing of the source release ran")
+def nothing_ran(tmp_path):
+    assert not (tmp_path / "built").exists()
+
+
+@given(parsers.parse('PyPI does not answer when the versions of "{name}" came'))
+def no_page(tmp_path, name):
+    (tmp_path / "index" / name / "json").unlink()
+
+
 @given(parsers.parse('a file of "{name}" {version} came on "{day}"'))
 def later_file(tmp_path, name, version, day):
     path = tmp_path / "index" / name / "json"
@@ -139,8 +168,15 @@ def uv_asked(tmp_path, until, own):
 # --- npm ---------------------------------------------------------------------------
 
 
-def tarball(name, version, needs):
-    manifest = json.dumps({"name": name, "version": version, "dependencies": {n: "*" for n in needs}}).encode()
+def manifest_of(found, name, version):
+    """What a version's package.json says: `needs` of any version, `same` and `optional` of its own."""
+    return {"name": name, "version": version,
+            "dependencies": {**{n: "*" for n in found["needs"]}, **{n: version for n in found["same"]}},
+            "optionalDependencies": {n: version for n in found["optional"]}}
+
+
+def tarball(found, name, version):
+    manifest = json.dumps(manifest_of(found, name, version)).encode()
     out = io.BytesIO()
     with tarfile.open(fileobj=out, mode="w:gz") as tar:
         entry = tarfile.TarInfo("package/package.json")
@@ -163,14 +199,14 @@ def registry(monkeypatch, tmp_path):
                 self.end_headers()
                 return
             if file:
-                body = tarball(name, file[:-4].rsplit("-", 1)[1], found["needs"])
+                body = tarball(found, name, file[:-4].rsplit("-", 1)[1])
             else:
                 body = json.dumps({
                     "name": name, "dist-tags": {"latest": max(found["times"], key=age.key)}, "time": found["times"],
-                    "versions": {v: {"name": name, "version": v, "dependencies": {n: "*" for n in found["needs"]},
+                    "versions": {v: {**manifest_of(found, name, v),
                                      "dist": {"tarball": f"{address}/{name}/-/{name.split('/')[-1]}-{v}.tgz",
                                               "integrity": "sha512-" + base64.b64encode(hashlib.sha512(
-                                                  tarball(name, v, found["needs"])).digest()).decode()}}
+                                                  tarball(found, name, v)).digest()).decode()}}
                                  for v in found["times"]}}).encode()
             self.send_response(200)
             self.send_header("Content-Length", str(len(body)))
@@ -193,7 +229,7 @@ def registry(monkeypatch, tmp_path):
 
 @given(parsers.re(r'an npm registry with "(?P<name>[^"]+)" (?P<text>.+)'))
 def npm_registry(registry, listed, name, text):
-    registry["packages"][name] = {"times": times(text), "needs": []}
+    registry["packages"][name] = {"times": times(text), "needs": [], "same": [], "optional": []}
     listed[("npm", name)] = {v: age.moment(t) for v, t in times(text).items()}
 
 
@@ -202,7 +238,46 @@ def npm_needs(registry, name, needs):
     registry["packages"][name]["needs"].append(needs)
 
 
-@given(parsers.parse('an npm lock with "{name}" at {version}'))
+@given(parsers.re(r'each version of "(?P<name>\w+)" there (?P<how>needs|has) the (?:optional )?"(?P<other>\w+)" of the same version'))
+def npm_same(registry, name, how, other):
+    registry["packages"][name]["same" if how == "needs" else "optional"].append(other)
+
+
+@given(parsers.parse('an npm lock with "{name}" and its "{other}" at {version}'))
+def npm_locked_both(repo, registry, name, other, version):
+    lock_npm(repo, registry, {name: version, other: version})
+
+
+@given(parsers.re(r'an npm lock of (?P<copies>"\w+" \S+, .+)'))
+def npm_locked_all(repo, registry, copies):
+    lock_npm(repo, registry, dict(re.findall(r'"(\w+)" ([\d.]+)', copies)))
+
+
+def lock_npm(repo, registry, copies):
+    """A lock npm would make of these copies, of which package.json needs the first."""
+    npm_locked(repo, *next(iter(copies.items())))
+    lock = json.loads((repo / "package-lock.json").read_text())
+    for name, version in copies.items():
+        said = {k: v for k, v in manifest_of(registry["packages"][name], name, version).items() if v and k != "name"}
+        lock["packages"][f"node_modules/{name}"] = said
+    (repo / "package-lock.json").write_text(json.dumps(lock))
+
+
+@given(parsers.parse('an npm lock with "{name}" at {version} from "{address}"'))
+def npm_locked_from(repo, name, version, address):
+    npm_locked(repo, name, version)
+    path = repo / "package-lock.json"
+    lock = json.loads(path.read_text())
+    lock["packages"][f"node_modules/{name}"]["resolved"] = address
+    path.write_text(json.dumps(lock))
+
+
+@when("the versions in the npm lock are read")
+def npm_lock_read(ctx, repo):
+    ctx.attempt(lambda: npm_age.versions(repo / "package-lock.json"))
+
+
+@given(parsers.re(r'an npm lock with "(?P<name>[^"]+)" at (?P<version>[\d.]+)$'))
 def npm_locked(repo, name, version):
     (repo / "package.json").write_text(json.dumps({"name": "site", "version": "1.0.0", "dependencies": {name: "^1.0.0"}}))
     (repo / "package-lock.json").write_text(json.dumps({
@@ -213,8 +288,12 @@ def npm_locked(repo, name, version):
 
 @given(parsers.parse('an npm that takes "{name}" {version} whatever it is offered'))
 def stubborn_npm(repo, monkeypatch, name, version):
-    monkeypatch.setattr(nightly.subprocess, "run", lambda command, *a, **k: (
-        npm_locked(repo, name, version) if command[0] == "npm" else _RUN(command, *a, **k)))
+    def run(command, *a, **k):
+        if command[0] != "npm":
+            return _RUN(command, *a, **k)
+        npm_locked(repo, name, version)
+        return subprocess.CompletedProcess(command, 0, "", "")
+    monkeypatch.setattr(nightly.subprocess, "run", run)
 
 
 @when("the nightly updates the npm packages")
@@ -337,15 +416,77 @@ def lock_has(repo, ecosystem, name, version):
         (repo / "tests" / "requirements.lock").write_text(f"{name}=={version} \\\n    --hash=sha256:00\n")
 
 
-@when("the floors the night can raise are read")
+@when("the floors the night can raise are read", target_fixture="applied")
 def floors_applied(repo, monkeypatch):
     monkeypatch.setattr(floors, "run", lambda *a: subprocess.CompletedProcess(a, 0, "", ""))
-    floors.apply(repo, repo / "floors-in.json")
+    return floors_applied_for_real(repo)
 
 
 @then(parsers.re(r'the floors file copied in names "(?P<named>[^"]*)"'))
 def floors_named(repo, named):
     assert [f["package"] for f in json.loads((repo / "floors.json").read_text())["floors"]] == named.split()
+
+
+@given(parsers.parse('package.json holds "{name}" up to the floors.json'))
+def held_up(repo, name):
+    block = json.loads((repo / "floors.json").read_text())["floors"][0]
+    config = json.loads((repo / "package.json").read_text())
+    config["overrides"] = dict([floors.npm_override(block)])
+    (repo / "package.json").write_text(json.dumps(config))
+
+
+@given(parsers.parse('a floors file whose advisory gives the crate "{name}" {a} and {b} as fixed'))
+def floors_two(repo, name, a, b):
+    block = floor("crates", name, b)
+    block["floors"][0]["advisories"][0]["affected"] = [
+        {"introduced": "0", "fixed": a}, {"introduced": b.split(".")[0] + ".0.0", "fixed": b}]
+    (repo / "floors-in.json").write_text(json.dumps(block))
+
+
+@given(parsers.parse('a Cargo.lock with two copies of "{name}", {a} and {b}'))
+def cargo_two(repo, name, a, b):
+    write_cargo(repo, {name: a})
+    first = (repo / "Cargo.lock").read_text()
+    write_cargo(repo, {name: b})
+    second = (repo / "Cargo.lock").read_text().removeprefix("version = 4\n\n")
+    (repo / "Cargo.lock").write_text(first + "\n" + second)
+
+
+@given("a cargo that moves a crate where it is told")
+def cargo_moves(repo, monkeypatch):
+    def run(_at, *argv):
+        if "--precise" in argv:
+            old = argv[argv.index("-p") + 1].split("@")[1]
+            lock = repo / "Cargo.lock"
+            lock.write_text(lock.read_text().replace(f'"{old}"', f'"{argv[-1]}"'))
+        return subprocess.CompletedProcess(argv, 0, "", "")
+    monkeypatch.setattr(floors, "run", run)
+
+
+@then(parsers.parse('the copies of "{name}" are now {a} and {b}'))
+def copies_now(repo, name, a, b):
+    assert sorted(c.version for c in floors.cargo_copies(repo) if c.package == name) == [a, b]
+
+
+@when("the floors are applied", target_fixture="applied")
+def floors_applied_for_real(repo):
+    before = (repo / "package.json").read_text() if (repo / "package.json").is_file() else ""
+    return {"package.json": before, "left": floors.apply(repo, repo / "floors-in.json")[1]}
+
+
+@then("package.json is as it was")
+def manifest_kept(repo, applied):
+    assert (repo / "package.json").read_text() == applied["package.json"]
+
+
+@then(parsers.parse('what is left says "{one}" and "{other}"'))
+def left_says(applied, one, other):
+    assert any(one in line and other in line for line in applied["left"]), applied["left"]
+
+
+@then(parsers.parse('the floor of "{name}" copied in is {version}'))
+def floor_copied(repo, name, version):
+    assert {f["package"]: f["min"] for f in json.loads((repo / "floors.json").read_text())["floors"]} == {name: version}
 
 
 @when(parsers.parse('the fixes of "{name}" {version} are read, where one branch is fixed in {a} and another in {b}'))

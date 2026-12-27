@@ -8,8 +8,9 @@ commands take the newest version that is old enough, and never move back.
 
 What does not wait:
 
-- our own packages, by an exact list (OWN) or our npm scope: anyone may publish
-  a new `pub...` name on PyPI. What our packages depend on waits;
+- our own packages, by an exact list (OWN): anyone may publish a new `pub...`
+  name on PyPI. On npm we publish none; ours come from our own git
+  repositories, whose copies npm_age.py leaves out. What ours depend on waits;
 - a version the lock already has;
 - a security fix, which waits FIX_HOURS hours instead: the lowest version an
   advisory floor's advisories (floors.py) give as fixed above the one locked.
@@ -36,8 +37,6 @@ import urllib.parse
 import urllib.request
 from collections.abc import Set
 
-from .refs import OWNER
-
 DAYS = 3
 WAIT = dt.timedelta(days=DAYS)
 FIX_HOURS = 6
@@ -50,7 +49,6 @@ OWN = {
     "crates": frozenset(),  # a repository's own are nightly.pins.crates
     "npm": frozenset(),
 }
-NPM_SCOPE = f"@{OWNER.lower()}/"
 INDEX_JSON = "https://pypi.org/pypi"
 NPM_REGISTRY = "https://registry.npmjs.org"
 CRATES_API = "https://crates.io/api/v1/crates"
@@ -92,8 +90,6 @@ def old_enough(published: dt.datetime | None, wait: dt.timedelta = WAIT) -> bool
 
 
 def own(ecosystem: str, name: str) -> bool:
-    if ecosystem == "npm" and name.startswith(NPM_SCOPE):
-        return True
     return (re.sub(r"[-_.]+", "-", name).lower() if ecosystem == "pypi" else name) in OWN[ecosystem]
 
 

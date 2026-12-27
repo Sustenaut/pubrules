@@ -1320,7 +1320,7 @@ day still moves, and none ever moves back. The pull request lists what waits
 and until when, and `pubrules lock` says it on stderr.
 
 - **Ours don't wait:** the packages `OWN` in `src/pubrules/age.py` lists by
-  name, our npm scope, our GitHub owner's repositories and the crates
+  name, whatever comes from our GitHub owner's repositories, and the crates
   `nightly.pins.crates` names. What they depend on waits.
 - **A security fix waits 6 hours:** the lowest version an advisory floor's
   advisories give as fixed above the one locked. Newer versions, and what the
