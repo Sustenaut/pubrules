@@ -12,6 +12,7 @@ it fails the suite until the fixture is updated and the change recorded.
 from . import __version__ as version
 from .conform import run as conform
 from .floors import copies as locked_copies
+from .floors import fixes_waiting
 from .floors import inside as in_affected_range
 from .floors import key as version_key
 from .floors import problems as floors_problems
@@ -59,6 +60,7 @@ __all__ = [
     # The jobs a person can start for a repository, from every installed package's hook.
     "repository_jobs",
     # Advisory floors: a floors file's problems, a repository's locked copies, a
-    # version's sort key, and whether one lies in an advisory's affected ranges.
-    "floors_problems", "locked_copies", "version_key", "in_affected_range",
+    # version's sort key, whether one lies in an advisory's affected ranges, and which
+    # of an advisory's fixes are too new to take yet.
+    "floors_problems", "locked_copies", "version_key", "in_affected_range", "fixes_waiting",
 ]

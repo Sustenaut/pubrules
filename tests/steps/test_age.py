@@ -355,6 +355,12 @@ def fixes_read(pubtest_ctx, name, version, a, b):
     pubtest_ctx.attempt(lambda: sorted(floors.fixes(block, "npm", name, [version])))
 
 
+@when(parsers.parse('the fixes that wait are read for "{name}" {one} and {other}, fixed in {a} and {b}'))
+def fixes_waiting_read(pubtest_ctx, name, one, other, a, b):
+    affected = [{"introduced": "0", "fixed": a}, {"introduced": "6.0.0", "fixed": b}]
+    pubtest_ctx.attempt(lambda: floors.fixes_waiting("npm", name, affected, [one, other]))
+
+
 @when(parsers.parse('the nightly writes a body while "{line}" waits'), target_fixture="body")
 def body_waits(line):
     return nightly.body([], [], [], waiting=[line])

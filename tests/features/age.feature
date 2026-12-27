@@ -237,6 +237,11 @@ Feature: A third-party release waits before a repository takes it
     When the fixes of "demo" 5.5.0 are read, where one branch is fixed in 5.7.3 and another in 7.8.6
     Then the result is "["5.7.3"]"
 
+  Scenario: A control plane is told which of an advisory's fixes are too new to take
+    Given the registry lists the "npm" package "demo" with 5.7.3 of "2026-12-27T09:00:00" and 7.8.6 of "2026-12-27T01:00:00"
+    When the fixes that wait are read for "demo" 5.5.0 and 7.0.0, fixed in 5.7.3 and 7.8.6
+    Then the result is "["demo 5.7.3, until 2026-12-27 15:00 UTC"]"
+
   @rule:nightly.says-what-waits
   Rule: The pull request lists what waits, and until when
 

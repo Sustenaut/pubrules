@@ -169,10 +169,14 @@ def remember(kind: str, name: str, version: str, published: dt.datetime | None, 
     WAITING[(kind, name, version)] = published + wait if published else None
 
 
+def line(name: str, version: str, until: dt.datetime | None) -> str:
+    return f"{name} {version}, " + (f"until {until:%Y-%m-%d %H:%M} UTC" if until
+                                    else "since when it was published could not be read")
+
+
 def waiting() -> list[str]:
     """What waits, one line each, and until when."""
-    return [f"{name} {version}, " + (f"until {until:%Y-%m-%d %H:%M} UTC" if until
-                                     else "since when it was published could not be read")
+    return [line(name, version, until)
             for (_, name, version), until in sorted(WAITING.items(), key=lambda i: (i[0][0], i[0][1], key(i[0][2])))]
 
 

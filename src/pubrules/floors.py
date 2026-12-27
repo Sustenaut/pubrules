@@ -279,6 +279,17 @@ def target(b: Below) -> str | None:
                         for v in age.releases(c.ecosystem, c.package)) else None
 
 
+def fixes_waiting(ecosystem: str, package: str, affected: list[dict], versions: Iterable[str]) -> list[str]:
+    """The fixes an advisory names for the locked `versions` of a package that are
+    not old enough to take yet (age.py), one line each: its version and until when.
+    A control plane asks before it makes a floor of the advisory."""
+    advisory = {"ecosystem": ecosystem, "package": package, "advisories": [{"affected": affected}]}
+    named = fixes([advisory], ecosystem, package, versions)
+    known = age.releases(ecosystem, package)
+    return [age.line(package, v, known[v] + age.FIX_WAIT if known.get(v) else None)
+            for v in sorted(named, key=key) if age.waits(ecosystem, package, v, fixes=named)]
+
+
 def settle(root: Path, had: set[Copy], ours: Iterable[str], cargo: Callable[..., subprocess.CompletedProcess],
            fixed: Iterable[tuple[str, str]] = ()) -> list[str]:
     """After a cargo update: each crate it newly locked that waits (age.py) moved
