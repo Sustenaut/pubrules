@@ -92,15 +92,15 @@ RUFF_REQUIREMENT = ("# Ruff, which the lint job runs with pubrules-ruff.toml's r
                     f"ruff=={RUFF}\n")
 
 
-# The pubdep that checks a package's items record (items.json), pinned in
+# The pubdep that checks a package's cublets record (cublets.json), pinned in
 # tests/requirements-pubrules.txt where pyproject.toml has a [tool.pubdep]
-# table, so the functional job's `pubdep items --check` keeps the record true.
-# The nightly moves it with pubrules.
-PUBDEP = "0.1.1"
+# table, so the functional job's `pubdep cublets --check` keeps the record
+# true. The nightly moves it with pubrules.
+PUBDEP = "0.2.0"
 
 
-PUBDEP_REQUIREMENT = ("# pubdep, which the functional job runs as `pubdep items --check`, since\n"
-                      "# pyproject.toml has a [tool.pubdep] table (its items record):\n"
+PUBDEP_REQUIREMENT = ("# pubdep, which the functional job runs as `pubdep cublets --check`, since\n"
+                      "# pyproject.toml has a [tool.pubdep] table (its cublets record):\n"
                       f"pubdep=={PUBDEP}\n")
 
 
@@ -725,7 +725,7 @@ def sync(root: Path, check: bool) -> int:
             print(f"pubrules: {LOCK} does not pin ruff {RUFF}, which the lint job runs; run `pubrules lock`",
                   file=sys.stderr)
         if pubdep_stale:
-            print(f"pubrules: {LOCK} does not pin pubdep {PUBDEP}, which checks the items record; "
+            print(f"pubrules: {LOCK} does not pin pubdep {PUBDEP}, which checks the cublets record; "
                   "run `pubrules lock`", file=sys.stderr)
         from .refs import branch_pins, release_commit, stale_pins  # noqa: PLC0415
         actions, unversioned = stale_pins(root, __version__, release_commit())
@@ -778,7 +778,7 @@ def sync(root: Path, check: bool) -> int:
     elif ruff_stale:
         print(f"now run `pubrules lock`: {LOCK} does not pin ruff {RUFF}, which the lint job runs")
     elif pubdep_stale:
-        print(f"now run `pubrules lock`: {LOCK} does not pin pubdep {PUBDEP}, which checks the items record")
+        print(f"now run `pubrules lock`: {LOCK} does not pin pubdep {PUBDEP}, which checks the cublets record")
     return 1 if unreported or python_bad else 0
 
 

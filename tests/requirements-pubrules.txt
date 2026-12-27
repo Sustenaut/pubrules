@@ -14,6 +14,6 @@ hypothesis==6.170.5
 # pubtest floor: 0.4.0
 pubtestrules>=0.4.0
 pubrules==0.69.0
-# pubdep, which the functional job runs as `pubdep items --check`, since
-# pyproject.toml has a [tool.pubdep] table (its items record):
-pubdep==0.1.3
+# pubdep, which the functional job runs as `pubdep cublets --check`, since
+# pyproject.toml has a [tool.pubdep] table (its cublets record):
+pubdep==0.2.0

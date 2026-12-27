@@ -32,8 +32,8 @@ pubrules = [
     "ruleset.json",
     "tag-ruleset.json",
     "board/rules.json",
-    # The items record (pubdep), so a package that uses pubrules' items finds their ids.
-    "items.json",
+    # The cublets record (pubdep), so a package that uses pubrules' cublets finds their ids.
+    "cublets.json",
     "tools.json",
     # The commit of the release's tag, which the release CI writes before
     # it builds the wheel; a source tree has none (refs.py).
@@ -57,4 +57,4 @@ tier = 2
 
 # Committed, but made from the code: an edit to them alone runs no test.
 [tool.pubtest]
-derived = ["src/pubrules/items.json"]
+derived = ["src/pubrules/cublets.json"]
