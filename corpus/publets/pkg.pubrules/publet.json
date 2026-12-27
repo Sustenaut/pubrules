@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.77.0 is released as v0.77.0 from commit 1088f8c7282be819b96f33a87d3d3172e749425b.",
+      "content": "pubrules 0.77.1 is released as v0.77.1 from commit 2c6448ea5e5331f79380a51186eb53eac886cd23.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.77.0",
+            "0.77.1",
             "pubrules --version",
-            "pubrules 0.77.0",
-            "v0.77.0",
-            "1088f8c7282be819b96f33a87d3d3172e749425b"
+            "pubrules 0.77.1",
+            "v0.77.1",
+            "2c6448ea5e5331f79380a51186eb53eac886cd23"
           ]
         ]
       },
-      "scope": "the published release v0.77.0 of pubrules",
+      "scope": "the published release v0.77.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "1088f8c7282be819b96f33a87d3d3172e749425b"
+          "revision": "2c6448ea5e5331f79380a51186eb53eac886cd23"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.77.0 was released on 2026-12-26 from commit 1088f8c7282be819b96f33a87d3d3172e749425b with these changes.",
+      "content": "pubrules 0.77.1 was released on 2026-12-27 from commit 2c6448ea5e5331f79380a51186eb53eac886cd23 with these changes.",
       "data": {
         "columns": [
           {
@@ -58,48 +58,24 @@
         "rows": [
           [
             "added",
-            "`pubrules jobs`, `pubrules.api.repository_jobs` and the entry-point group `sustenaut.jobs`: the workflows of a repository that a person can start, declared by the package that does the work (publishing a release to PyPI or crates.io again, copying the public records) or by the repository's own `jobs` block in pubrules.json"
-          ],
-          [
-            "fixed",
-            "`pubrules pins` and the nightly move a repository's own `pubrules==X` in a requirements file to the pubrules they run, so a service that uses pubrules as a library keeps one version of it in its image's lock and its tests'"
-          ],
-          [
-            "fixed",
-            "The nightly asks PyPI for a package's newest release, and the wheel mirror only when PyPI cannot be read: a mirror holds only what some lock already pins, so mirrored repositories never moved"
-          ],
-          [
-            "changed",
-            "On a push to main the sonar job reports a failed quality gate or an outage as an error on the run and passes, so it no longer holds a release the pull request was already checked for"
-          ],
-          [
-            "fixed",
-            "The sonar scan gives SonarQube Cloud the package's version (sonar.projectVersion), so new code means since the last release"
-          ],
-          [
-            "fixed",
-            "A carried audit verdict keeps its first sentence and names the report with its reasons, instead of adding every release's lines again"
-          ],
-          [
-            "fixed",
-            "`pubrules doc-coverage` counts a public function declared `async`, `unsafe` or `extern`, and a test that is an async function: it passed over them, so one without an example was not reported and TESTING.md left it out"
+            "release-wave.yml takes `package`, the one package to release: refused, with the reason on the run's page, when it is not due or waits for another; the caller needs a pubfleet whose `waves` has `--only`"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.77.0 of pubrules",
+      "scope": "the published release v0.77.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "1088f8c7282be819b96f33a87d3d3172e749425b"
+          "revision": "2c6448ea5e5331f79380a51186eb53eac886cd23"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrules 0.77.0 passed these security checks before release on 2026-12-26.",
+      "content": "pubrules 0.77.1 passed these security checks before release on 2026-12-27.",
       "data": {
         "columns": [
           {
@@ -131,44 +107,44 @@
             "approval",
             "",
             "",
-            "https://github.com/Sustenaut/release-controlplane/actions/runs/52009299833"
+            "https://github.com/Sustenaut/release-controlplane/actions/runs/52051129836"
           ],
           [
             "approval",
             "approved_plan",
             "",
             "",
-            "36563317f723173c87104224d4d3d0a6b8c4149495f4de02a17acae7520e07cb"
+            "e32f285eba3f52f110baf1eb400f9684f1a8a5292e6b59f9e8edd4840413d3f5"
           ],
           [
             "approval",
             "approved_sha",
             "",
             "",
-            "1088f8c7282be819b96f33a87d3d3172e749425b"
+            "2c6448ea5e5331f79380a51186eb53eac886cd23"
           ],
           [
             "approval",
             "cut_sha",
             "",
             "",
-            "1088f8c7282be819b96f33a87d3d3172e749425b"
+            "2c6448ea5e5331f79380a51186eb53eac886cd23"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.77.0 of pubrules",
+      "scope": "the published release v0.77.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "1088f8c7282be819b96f33a87d3d3172e749425b"
+          "revision": "2c6448ea5e5331f79380a51186eb53eac886cd23"
         }
       ]
     }
   },
-  "created": "2026-12-26T00:00:00Z",
+  "created": "2026-12-27T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
