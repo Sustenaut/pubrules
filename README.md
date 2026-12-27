@@ -1382,11 +1382,12 @@ A failing property prints the input that broke it; Hypothesis also prints a
 
 ## Generated files
 
-A repository's generated files are the items record (`src/PKG/items.json`), where its
+A repository's generated files are the cublets record (`src/PKG/cublets.json`; items.json
+with a pubdep before 0.2), where its
 pyproject.toml has a `[tool.pubdep]` table, and each file pubrules.json's `derived` block
 names: `"derived": {"files": [{"path": "src/pubrules/standard.json", "write": ["python", "-m",
 "pubrules.standard"]}]}`, with an optional `"check"` command that holds a file to rules of its
-own (pubdep's `items --check` does for the items record).
+own (pubdep's `cublets --check` does for the cublets record).
 
 - `pubrules derived --write` makes every one; `--check` makes them, then fails where a
   committed one changed, a check failed, or a built one is missing; `--list` prints them as

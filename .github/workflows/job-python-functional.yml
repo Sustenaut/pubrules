@@ -108,10 +108,10 @@ jobs:
         with: { run: '${{ inputs.setup }}' }
       - if: inputs.sync-check
         run: .venv/bin/pubrules sync --check
-      # The generated files (pubrules derived): the items record (items.json),
+      # The generated files (pubrules derived): the cublets record (cublets.json),
       # where pyproject.toml has a [tool.pubdep] table, and those pubrules.json's
       # derived block names. Each is made again: a committed one must not change,
-      # a built one is made for the tests, and pubdep holds the items record to
+      # a built one is made for the tests, and pubdep holds the cublets record to
       # its rules (current, no cycle, no use of a higher tier).
       - name: Make the generated files, and check the committed ones are current
         run: |
