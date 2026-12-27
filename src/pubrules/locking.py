@@ -189,13 +189,24 @@ def project_name(root: Path) -> str | None:
     return tomllib.loads(pyproject.read_text(encoding="utf-8")).get("project", {}).get("name")
 
 
+def reads_crates(root: Path) -> bool:
+    """Whether pubdep reads the crates of a Rust workspace: its Cargo.toml has
+    a [workspace.metadata.pubdep] table. It keeps no cublets record."""
+    manifest = root / "Cargo.toml"
+    if not manifest.is_file():
+        return False
+    workspace = tomllib.loads(manifest.read_text(encoding="utf-8")).get("workspace", {})
+    return "pubdep" in workspace.get("metadata", {})
+
+
 def pins_pubdep(root: Path) -> bool:
-    """Whether tests/requirements-pubrules.txt pins pubdep: where the package
-    keeps a cublets record, except in pubdep's own repository, where the
+    """Whether tests/requirements-pubrules.txt pins pubdep: where it reads a
+    Rust workspace's crates, and where a Python package keeps a cublets
+    record, except in pubdep's own repository, where the
     pubdep that checks the record is the source tree, installed beside the
     lock, and a released pubdep would pull its own, older dependencies into
     the lock (pubdep 0.1 wants pubbase 0.2 while the source wants 0.3)."""
-    return records_items(root) and project_name(root) != "pubdep"
+    return reads_crates(root) or (records_items(root) and project_name(root) != "pubdep")
 
 
 def refresh_items(root: Path) -> None:

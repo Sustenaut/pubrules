@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "pubrules pins pubdep 0.3.0, and does so for a Rust repository too: where Cargo.toml has a [workspace.metadata.pubdep] table, tests/requirements-pubrules.txt pins it, `pubrules sync` takes a `pubdep==` line out of tests/requirements.txt, and `sync --check` fails on one. A package with a [tool.pubdep] table moves to pubdep 0.3.0 at its next `pubrules bump` or nightly, and `pubrules lock` writes its cublets record again: the `behaviour` of a cublet with proofs or models moves once."
+}

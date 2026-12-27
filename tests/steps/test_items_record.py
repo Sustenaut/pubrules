@@ -31,6 +31,13 @@ def pubdep_table(repo):
     path.write_text(path.read_text() + "\n[tool.pubdep]\ntier = 2\n")
 
 
+@given(parsers.re(r"a Rust workspace(?P<read> that pubdep reads)?"))
+def rust_workspace(repo, read):
+    (repo / "Cargo.toml").write_text(
+        '[workspace]\nmembers = []\n' + ('\n[workspace.metadata.pubdep]\nname = "demo"\n' if read else ""))
+    (repo / "pubrules.json").write_text(json.dumps({"kind": "rust"}))
+
+
 @given(parsers.re(r"a lock that pins this pubrules and (?P<pubdep>no pubdep|the pubdep it checks records with)"))
 def lock(repo, pubdep):
     lines = [f"pubrules=={__version__} \\\n    {HASH}\n"]

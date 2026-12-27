@@ -46,6 +46,89 @@ Feature: A package that keeps an items record has it checked
     When I run pubrules "sync" "--check"
     Then stderr does not mention "pubdep"
 
+  @rule:repository.pubdep-pin
+  Rule: A Rust workspace that pubdep reads gets its version from pubrules, and pins none of its own
+
+  Scenario: A [workspace.metadata.pubdep] table brings the pubdep that `make rules` runs
+    Given a Rust workspace that pubdep reads
+    When I run pubrules "sync"
+    Then tests/requirements-pubrules.txt pins the pubdep this pubrules checks records with
+    And the file "tests/requirements-pubrules.txt" includes "[workspace.metadata.pubdep] table"
+
+  Scenario: Without the table there is no pubdep, and the repository's own pin stays
+    Given a Rust workspace
+    And a file "tests/requirements.txt" holding:
+      """
+      pubtestrules==0.8.13
+      pubdep==0.2.1
+      -r requirements-pubrules.txt
+      """
+    When I run pubrules "sync"
+    Then tests/requirements-pubrules.txt names no pubdep
+    And the file "tests/requirements.txt" includes "pubdep==0.2.1"
+
+  Scenario: Its own pin is taken out, with the comment that is about it
+    Given a Rust workspace that pubdep reads
+    And a file "tests/requirements.txt" holding:
+      """
+      # The steps the suite runs with.
+      pubtestrules==0.8.13
+      # `pubdep rules --check`: each rule is run by its scenarios.
+      pubdep==0.2.1
+      -r requirements-pubrules.txt
+      # Coverage.
+      coverage==7.16.2
+      """
+    When I run pubrules "sync"
+    Then it prints "updated  tests/requirements.txt (pubdep: requirements-pubrules.txt pins it)"
+    And the file "tests/requirements.txt" holds:
+      """
+      # The steps the suite runs with.
+      pubtestrules==0.8.13
+      -r requirements-pubrules.txt
+      # Coverage.
+      coverage==7.16.2
+      """
+
+  Scenario: A comment about something else above it stays
+    Given a Rust workspace that pubdep reads
+    And a file "tests/requirements.txt" holding:
+      """
+      # What the suite needs:
+      pubdep==0.2.1
+      pubtestrules==0.8.13
+      -r requirements-pubrules.txt
+      """
+    When I run pubrules "sync"
+    Then the file "tests/requirements.txt" holds:
+      """
+      # What the suite needs:
+      pubtestrules==0.8.13
+      -r requirements-pubrules.txt
+      """
+
+  Scenario: Its own pin fails the check
+    Given a Rust workspace that pubdep reads
+    And a file "tests/requirements.txt" holding:
+      """
+      pubtestrules==0.8.13
+      pubdep==0.2.1
+      -r requirements-pubrules.txt
+      """
+    When I run pubrules "sync" "--check"
+    Then it fails
+    And stderr mentions "tests/requirements.txt pins pubdep, which requirements-pubrules.txt pins now"
+
+  Scenario: A pin in requirements that do not include the managed ones is the only one, so it stays
+    Given a Rust workspace that pubdep reads
+    And a file "tests/requirements.txt" holding:
+      """
+      pubtestrules==0.8.13
+      pubdep==0.2.1
+      """
+    When I run pubrules "sync"
+    Then the file "tests/requirements.txt" includes "pubdep==0.2.1"
+
   @rule:locking.items-record
   Rule: A lock writes the items record again, from the versions it pins
 
