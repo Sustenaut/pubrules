@@ -181,3 +181,20 @@ Feature: The stages of the release-wave workflow
       | the engine refuses with 403 "not-your-wave"             | w-1  | not ended                |
       | the engine refuses the done post with 409 "not-approved" | w-1  | The engine refused the release (409, not-approved) |
       | the engine does not answer                              | w/1  | no wave to end           |
+
+  Scenario Outline: The plan job asks pubfleet for every package that is due, or for one
+    When the plan job's step "the next wave" runs for the package "<package>"
+    Then the step ends with 0
+    And pubfleet was asked for a wave <of>
+
+    Examples:
+      | package | of                      |
+      |         | of all that is due      |
+      | pubdep  | with "--only" "pubdep"  |
+      | a; ls b | with "--only" "a; ls b" |
+
+  Scenario: One package that can't be released fails the plan job, which says why
+    Given pubfleet says "pubfleet waves: no wave: pubrel waits for example-org/pubdep" and ends with 1
+    When the plan job's step "the next wave" runs for the package "pubrel"
+    Then the step ends with 1
+    And the step prints "::error::no wave: pubrel waits for example-org/pubdep"

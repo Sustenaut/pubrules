@@ -776,7 +776,7 @@
       ]
     },
     "release_wave": {
-      "behaviour": "080c2d205fe11acdd188032f609a49492afe78dad9ca1858dd429d68a3168a37",
+      "behaviour": "306b7fe0ff983ac09c061201cabf7c7e2a38cb76d14ac66b077da0720a883b56",
       "contract": null,
       "implementation": "8ebd78a3435ce244a313588d1e1dea30281a789eaa433ea67de311c29d80d487",
       "interface": "bf1891257228d662a1a95f67df50d667786b418a46bad65a3ee4ec5123c20f78",
