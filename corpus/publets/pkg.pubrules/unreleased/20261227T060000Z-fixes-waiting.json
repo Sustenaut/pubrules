@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "`pubrules.api.fixes_waiting`: which of an advisory's fixes, for the versions locked, are not yet 6 hours old, and until when"
-}

@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.77.1 is released as v0.77.1 from commit 2c6448ea5e5331f79380a51186eb53eac886cd23.",
+      "content": "pubrules 0.78.0 is released as v0.78.0 from commit f195873d763cb97b05f1d8a934f61d97723c0454.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.77.1",
+            "0.78.0",
             "pubrules --version",
-            "pubrules 0.77.1",
-            "v0.77.1",
-            "2c6448ea5e5331f79380a51186eb53eac886cd23"
+            "pubrules 0.78.0",
+            "v0.78.0",
+            "f195873d763cb97b05f1d8a934f61d97723c0454"
           ]
         ]
       },
-      "scope": "the published release v0.77.1 of pubrules",
+      "scope": "the published release v0.78.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "2c6448ea5e5331f79380a51186eb53eac886cd23"
+          "revision": "f195873d763cb97b05f1d8a934f61d97723c0454"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.77.1 was released on 2026-12-27 from commit 2c6448ea5e5331f79380a51186eb53eac886cd23 with these changes.",
+      "content": "pubrules 0.78.0 was released on 2026-12-27 from commit f195873d763cb97b05f1d8a934f61d97723c0454 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,25 +57,37 @@
         ],
         "rows": [
           [
+            "changed",
+            "pubrules pins pubdep 0.2.0, which calls the item a cublet: a package with a [tool.pubdep] table moves to it at its next `pubrules bump` or nightly, its record becomes cublets.json (written by `pubrules lock`), the managed make target is `make cublets` (`pubdep cublets --write`) in place of `make items`, and AGENTS.md says so. pubrules' own record is cublets.json now, shipped in the wheel in place of items.json."
+          ],
+          [
+            "changed",
+            "the nightly, `pubrules lock` and `floors apply` take a third-party version only once it is 3 days old (6 hours for the fix an advisory names) and list what waits: Python and npm packages, crates, GitHub Actions and ci.tools, with what each brings along; our own packages don't wait"
+          ],
+          [
             "added",
-            "release-wave.yml takes `package`, the one package to release: refused, with the reason on the run's page, when it is not due or waits for another; the caller needs a pubfleet whose `waves` has `--only`"
+            "`pubrules lock --take NAME` takes a package's newest version now, however new it is"
+          ],
+          [
+            "added",
+            "`pubrules.api.fixes_waiting`: which of an advisory's fixes, for the versions locked, are not yet 6 hours old, and until when"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.77.1 of pubrules",
+      "scope": "the published release v0.78.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "2c6448ea5e5331f79380a51186eb53eac886cd23"
+          "revision": "f195873d763cb97b05f1d8a934f61d97723c0454"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrules 0.77.1 passed these security checks before release on 2026-12-27.",
+      "content": "pubrules 0.78.0 passed these security checks before release on 2026-12-27.",
       "data": {
         "columns": [
           {
@@ -107,39 +119,39 @@
             "approval",
             "",
             "",
-            "https://github.com/Sustenaut/release-controlplane/actions/runs/52051129836"
+            "https://github.com/Sustenaut/release-controlplane/actions/runs/52067199331"
           ],
           [
             "approval",
             "approved_plan",
             "",
             "",
-            "e32f285eba3f52f110baf1eb400f9684f1a8a5292e6b59f9e8edd4840413d3f5"
+            "e2e8740779dc7e3b3982a85e4fe31d0185d595bb79ef89cd39bb8ac2778b80e9"
           ],
           [
             "approval",
             "approved_sha",
             "",
             "",
-            "2c6448ea5e5331f79380a51186eb53eac886cd23"
+            "f195873d763cb97b05f1d8a934f61d97723c0454"
           ],
           [
             "approval",
             "cut_sha",
             "",
             "",
-            "2c6448ea5e5331f79380a51186eb53eac886cd23"
+            "f195873d763cb97b05f1d8a934f61d97723c0454"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.77.1 of pubrules",
+      "scope": "the published release v0.78.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "2c6448ea5e5331f79380a51186eb53eac886cd23"
+          "revision": "f195873d763cb97b05f1d8a934f61d97723c0454"
         }
       ]
     }

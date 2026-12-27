@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "`pubrules lock --take NAME` takes a package's newest version now, however new it is"
-}

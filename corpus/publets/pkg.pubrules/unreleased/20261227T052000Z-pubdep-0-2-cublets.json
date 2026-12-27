@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "pubrules pins pubdep 0.2.0, which calls the item a cublet: a package with a [tool.pubdep] table moves to it at its next `pubrules bump` or nightly, its record becomes cublets.json (written by `pubrules lock`), the managed make target is `make cublets` (`pubdep cublets --write`) in place of `make items`, and AGENTS.md says so. pubrules' own record is cublets.json now, shipped in the wheel in place of items.json."
-}
