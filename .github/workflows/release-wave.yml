@@ -10,7 +10,7 @@
 #
 # ready: one job per repository runs `pubrel ready --json` on its main and keeps the report.
 # plan: `pubfleet waves --next` (the caller's locked pubfleet) finds every due repository with
-#   no due dependency below it; the plan job posts that wave to the engine, which journals it
+#   no due dependency below it, or the one package asked for (`package`); the plan job posts that wave to the engine, which journals it
 #   and answers its id and SHA-256 (the run's summary shows both).
 # approve: runs in the environment `release-wave`, which only the team package-release-squad
 #   approves. It posts the wave's SHA-256; the engine reads each package's main and
@@ -31,6 +31,7 @@ on:
   workflow_call:
     inputs:
       repos: { type: string, required: true, description: "The repositories that release a package, as a JSON array of OWNER/NAME; public ones only." }
+      package: { type: string, default: '', description: "Release this one package, by its release.json name: refused when it is not due, or waits for another. Empty for every package that is due." }
       pubrel-version: { type: string, default: 0.10.3, description: "The pubrel `ready` and the cut run with." }
       cargo-deny-version: { type: string, default: 0.22.3 }
       cargo-vet-version: { type: string, default: 0.10.5 }
@@ -184,8 +185,16 @@ jobs:
           for repo in $(jq -r '.[]' <<<"$REPOS"); do
             [ -f "ready/${repo//\//__}.json" ] || echo "- no report: $repo (left out of this wave)" >> "$GITHUB_STEP_SUMMARY"
           done
-          .fleet/bin/pubfleet waves --next --repos "$RUNNER_TEMP/repos.json" --ready ready --out "$RUNNER_TEMP/wave.json"
-        env: { REPOS: '${{ inputs.repos }}', GH_TOKEN: '${{ github.token }}' }
+          only=()
+          [ -z "$PACKAGE" ] || only=(--only "$PACKAGE")
+          planned=0
+          .fleet/bin/pubfleet waves --next --repos "$RUNNER_TEMP/repos.json" --ready ready \
+            --out "$RUNNER_TEMP/wave.json" "${only[@]}" 2> "$RUNNER_TEMP/said.txt" || planned=$?
+          cat "$RUNNER_TEMP/said.txt" >&2
+          # Why there is no wave, where the run's page shows it.
+          [ "$planned" = 0 ] || sed -n 's/^pubfleet waves: /::error::/p' "$RUNNER_TEMP/said.txt"
+          exit "$planned"
+        env: { REPOS: '${{ inputs.repos }}', PACKAGE: '${{ inputs.package }}', GH_TOKEN: '${{ github.token }}' }
       - name: post it to the engine
         id: post
         run: |

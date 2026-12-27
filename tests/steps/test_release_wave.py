@@ -7,8 +7,11 @@ import json
 import re
 import os
 import stat
+import subprocess
+from pathlib import Path
 
 import pytest
+import yaml
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from pubrules import label_release as lr
@@ -384,3 +387,55 @@ def done_late(stage, path, where):
 @then(parsers.parse("the stage waited about {minutes:d} minutes"))
 def waited(stage, minutes):
     assert minutes * 60 - 180 <= stage.now <= minutes * 60, stage.now
+
+
+# --- The plan job's own shell
+
+
+@pytest.fixture
+def planner(tmp_path):
+    """A stand-in pubfleet where the step looks for it, keeping what it was asked."""
+    program = tmp_path / ".fleet" / "bin" / "pubfleet"
+    program.parent.mkdir(parents=True)
+    program.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > asked.txt\ncat says.txt >&2\nexit "$(cat ends.txt)"\n')
+    program.chmod(program.stat().st_mode | stat.S_IXUSR)
+    (tmp_path / "says.txt").write_text("")
+    (tmp_path / "ends.txt").write_text("0")
+    return tmp_path
+
+
+@given(parsers.parse('pubfleet says "{said}" and ends with {code:d}'))
+def pubfleet_says(planner, said, code):
+    (planner / "says.txt").write_text(said + "\n")
+    (planner / "ends.txt").write_text(str(code))
+
+
+@when(parsers.re(r'the plan job\'s step "(?P<name>[^"]+)" runs for the package "(?P<package>[^"]*)"'), target_fixture="ran")
+def step_runs(planner, name, package):
+    path = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "release-wave.yml"
+    steps = yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"]["plan"]["steps"]
+    step = next(s for s in steps if s.get("name") == name)
+    assert set(step["env"]) == {"REPOS", "PACKAGE", "GH_TOKEN"} and "${{" not in step["run"]
+    return subprocess.run(["bash", "-e", "-c", step["run"]], cwd=planner, capture_output=True, text=True, check=False,
+                          env={"PATH": os.environ["PATH"], "RUNNER_TEMP": str(planner), "PACKAGE": package,
+                               "REPOS": '["example-org/pubdep"]', "GITHUB_STEP_SUMMARY": str(planner / "summary.md")})
+
+
+@then(parsers.parse("the step ends with {code:d}"))
+def step_ends(ran, code):
+    assert ran.returncode == code, (ran.stdout, ran.stderr)
+
+
+@then(parsers.parse('the step prints "{text}"'))
+def step_prints(ran, text):
+    assert text in ran.stdout.splitlines(), ran.stdout
+
+
+@then("pubfleet was asked for a wave of all that is due")
+def asked_all(planner):
+    assert "--only" not in (planner / "asked.txt").read_text().splitlines()
+
+
+@then(parsers.parse('pubfleet was asked for a wave with "{option}" "{value}"'))
+def asked_only(planner, option, value):
+    assert (planner / "asked.txt").read_text().splitlines()[-2:] == [option, value]

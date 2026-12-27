@@ -734,7 +734,9 @@ the public repositories that release a package; the convergence engine starts th
 2. **plan**: `pubfleet waves --next` (the caller's locked pubfleet) picks every due
    repository with no due dependency below it; `label-release wave-plan` posts that wave to
    the engine (`POST /waves`), and the summary shows each package and the wave's SHA-256.
-   An empty wave is posted nowhere.
+   An empty wave is posted nowhere. With the input `package`, the wave is that package
+   alone; one that is not due, or waits for another, fails the job with the reason, and
+   nothing is released.
 3. **approve**, in the environment `release-wave`, which only package-release-squad
    approves: `label-release wave-approve` posts the SHA-256. The engine reads each package's
    main and release.json itself and makes a release of each it may cut, signed with the
