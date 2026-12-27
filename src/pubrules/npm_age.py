@@ -81,14 +81,15 @@ class Page(http.server.BaseHTTPRequestHandler):
     hidden: Callable[[str], set[str]]
 
     def do_GET(self) -> None:  # noqa: N802 - http.server's name
-        if "/-/" in self.path:
+        asked = urllib.parse.unquote(self.path.split("?", 1)[0])
+        if "/-/" in asked:
             # A tarball, which npm opens for what a package bundles: the registry's own.
             self.send_response(302)
-            self.send_header("Location", age.npm_registry() + self.path)
+            self.send_header("Location", age.npm_registry() + urllib.parse.quote(asked, safe="/@"))
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
-        name = urllib.parse.unquote(self.path.split("?", 1)[0].lstrip("/"))
+        name = asked.lstrip("/")
         try:
             page = json.loads(age.read(f"{age.npm_registry()}/{urllib.parse.quote(name, safe='@')}",
                                        self.headers.get("Accept", "application/json")))
