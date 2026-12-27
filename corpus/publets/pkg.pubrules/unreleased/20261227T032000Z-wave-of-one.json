@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "release-wave.yml takes `package`, the one package to release: refused, with the reason on the run's page, when it is not due or waits for another; the caller needs a pubfleet whose `waves` has `--only`"
-}
