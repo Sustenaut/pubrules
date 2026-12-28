@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.78.0 is released as v0.78.0 from commit f195873d763cb97b05f1d8a934f61d97723c0454.",
+      "content": "pubrules 0.79.0 is released as v0.79.0 from commit 431fc38c1178390a26ef8e072a3af9a85be7ee16.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.78.0",
+            "0.79.0",
             "pubrules --version",
-            "pubrules 0.78.0",
-            "v0.78.0",
-            "f195873d763cb97b05f1d8a934f61d97723c0454"
+            "pubrules 0.79.0",
+            "v0.79.0",
+            "431fc38c1178390a26ef8e072a3af9a85be7ee16"
           ]
         ]
       },
-      "scope": "the published release v0.78.0 of pubrules",
+      "scope": "the published release v0.79.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "f195873d763cb97b05f1d8a934f61d97723c0454"
+          "revision": "431fc38c1178390a26ef8e072a3af9a85be7ee16"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.78.0 was released on 2026-12-27 from commit f195873d763cb97b05f1d8a934f61d97723c0454 with these changes.",
+      "content": "pubrules 0.79.0 was released on 2026-12-28 from commit 431fc38c1178390a26ef8e072a3af9a85be7ee16 with these changes.",
       "data": {
         "columns": [
           {
@@ -58,36 +58,24 @@
         "rows": [
           [
             "changed",
-            "pubrules pins pubdep 0.2.0, which calls the item a cublet: a package with a [tool.pubdep] table moves to it at its next `pubrules bump` or nightly, its record becomes cublets.json (written by `pubrules lock`), the managed make target is `make cublets` (`pubdep cublets --write`) in place of `make items`, and AGENTS.md says so. pubrules' own record is cublets.json now, shipped in the wheel in place of items.json."
-          ],
-          [
-            "changed",
-            "the nightly, `pubrules lock` and `floors apply` take a third-party version only once it is 3 days old (6 hours for the fix an advisory names) and list what waits: Python and npm packages, crates, GitHub Actions and ci.tools, with what each brings along; our own packages don't wait"
-          ],
-          [
-            "added",
-            "`pubrules lock --take NAME` takes a package's newest version now, however new it is"
-          ],
-          [
-            "added",
-            "`pubrules.api.fixes_waiting`: which of an advisory's fixes, for the versions locked, are not yet 6 hours old, and until when"
+            "pubrules pins pubdep 0.3.0, and does so for a Rust repository too: where Cargo.toml has a [workspace.metadata.pubdep] table, tests/requirements-pubrules.txt pins it, `pubrules sync` takes a `pubdep==` line out of tests/requirements.txt, and `sync --check` fails on one. A package with a [tool.pubdep] table moves to pubdep 0.3.0 at its next `pubrules bump` or nightly, and `pubrules lock` writes its cublets record again: the `behaviour` of a cublet with proofs or models moves once."
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.78.0 of pubrules",
+      "scope": "the published release v0.79.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "f195873d763cb97b05f1d8a934f61d97723c0454"
+          "revision": "431fc38c1178390a26ef8e072a3af9a85be7ee16"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrules 0.78.0 passed these security checks before release on 2026-12-27.",
+      "content": "pubrules 0.79.0 passed these security checks before release on 2026-12-28.",
       "data": {
         "columns": [
           {
@@ -119,44 +107,44 @@
             "approval",
             "",
             "",
-            "https://github.com/Sustenaut/release-controlplane/actions/runs/52067199331"
+            "https://github.com/Sustenaut/pubrules/actions/runs/52297701548"
           ],
           [
             "approval",
             "approved_plan",
             "",
             "",
-            "e2e8740779dc7e3b3982a85e4fe31d0185d595bb79ef89cd39bb8ac2778b80e9"
+            "9a3bb6560e738789e723b08e322534acd21d32b01c89ef2adb23c181bad0cee1"
           ],
           [
             "approval",
             "approved_sha",
             "",
             "",
-            "f195873d763cb97b05f1d8a934f61d97723c0454"
+            "431fc38c1178390a26ef8e072a3af9a85be7ee16"
           ],
           [
             "approval",
             "cut_sha",
             "",
             "",
-            "f195873d763cb97b05f1d8a934f61d97723c0454"
+            "431fc38c1178390a26ef8e072a3af9a85be7ee16"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.78.0 of pubrules",
+      "scope": "the published release v0.79.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "f195873d763cb97b05f1d8a934f61d97723c0454"
+          "revision": "431fc38c1178390a26ef8e072a3af9a85be7ee16"
         }
       ]
     }
   },
-  "created": "2026-12-27T00:00:00Z",
+  "created": "2026-12-28T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
