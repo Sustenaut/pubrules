@@ -16,4 +16,4 @@ pubtestrules>=0.4.0
 pubrules==0.69.0
 # pubdep, which the functional job runs as `pubdep cublets --check`, since
 # pyproject.toml has a [tool.pubdep] table (its cublets record):
-pubdep==0.2.0
+pubdep==0.3.0

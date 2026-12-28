@@ -19,6 +19,7 @@ from .locking import (
     REQUIREMENTS,
     _release,
     pins_pubdep,
+    reads_crates,
 )
 from .refs import PUBRULES_PIN, owner_of, ref, release_commit, repin, stale_pins
 
@@ -95,13 +96,19 @@ RUFF_REQUIREMENT = ("# Ruff, which the lint job runs with pubrules-ruff.toml's r
 # The pubdep that checks a package's cublets record (cublets.json), pinned in
 # tests/requirements-pubrules.txt where pyproject.toml has a [tool.pubdep]
 # table, so the functional job's `pubdep cublets --check` keeps the record
-# true. The nightly moves it with pubrules.
-PUBDEP = "0.2.0"
+# true, and where Cargo.toml has a [workspace.metadata.pubdep] table, for
+# `make rules` and pubrel's calculated changes. The nightly moves it with pubrules.
+PUBDEP = "0.3.0"
 
 
 PUBDEP_REQUIREMENT = ("# pubdep, which the functional job runs as `pubdep cublets --check`, since\n"
                       "# pyproject.toml has a [tool.pubdep] table (its cublets record):\n"
                       f"pubdep=={PUBDEP}\n")
+PUBDEP_RUST_REQUIREMENT = ("# pubdep, which `make rules` runs as `pubdep rules --check`, since Cargo.toml\n"
+                           "# has a [workspace.metadata.pubdep] table:\n"
+                           f"pubdep=={PUBDEP}\n")
+# A repository's own pin of pubdep beside the managed one: `pubrules lock` takes one.
+PUBDEP_PIN = re.compile(r"^pubdep\s*==.*$", re.M)
 
 
 # What pyproject.toml's [tool.ruff] may not set over pubrules-ruff.toml: the
@@ -359,7 +366,7 @@ def values(config: dict[str, str], root: Path | None = None, launchers: frozense
            "pypi": mirrors(config).get("pypi", ""),
            "provider_requirements": provider_requirements(wheels), "pubtest": pubtest_requirement(root),
            "ruff": RUFF_REQUIREMENT if lints(config) else "",
-           "pubdep": PUBDEP_REQUIREMENT if root is not None and pins_pubdep(root) else ""}
+           "pubdep": pubdep_requirement(root)}
     from .providers import PUBDEPLOY as DEPLOYS  # noqa: PLC0415
     from .providers import PUBSEC as SECRETS
     from .providers import pinned
@@ -534,6 +541,10 @@ def sync(root: Path, check: bool) -> int:
         print(line, file=sys.stderr if line.startswith(("pubrules:", "pubdeploy:")) else sys.stdout)
     lines, unpinned = pubtest_pin(root, check)
     deploy_failed = deploy_failed or unpinned
+    for line in lines:
+        print(line, file=sys.stderr if check else sys.stdout)
+    lines, twice = pubdep_pin(root, check)
+    deploy_failed = deploy_failed or twice
     for line in lines:
         print(line, file=sys.stderr if check else sys.stdout)
     kind = config["kind"]
@@ -725,7 +736,7 @@ def sync(root: Path, check: bool) -> int:
             print(f"pubrules: {LOCK} does not pin ruff {RUFF}, which the lint job runs; run `pubrules lock`",
                   file=sys.stderr)
         if pubdep_stale:
-            print(f"pubrules: {LOCK} does not pin pubdep {PUBDEP}, which checks the cublets record; "
+            print(f"pubrules: {LOCK} does not pin pubdep {PUBDEP}, which requirements-pubrules.txt pins; "
                   "run `pubrules lock`", file=sys.stderr)
         from .refs import branch_pins, release_commit, stale_pins  # noqa: PLC0415
         actions, unversioned = stale_pins(root, __version__, release_commit())
@@ -920,6 +931,38 @@ def pubtest_pin(root: Path, check: bool) -> tuple[list[str], bool]:
     path.write_text(text[:at] + ("" if text[:at].endswith("\n") or not at else "\n") + pin + text[at:],
                     encoding="utf-8")
     return [f"updated  {REQUIREMENTS} (pubtest: {held})"], False
+
+
+def pubdep_requirement(root: Path | None) -> str:
+    """The pubdep requirements-pubrules.txt pins, with what runs it there."""
+    if root is None or not pins_pubdep(root):
+        return ""
+    return PUBDEP_RUST_REQUIREMENT if reads_crates(root) else PUBDEP_REQUIREMENT
+
+
+def pubdep_pin(root: Path, check: bool) -> tuple[list[str], bool]:
+    """Where requirements-pubrules.txt pins pubdep, tests/requirements.txt,
+    which includes it, pins none of its own: `sync` takes the line out, with
+    the comment above it where that is about pubdep. `--check` fails instead.
+    Lines to print, and whether that fails."""
+    path = root / REQUIREMENTS
+    if not path.is_file() or not pins_pubdep(root):
+        return [], False
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    at = next((n for n, line in enumerate(lines) if PUBDEP_PIN.match(line)), None)
+    # Without the include, its own pin is the only one there is.
+    if at is None or not any(line.strip() == "-r requirements-pubrules.txt" for line in lines):
+        return [], False
+    if check:
+        return [f"pubrules: {REQUIREMENTS} pins pubdep, which requirements-pubrules.txt pins now; run "
+                f"`pubrules sync`, which takes the line out"], True
+    above = at
+    while above and lines[above - 1].startswith("#"):
+        above -= 1
+    if "pubdep" not in "".join(lines[above:at]):
+        above = at
+    path.write_text("".join(lines[:above] + lines[at + 1:]), encoding="utf-8")
+    return [f"updated  {REQUIREMENTS} (pubdep: requirements-pubrules.txt pins it)"], False
 
 
 def conform(root: Path) -> int:

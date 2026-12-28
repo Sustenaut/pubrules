@@ -43,6 +43,14 @@ first time) is one read: from the release-state file `PUBRULES_RELEASES`
 names, when its `releases` block lists the package, otherwise from the
 package's latest GitHub release.
 
+pubdep is the exception: pubrules holds its version, and
+`tests/requirements-pubrules.txt` pins it where pyproject.toml has a
+`[tool.pubdep]` table (a cublets record to check) or Cargo.toml a
+`[workspace.metadata.pubdep]` one (`make rules`, and pubrel's calculated
+changes). So `tests/requirements.txt` pins none of its own there: `pubrules
+sync` takes the line out, and `sync --check` fails on one. pubdep's own
+repository gets no pin.
+
 ```json
 {"releases": {"pubrel": "0.8.0", "pubtest": "0.2.2",
               "pubsec": {"version": "0.3.0", "sha256": "…"}}}
