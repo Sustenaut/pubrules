@@ -761,6 +761,25 @@ Every job runs pubrules from the workflow's own commit, `job_workflow_sha` in it
 token, not from a pinned action. The next wave is a new run, once the nightly's bump moved
 the pins to the new tags.
 
+### Everything that is due, on one approval
+
+`whole-wave.yml` releases tier after tier on one approval. A person presses Start in the
+convergence engine's console; the engine lists every package that is due, each at main's commit,
+and starts release-controlplane's thin caller with the wave's id and the SHA-256 of that list. The
+caller names its run `Release wave ID` and calls `whole-wave.yml` at a pubrules tag.
+
+1. **list** shows the list in the run's summary, once its SHA-256 is the one the run was started with.
+2. **approve**, in the environment `release-wave`, is the run's only approval. It covers the list for
+   six hours, and nothing else.
+3. **tier 1** to **tier 8** call `release-tier.yml` one after the other. Each asks the engine what is
+   left, runs `pubrel ready` in those repositories, has `pubfleet waves --next --wave` find what can go
+   now, and has the engine open that tier, whose releases are cut and waited for as above. The tiers
+   after the engine said that the wave is over are skipped.
+
+A package is tried once. One that failed, moved or isn't ready holds back only what needs it.
+Cancelling the run on GitHub stops it at once, also in the middle of a cut; "Stop after this tier" in
+the console lets the tier under way end first.
+
 ## A release cites a current audit
 
 The judged rules need a reader, so a release needs a report by the

@@ -164,6 +164,23 @@ Feature: The stages of the release-wave workflow
     Then the stage ends with 0
     And the engine was posted at "/waves/w-1/done" that pubrel is found on "tag"
 
+  Scenario: A release that failed is waited for no longer
+    Given the engine's wave "w-1" released pubrel 0.10.3 alone
+    And the engine says from the second look that pubrel's release failed
+    When the workflow runs "wave-done" for the wave "w-1", waiting 30 minutes
+    Then the stage ends with 0
+    And the summary includes "Sustenaut/pubrel v0.10.3: failed"
+    And the stage waited less than a minute
+
+  Scenario: While the engine doesn't answer, the releases are waited for all the same
+    Given the engine's wave "w-1" released pubrel 0.10.3 alone
+    And pubrel's configuration at v0.10.3 is Rust, with no crates block
+    And pubrel v0.10.3 is out on tag from the second look
+    And the engine answers the wave's second question with 503
+    When the workflow runs "wave-done" for the wave "w-1", waiting 30 minutes
+    Then the stage ends with 0
+    And the engine was posted at "/waves/w-1/done" that pubrel is found on "tag"
+
   Scenario: A wave that released nothing ends with nothing
     Given the engine's wave "w-1" released nothing
     When the workflow runs "wave-done" for the wave "w-1", waiting 30 minutes

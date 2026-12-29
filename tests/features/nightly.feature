@@ -51,6 +51,7 @@ Feature: The nightly keeps every pub* repository current, through a pull request
       | workflow         | caller           |
       | release.yml      | ci.yml           |
       | release-wave.yml | release-wave.yml |
+      | whole-wave.yml   | whole-wave.yml   |
 
   Scenario: pins moves a current pin by tag to the tag's commit
     Given pubrel's repository tags "v0.5.3"

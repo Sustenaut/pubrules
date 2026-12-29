@@ -40,7 +40,8 @@ this command what GitHub said, so each stage is a function of files and answers:
   the release pull request; `ask` then follows the release to its end.
 
 The `wave-*` stages are the release-wave workflow's (release_wave.py): `wave-plan`,
-`wave-approve`, `wave-take` and `wave-done`.
+`wave-approve`, `wave-take` and `wave-done`. The `whole-*` and `tier-*` stages are the
+whole-wave workflow's and its tiers' (whole_wave.py).
 
 Every refusal and end writes the comment file (when one is named), which the workflow posts
 on the pull request, and the job summary. Nothing printed holds an email.
@@ -304,10 +305,21 @@ def main(argv: list[str], env: dict[str, str] | None = None,
     eight.add_argument("--hand-off", required=True, help="write the cut here")
     nine = stages.add_parser("wave-done", help="wait for the wave's tags and registries, and post them")
     nine.add_argument("--wave", required=True, help="the wave's id, the plan job's output")
-    for each in (six, seven, eight, nine):
+    ten = stages.add_parser("whole-list", help="show the list one approval releases (whole-wave.yml)")
+    eleven = stages.add_parser("whole-approve", help="post the approved list's SHA-256 (whole-wave.yml)")
+    for each in (ten, eleven):
+        each.add_argument("--sha256", required=True, help="the list's SHA-256, the run's input")
+    twelve = stages.add_parser("tier-look", help="what is left of the wave, for its next tier (release-tier.yml)")
+    thirteen = stages.add_parser("tier-plan", help="open the wave's next tier (release-tier.yml)")
+    thirteen.add_argument("--tier", required=True, type=int, help="its number, the look job's output")
+    thirteen.add_argument("--found", required=True, help="the tier `pubfleet waves --next --wave` wrote")
+    whole = (ten, eleven, twelve, thirteen)
+    for each in whole:
+        each.add_argument("--wave", required=True, help="the whole wave's id, the run's input")
+    for each in (six, seven, eight, nine, *whole):
         each.add_argument("--engine", default=ENGINE)
         each.add_argument("--minutes", type=float, default=30.0)
-    for each in (one, two, three, four, five, six, seven, eight, nine):
+    for each in (one, two, three, four, five, six, seven, eight, nine, *whole):
         each.add_argument("--comment", default="", help="write the pull request's comment here")
     args = parser.parse_args(argv)
     env = dict(os.environ) if env is None else env
@@ -345,8 +357,8 @@ def main(argv: list[str], env: dict[str, str] | None = None,
             code = 1
             comment = f"{TOP} of {clean(', '.join(args.package))}: not cut\n\nThe cut on this runner stopped: {e}.\n"
         outputs = {}
-    elif args.stage.startswith("wave-"):
-        from . import release_wave  # noqa: PLC0415
+    elif args.stage.startswith(("wave-", "whole-", "tier-")):
+        from . import release_wave, whole_wave  # noqa: PLC0415
         if http is None:  # pragma: no cover - the network
             http = Http(send=send, token=actions_token(env))
         http.output = lambda name, value: output(f"{name}={value}")
@@ -356,6 +368,14 @@ def main(argv: list[str], env: dict[str, str] | None = None,
                                                        args.minutes)
         elif args.stage == "wave-approve":
             code, outputs, comment = release_wave.approve(http, args.engine, args.wave, args.sha256, args.minutes)
+        elif args.stage in ("whole-list", "whole-approve"):
+            stage = whole_wave.listing if args.stage == "whole-list" else whole_wave.approve
+            code, outputs, comment = stage(http, args.engine, args.wave, args.sha256, args.minutes)
+        elif args.stage == "tier-look":
+            code, outputs, comment = whole_wave.look(http, args.engine, args.wave, args.minutes)
+        elif args.stage == "tier-plan":
+            code, outputs, comment = whole_wave.plan(http, args.engine, args.wave, args.tier,
+                                                     _read_json(args.found, "the --found file"), args.minutes)
         elif args.stage == "wave-take":
             code, comment = release_wave.take(http, args.engine, args.release, args.hand_off, args.minutes)
         else:

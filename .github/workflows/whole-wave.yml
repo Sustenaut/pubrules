@@ -1,0 +1,272 @@
+# A whole wave: everything that was due when a person pressed Start in the console, released tier
+# after tier on one approval (src/pubrules/whole_wave.py, `pubrules label-release whole-*`;
+# convergence-engine's whole_waves.py).
+#
+# release-controlplane calls this workflow, at the tag of a pubrules release, from a thin
+# workflow the engine starts with the wave's id and the SHA-256 of its list, and whose run-name is
+# "Release wave ID", by which the engine finds a run whose start it lost sight of:
+#
+#   whole-wave:
+#     uses: (this workflow, at a tag)
+#     with: { wave: '...', sha256: '...' }
+#
+# list: shows what the approval is of, once the engine's list has the SHA-256 the run was started with.
+# approve: runs in the environment `release-wave`, which only the team package-release-squad
+#   approves. It is the run's one approval, and no other job waits for one. The engine reads who
+#   gave it from GitHub.
+# tier-1 to tier-8: release-tier.yml, one after the other, until the engine says the wave is over:
+#   nothing is left, someone stopped it, or six hours passed since the approval. Cancelling the run
+#   on GitHub stops it at once, also in the middle of a cut.
+#
+# Every job runs pubrules from this workflow's own commit, as release-wave.yml's do and for the
+# same reason. The tiers' file is named by path, which GitHub takes at that same commit.
+name: whole-wave
+
+on:
+  workflow_call:
+    inputs:
+      wave: { type: string, required: true, description: "The whole wave's id, from the engine." }
+      sha256: { type: string, required: true, description: "The SHA-256 of its list, from the engine." }
+      pubrel-version: { type: string, default: 0.11.4, description: "The pubrel `ready` and the cut run with." }
+      cargo-deny-version: { type: string, default: 0.22.3 }
+      cargo-vet-version: { type: string, default: 0.10.5 }
+      pub-version: { type: string, default: 0.8.0, description: "The publet `pub` (crate publet-cli) pubrel prepare records and runs; this pubrel must drive it." }
+      engine: { type: string, default: 'https://convergence.sustenaut.eu', description: "The convergence engine's address, which is also the OIDC token's audience." }
+      done-minutes: { type: number, default: 45, description: "How long each tier's done job waits for the tags and registries." }
+      runs-on: { type: string, default: ubuntu-latest }
+      python-version: { type: string, default: '3.14' }
+
+permissions:
+  contents: read
+
+jobs:
+  list:
+    name: list
+    runs-on: ${{ inputs.runs-on }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: '${{ inputs.python-version }}' }
+      - name: this workflow's own commit
+        id: self
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import base64, json, os, urllib.request
+          url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"] + "&audience=pubrules-release-wave"
+          request = urllib.request.Request(url, headers={"Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
+          token = json.load(urllib.request.urlopen(request))["value"]
+          part = token.split(".")[1]
+          claims = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
+          print("repository=" + claims["job_workflow_ref"].split("/.github/")[0])
+          print("sha=" + claims["job_workflow_sha"])
+          PY
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { repository: '${{ steps.self.outputs.repository }}', ref: '${{ steps.self.outputs.sha }}', path: .pubrules-src, persist-credentials: false }
+      - name: pubrules, at this workflow's own commit
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pubrules"
+          (cd .pubrules-src && tests/install-lock "$RUNNER_TEMP/pubrules/bin/pip")
+          "$RUNNER_TEMP/pubrules/bin/pip" install --quiet --no-deps ./.pubrules-src
+      - name: what one approval releases
+        run: |
+          "$RUNNER_TEMP/pubrules/bin/pubrules" label-release whole-list \
+            --wave "$WAVE" --sha256 "$SHA256" --engine "$ENGINE" --minutes 10
+        env:
+          WAVE: ${{ inputs.wave }}
+          SHA256: ${{ inputs.sha256 }}
+          ENGINE: ${{ inputs.engine }}
+
+  approve:
+    name: approve
+    runs-on: ${{ inputs.runs-on }}
+    # GitHub holds the job here until a member of package-release-squad approves.
+    environment: release-wave
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: '${{ inputs.python-version }}' }
+      - name: this workflow's own commit
+        id: self
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import base64, json, os, urllib.request
+          url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"] + "&audience=pubrules-release-wave"
+          request = urllib.request.Request(url, headers={"Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
+          token = json.load(urllib.request.urlopen(request))["value"]
+          part = token.split(".")[1]
+          claims = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
+          print("repository=" + claims["job_workflow_ref"].split("/.github/")[0])
+          print("sha=" + claims["job_workflow_sha"])
+          PY
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { repository: '${{ steps.self.outputs.repository }}', ref: '${{ steps.self.outputs.sha }}', path: .pubrules-src, persist-credentials: false }
+      - name: pubrules, at this workflow's own commit
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pubrules"
+          (cd .pubrules-src && tests/install-lock "$RUNNER_TEMP/pubrules/bin/pip")
+          "$RUNNER_TEMP/pubrules/bin/pip" install --quiet --no-deps ./.pubrules-src
+      - name: the engine takes the approval
+        run: |
+          "$RUNNER_TEMP/pubrules/bin/pubrules" label-release whole-approve \
+            --wave "$WAVE" --sha256 "$SHA256" --engine "$ENGINE" --minutes 20
+        env:
+          WAVE: ${{ inputs.wave }}
+          SHA256: ${{ inputs.sha256 }}
+          ENGINE: ${{ inputs.engine }}
+
+  tier-1:
+    name: tier 1
+    needs: approve
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/release-tier.yml
+    with:
+      wave: ${{ inputs.wave }}
+      pubrel-version: ${{ inputs.pubrel-version }}
+      cargo-deny-version: ${{ inputs.cargo-deny-version }}
+      cargo-vet-version: ${{ inputs.cargo-vet-version }}
+      pub-version: ${{ inputs.pub-version }}
+      engine: ${{ inputs.engine }}
+      done-minutes: ${{ inputs.done-minutes }}
+      runs-on: ${{ inputs.runs-on }}
+      python-version: ${{ inputs.python-version }}
+
+  tier-2:
+    name: tier 2
+    needs: [approve, tier-1]
+    if: ${{ !cancelled() && needs.approve.result == 'success' && needs.tier-1.result != 'skipped' && needs.tier-1.outputs.more != 'no' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/release-tier.yml
+    with:
+      wave: ${{ inputs.wave }}
+      pubrel-version: ${{ inputs.pubrel-version }}
+      cargo-deny-version: ${{ inputs.cargo-deny-version }}
+      cargo-vet-version: ${{ inputs.cargo-vet-version }}
+      pub-version: ${{ inputs.pub-version }}
+      engine: ${{ inputs.engine }}
+      done-minutes: ${{ inputs.done-minutes }}
+      runs-on: ${{ inputs.runs-on }}
+      python-version: ${{ inputs.python-version }}
+
+  tier-3:
+    name: tier 3
+    needs: [approve, tier-2]
+    if: ${{ !cancelled() && needs.approve.result == 'success' && needs.tier-2.result != 'skipped' && needs.tier-2.outputs.more != 'no' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/release-tier.yml
+    with:
+      wave: ${{ inputs.wave }}
+      pubrel-version: ${{ inputs.pubrel-version }}
+      cargo-deny-version: ${{ inputs.cargo-deny-version }}
+      cargo-vet-version: ${{ inputs.cargo-vet-version }}
+      pub-version: ${{ inputs.pub-version }}
+      engine: ${{ inputs.engine }}
+      done-minutes: ${{ inputs.done-minutes }}
+      runs-on: ${{ inputs.runs-on }}
+      python-version: ${{ inputs.python-version }}
+
+  tier-4:
+    name: tier 4
+    needs: [approve, tier-3]
+    if: ${{ !cancelled() && needs.approve.result == 'success' && needs.tier-3.result != 'skipped' && needs.tier-3.outputs.more != 'no' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/release-tier.yml
+    with:
+      wave: ${{ inputs.wave }}
+      pubrel-version: ${{ inputs.pubrel-version }}
+      cargo-deny-version: ${{ inputs.cargo-deny-version }}
+      cargo-vet-version: ${{ inputs.cargo-vet-version }}
+      pub-version: ${{ inputs.pub-version }}
+      engine: ${{ inputs.engine }}
+      done-minutes: ${{ inputs.done-minutes }}
+      runs-on: ${{ inputs.runs-on }}
+      python-version: ${{ inputs.python-version }}
+
+  tier-5:
+    name: tier 5
+    needs: [approve, tier-4]
+    if: ${{ !cancelled() && needs.approve.result == 'success' && needs.tier-4.result != 'skipped' && needs.tier-4.outputs.more != 'no' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/release-tier.yml
+    with:
+      wave: ${{ inputs.wave }}
+      pubrel-version: ${{ inputs.pubrel-version }}
+      cargo-deny-version: ${{ inputs.cargo-deny-version }}
+      cargo-vet-version: ${{ inputs.cargo-vet-version }}
+      pub-version: ${{ inputs.pub-version }}
+      engine: ${{ inputs.engine }}
+      done-minutes: ${{ inputs.done-minutes }}
+      runs-on: ${{ inputs.runs-on }}
+      python-version: ${{ inputs.python-version }}
+
+  tier-6:
+    name: tier 6
+    needs: [approve, tier-5]
+    if: ${{ !cancelled() && needs.approve.result == 'success' && needs.tier-5.result != 'skipped' && needs.tier-5.outputs.more != 'no' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/release-tier.yml
+    with:
+      wave: ${{ inputs.wave }}
+      pubrel-version: ${{ inputs.pubrel-version }}
+      cargo-deny-version: ${{ inputs.cargo-deny-version }}
+      cargo-vet-version: ${{ inputs.cargo-vet-version }}
+      pub-version: ${{ inputs.pub-version }}
+      engine: ${{ inputs.engine }}
+      done-minutes: ${{ inputs.done-minutes }}
+      runs-on: ${{ inputs.runs-on }}
+      python-version: ${{ inputs.python-version }}
+
+  tier-7:
+    name: tier 7
+    needs: [approve, tier-6]
+    if: ${{ !cancelled() && needs.approve.result == 'success' && needs.tier-6.result != 'skipped' && needs.tier-6.outputs.more != 'no' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/release-tier.yml
+    with:
+      wave: ${{ inputs.wave }}
+      pubrel-version: ${{ inputs.pubrel-version }}
+      cargo-deny-version: ${{ inputs.cargo-deny-version }}
+      cargo-vet-version: ${{ inputs.cargo-vet-version }}
+      pub-version: ${{ inputs.pub-version }}
+      engine: ${{ inputs.engine }}
+      done-minutes: ${{ inputs.done-minutes }}
+      runs-on: ${{ inputs.runs-on }}
+      python-version: ${{ inputs.python-version }}
+
+  tier-8:
+    name: tier 8
+    needs: [approve, tier-7]
+    if: ${{ !cancelled() && needs.approve.result == 'success' && needs.tier-7.result != 'skipped' && needs.tier-7.outputs.more != 'no' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/release-tier.yml
+    with:
+      wave: ${{ inputs.wave }}
+      pubrel-version: ${{ inputs.pubrel-version }}
+      cargo-deny-version: ${{ inputs.cargo-deny-version }}
+      cargo-vet-version: ${{ inputs.cargo-vet-version }}
+      pub-version: ${{ inputs.pub-version }}
+      engine: ${{ inputs.engine }}
+      done-minutes: ${{ inputs.done-minutes }}
+      runs-on: ${{ inputs.runs-on }}
+      python-version: ${{ inputs.python-version }}

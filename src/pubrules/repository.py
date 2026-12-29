@@ -1043,7 +1043,7 @@ def bump(root: Path) -> int:
     commit, calls = release_commit(), owner_of(root)
     for path in sorted((root / ".github" / "workflows").glob("*.y*ml")):
         text = path.read_text(encoding="utf-8")
-        # The label-release and release-wave callers move by tag, which the engine checks (ci.BY_TAG).
+        # The callers of the releases' workflows move by tag, which the engine checks (ci.BY_TAG).
         new = repin(PUBRULES_PIN, text, calls, __version__, commit,
                     by_tag=lambda m: m["name"] in BY_TAG)
         if new != text:

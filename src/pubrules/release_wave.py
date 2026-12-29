@@ -15,7 +15,8 @@
   `repository` and `approved_sha` from the hand-off: the leg checks out that repository at
   that commit, never its own `GITHUB_SHA`, which is the controlplane's.
 - `wave-done` waits, up to its own deadline, for each release to be everywhere its configuration
-  at the tag publishes it (`destinations`: the tag, the GitHub release, PyPI, crates.io), and
+  at the tag publishes it (`destinations`: the tag, the GitHub release, PyPI, crates.io), or
+  for the engine to say that it failed, and
   posts what it found (`POST /waves/ID/done`). A package not found everywhere in time is posted
   as not found: "not confirmed", not failed.
 """
@@ -31,7 +32,7 @@ from typing import Any
 
 from . import wheel
 from .engine_calls import call, took
-from .service_needs import EVERY, Http, Refused, clean, retried
+from .service_needs import EVERY, Http, Refused, Unanswered, clean, retried
 
 HEX64 = re.compile(r"[0-9a-f]{64}")
 ID = re.compile(r"[A-Za-z0-9._-]{1,80}")
@@ -76,6 +77,14 @@ def approve(http: Http, engine: str, wave_id: str, sha256: str, minutes: float) 
         return 1, {}, f"{TOP} {clean(wave_id)}: not approved\n\n{str(e)[0].upper()}{str(e)[1:]}.\n"
     if answer is None:
         return 1, {}, f"{TOP} {clean(wave_id)}: not approved\n\nThe engine did not answer.\n"
+    outputs, lines = legs_of(answer)
+    approver = clean(answer.get("approver", ""))
+    by = f" by @{approver}" if re.fullmatch(r"[A-Za-z0-9-]+", approver) else ""
+    return 0, outputs, f"{TOP} {clean(wave_id)}: approved{by}\n\n" + lines
+
+
+def legs_of(answer: dict[str, Any]) -> tuple[dict[str, str], str]:
+    """The cut legs of the wave the engine answers, as the outputs `legs` and `cuts`, and a line for each package."""
     legs, lines = [], []
     for r in [r for r in answer.get("packages") or [] if isinstance(r, dict)]:
         release = r.get("release")
@@ -87,10 +96,7 @@ def approve(http: Http, engine: str, wave_id: str, sha256: str, minutes: float) 
         else:
             why = f" ({clean(r.get('reason', ''))})" if r.get("reason") else ""
             lines.append(f"- {clean(r.get('package', ''))}: {clean(r.get('state', ''))}{why}\n")
-    approver = clean(answer.get("approver", ""))
-    by = f" by @{approver}" if re.fullmatch(r"[A-Za-z0-9-]+", approver) else ""
-    return 0, {"legs": json.dumps(legs, separators=(",", ":")), "cuts": "true" if legs else "false"}, (
-        f"{TOP} {clean(wave_id)}: approved{by}\n\n" + "".join(lines))
+    return {"legs": json.dumps(legs, separators=(",", ":")), "cuts": "true" if legs else "false"}, "".join(lines)
 
 
 def take(http: Http, engine: str, release: str, hand_off: str, minutes: float) -> tuple[int, str]:
@@ -244,10 +250,24 @@ def github_read(env: dict[str, str]) -> Read:  # pragma: no cover - the network
     return read
 
 
+def _failing(wave: dict[str, Any] | None) -> set[str]:
+    """The repositories whose release the engine says is over with nothing released."""
+    return {str(r.get("repository")) for r in (wave or {}).get("packages") or []
+            if isinstance(r, dict) and r.get("state") in ("failed", "refused")}
+
+
+def _failed(http: Http, engine: str, path: str) -> set[str]:
+    """`_failing` of the wave as it is now; nothing when the engine doesn't say."""
+    try:
+        return _failing(call(http, engine, "GET", path))
+    except (Refused, Unanswered):
+        return set()
+
+
 def done(http: Http, lookup: Lookup, engine: str, wave_id: str, minutes: float,
          read: Read) -> tuple[int, str]:
-    """Wait, up to `minutes`, for each release of the wave to be out, then post what was found:
-    (exit code, summary)."""
+    """Wait, up to `minutes`, for each release of the wave to be out or to have failed, then post
+    what was found: (exit code, summary)."""
     if not ID.fullmatch(wave_id):
         return 1, f"{TOP}: no wave to end\n"
     engine = engine.rstrip("/")
@@ -259,20 +279,23 @@ def done(http: Http, lookup: Lookup, engine: str, wave_id: str, minutes: float,
         return 1, f"{TOP} {clean(wave_id)}: not ended\n\n{str(e)[0].upper()}{str(e)[1:]}.\n"
     rows = [r for r in (wave or {}).get("packages") or [] if isinstance(r, dict) and r.get("release")]
     out: dict[str, dict[str, Any]] = {}
+    failed = _failing(wave)
     while True:
         for r in rows:
             if not out.get(r["repository"], {}).get("found"):
                 out[r["repository"]] = found(lookup, str(r["repository"]), str(r.get("package", "")),
                                              str(r.get("version", "")), read)
-        if all(f["found"] for f in out.values()) or http.clock() + EVERY > deadline:
+        if all(f["found"] or repository in failed for repository, f in out.items()) or http.clock() + EVERY > deadline:
             break
         http.sleep(EVERY)
+        failed |= _failed(http, engine, path)
     try:
         retried(http, http.clock() + 300, lambda: call(http, engine, "POST", f"{path}/done",
                                                        {"packages": list(out.values())}))
     except Refused as e:
         return 1, f"{TOP} {clean(wave_id)}: not ended\n\n{str(e)[0].upper()}{str(e)[1:]}.\n"
     lines = "".join(f"- {clean(f['repository'])} {clean(f['tag'])}: "
-                    + (f"on {f['registry']}" if f["found"] else "not confirmed in time") + "\n"
-                    for f in out.values())
+                    + (f"on {f['registry']}" if f["found"] else "failed" if repository in failed
+                       else "not confirmed in time") + "\n"
+                    for repository, f in out.items())
     return 0, f"{TOP} {clean(wave_id)}: ended\n\n" + (lines or "- nothing was released\n")
