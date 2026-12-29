@@ -41,6 +41,12 @@ def bare_report(repo, package, version):
     report(repo, package, version, "", 0, header=False)
 
 
+@given(parsers.parse('that report is renamed as if it were on "{package}" "{version}"'))
+def renamed(repo, package, version):
+    written, = (repo / "audit").iterdir()
+    written.rename(written.with_name(f"{package}-{version}.md"))
+
+
 @given(parsers.parse('pubrel is cutting "{package}" "{version}"'))
 def cutting(env, package, version):
     env["PUBREL_PACKAGE"] = package

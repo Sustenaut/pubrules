@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from pubrules import audit
+from pubrules import audit, audit_scope
 from pubrules.audit_draft import SCHEMA
 
 scenarios("audit-prepare.feature")
@@ -607,6 +607,19 @@ def since_changed(repo, name):
     git(repo, "commit", "-q", "-am", f"change {name}")
 
 
+@given(parsers.parse("since then this was released: {change}"))
+def since_released(repo, change):
+    if change == "the README's Commands section changes":
+        readme_commands(repo)
+    elif change == 'a new test file "tests/oracle.rs"':
+        new_source(repo, "tests/oracle.rs")
+    else:
+        assert change == "a new SECURITY.md", change
+        (repo / "SECURITY.md").write_text("# Security\n\nWrite to security@example.com.\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "the change")
+
+
 @given(parsers.parse('"{name}" changes again'))
 @when(parsers.parse('"{name}" changes again'))
 def changes_again(repo, name):
@@ -692,6 +705,18 @@ def marks_again_for(repo, package, version, name, rule):
     assert f"0.1.0's verdict stands: Met: judged for 0.1.0 (§{key})." in block, block
 
 
+@then(parsers.parse('the report "{package}" "{version}" has "{rule}" judged again, without its earlier verdict'))
+def judged_again(repo, package, version, rule):
+    block = carried_block(report_text(repo, package, version), rule)
+    assert "**[needs review]**" in block.splitlines()[0], block
+    assert "judged for 0.1.0" not in block, block
+
+
+@then(parsers.parse('the report "{package}" "{version}" says "{words}" once'))
+def says_once(repo, package, version, words):
+    assert report_text(repo, package, version).count(words) == 1
+
+
 @given(parsers.parse('its usage wraps the description of "{command}" onto "{line}"'))
 def usage_wraps(repo, command, line):
     path = repo / "src" / "main.rs"
@@ -722,3 +747,25 @@ def standard_changed_in(repo, package, version, rule):
 def no_scopes_block(repo, package, version):
     path = repo / "audit" / f"{package}-{version}.md"
     path.write_text(path.read_text().split("\n## Scopes\n", 1)[0] + "\n")
+
+
+def rewrite_scopes(repo, package, version, change):
+    """The report's scopes block, changed in place by `change`."""
+    path = repo / "audit" / f"{package}-{version}.md"
+    text = path.read_text()
+    block = audit_scope.BLOCK_RE.search(text)
+    data = json.loads(block[1])
+    change(data)
+    path.write_text(text[:block.start(1)] + json.dumps(data, indent=2) + text[block.end(1):])
+
+
+@given(parsers.parse('the report "{package}" "{version}" judged a rule "{rule}" the standard has since dropped'))
+def judged_dropped_rule(repo, package, version, rule):
+    standard_changed_elsewhere(repo, package, version)
+    rewrite_scopes(repo, package, version,
+                   lambda data: data["rules"].update({rule: {"status": "judged", "text": "0" * 64}}))
+
+
+@given(parsers.parse('the scopes block of the report "{package}" "{version}" names a commit HEAD does not have'))
+def scopes_name_lost_commit(repo, package, version):
+    rewrite_scopes(repo, package, version, lambda data: data.update(commit="0" * 40))

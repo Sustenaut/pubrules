@@ -37,6 +37,28 @@ Feature: A release cites a current quality audit
       | an audit report on "demo" "0.2.0" against an older standard with 0 blocking          | audited against another version of the standard |
       | an audit report on "demo" "0.2.0" with no header                                     | has no header                                 |
 
+  Scenario Outline: A report copied from another release, or another package, fails
+    Given an audit report on "<package>" "<version>" against the current standard with 0 blocking
+    And that report is renamed as if it were on "demo" "0.2.0"
+    When I run pubrules "audit" "--check" "demo" "0.2.0"
+    Then it fails
+    And stderr mentions "audit/demo-0.2.0.md is a report on <package> <version>, not demo 0.2.0"
+
+    Examples:
+      | package | version |
+      | demo    | 0.1.0   |
+      | other   | 0.2.0   |
+
+  Scenario: Without a package and version, given or set by pubrel, it fails and says what it takes
+    When I run pubrules "audit" "--check"
+    Then it fails
+    And stderr mentions "audit --check takes PACKAGE VERSION"
+
+  Scenario: A package with no version fails and says what it takes
+    When I run pubrules "audit" "--check" "demo"
+    Then it fails
+    And stderr mentions "audit --check takes PACKAGE VERSION"
+
   Scenario: A missing report names the command that starts one
     When I run pubrules "audit" "--check" "demo" "0.2.0"
     Then it fails

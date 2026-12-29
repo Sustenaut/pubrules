@@ -30,6 +30,7 @@ Feature: A release's audit carries the verdicts nothing has changed under
     When I run pubrules "audit" "prepare" "--package" "demo-tool" "--version" "0.1.1" "--quick"
     Then it succeeds
     And the report "demo-tool" "0.1.1" lists under "Worth considering" "**§7.1 SECURITY.md**. SECURITY.md does not say what fuzzing has found (carried from 0.1.0)."
+    And the report "demo-tool" "0.1.1" says "SECURITY.md does not say what fuzzing has found" once
 
   Scenario: A carried verdict keeps its first sentence, and one line on what has not changed
     Given the tool "demo-tool" released as "v0.1.0" with its audit accepted
@@ -56,6 +57,21 @@ Feature: A release's audit carries the verdicts nothing has changed under
       | carries from "0.1.0" with its verdict       | §7.1 `SECURITY.md`                                     |
       | carries from "0.1.0" with its verdict       | §3.3 Oracles                                           |
       | carries from "0.1.0" with its verdict       | §3.1 Test vectors from independent sources             |
+
+  Scenario Outline: A verdict is not carried when what it was judged on has changed: <change>
+    Given the tool "demo-tool" released as "v0.1.0" with its audit accepted, and the person's finding "the words fall short" on "<rule>"
+    And since then this was released: <change>
+    When I run pubrules "audit" "prepare" "--package" "demo-tool" "--version" "0.1.1" "--quick"
+    Then it succeeds
+    And the report "demo-tool" "0.1.1" has "<rule>" judged again, without its earlier verdict
+    And the report "demo-tool" "0.1.1" does not say "the words fall short"
+    And the report "demo-tool" "0.1.1" carries from "0.1.0" with its verdict "<kept>"
+
+    Examples:
+      | change                                | rule                                                   | kept                       |
+      | the README's Commands section changes | §9.1 Its documentation is its README and its `--help` | §3.3 Oracles               |
+      | a new test file "tests/oracle.rs"     | §3.3 Oracles                                           | §9.8 Related tools         |
+      | a new SECURITY.md                     | §7.1 `SECURITY.md`                                     | §9.8 Related tools         |
 
   Scenario: A report that still marks rules for review is not carried from
     Given the tool "demo-tool" released as "v0.1.0" with its audit left unreviewed
@@ -138,6 +154,24 @@ Feature: A release's audit carries the verdicts nothing has changed under
     When I run pubrules "audit" "--check" "demo-tool" "0.1.1"
     Then it fails
     And stderr mentions "judged 1 rule(s) whose words in the standard have changed since: §9.8 Related tools"
+
+  Scenario: A rule the report judged that the standard no longer has refuses it
+    Given the tool "demo-tool" released as "v0.1.0" with its audit accepted
+    And since then "src/words.rs" changed
+    And the audit of "demo-tool" "0.1.1" has been prepared and accepted
+    And the report "demo-tool" "0.1.1" judged a rule "99.1" the standard has since dropped
+    When I run pubrules "audit" "--check" "demo-tool" "0.1.1"
+    Then it fails
+    And stderr mentions "judged 1 rule(s) whose words in the standard have changed since: §99.1 (no longer in the standard)"
+
+  Scenario: A scopes block that names a commit not found from HEAD refuses the report, whatever its header says
+    Given the tool "demo-tool" released as "v0.1.0" with its audit accepted
+    And since then "src/words.rs" changed
+    And the audit of "demo-tool" "0.1.1" has been prepared and accepted
+    And the scopes block of the report "demo-tool" "0.1.1" names a commit HEAD does not have
+    When I run pubrules "audit" "--check" "demo-tool" "0.1.1"
+    Then it fails
+    And stderr mentions "which is not an ancestor of HEAD"
 
   Scenario: A report with no scopes block must name the current standard
     Given the tool "demo-tool" released as "v0.1.0" with its audit accepted
