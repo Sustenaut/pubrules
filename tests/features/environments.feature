@@ -20,6 +20,7 @@ Feature: A repository's GitHub environments and release labels are what its pubr
       | {"wheel": false, "crates": false} | | {} |
       | {"ci": {"release": {"label": true}}} | tool | {"release-tool": {"branches": ["main"], "tags": [], "reviewers": ["package-release-squad"]}} |
       | {"wheel": {"pypi": true}, "protect": {"environments": {"pypi": {"branches": ["main"]}}}} | | {"pypi": {"branches": ["main"]}} |
+      | {"wheel": {"pypi": true}, "protect": {"environments": {"PyPI": {"branches": ["main"]}}}} | | {"PyPI": {"branches": ["main"]}} |
 
   Scenario Outline: A protect block's environments that are not sound are refused
     When I read the protect block's environments '<block>'
@@ -39,6 +40,7 @@ Feature: A repository's GitHub environments and release labels are what its pubr
       | {"live": {"branches": ["main"], "reviewers": ["@o/Squad"]}} | reviewers are teams, each by its slug |
       | {"live": {"branches": ["main"], "reviewers": ["a", "b", "c", "d", "e", "f", "g"]}} | more than 6 reviewers |
       | {"live": {"branches": ["main"], "admins_bypass": "no"}} | admins_bypass is true or false |
+      | {"live": {"branches": ["main"]}, "Live": {"branches": ["main"]}} | Live, live are one environment to GitHub |
       | {"release-wave": {"branches": ["main"]}} | approves releases, so it names its reviewers |
 
   Scenario Outline: An environment takes tags only where the release tags are kept
@@ -78,7 +80,7 @@ Feature: A repository's GitHub environments and release labels are what its pubr
       | DELETE repos/o/site/environments/crates-io/deployment-branch-policies/* |
 
   Scenario: An environment opened by hand asks for the squad's approval again
-    Given GitHub's environment "release-wave" in "o/site" takes any ref, waits 5 minutes, and "someone" approves
+    Given GitHub's environment "release-wave" in "o/site" takes any ref, still lists "branch main, branch dev", waits 5 minutes, and "someone" approves
     When I bring "o/site" to '{"protect": {"environments": {"release-wave": {"branches": ["main"], "reviewers": ["package-release-squad"]}}}}'
     Then every environment and label is as declared
     And the report says "was: package-release-squad does not have to approve"
@@ -86,6 +88,11 @@ Feature: A repository's GitHub environments and release labels are what its pubr
     And the report says "was: who starts a run may not approve it"
     And the report says "was: it waits 5 minutes"
     And the report says "was: it takes any branch or tag"
+    And the report says "was: it still listed branch dev"
+    And GitHub was sent, in order:
+      | request |
+      | PUT repos/o/site/environments/release-wave |
+      | DELETE repos/o/site/environments/release-wave/deployment-branch-policies/* |
     And the environment was sent with only named refs and the reviewers "package-release-squad"
     And administrators skipping its rules was sent as "false", as it was
 
@@ -96,6 +103,33 @@ Feature: A repository's GitHub environments and release labels are what its pubr
     And the report says "was: an administrator may skip its rules"
     And the report says "was: it takes any protected branch"
     And administrators skipping its rules was sent as "false"
+
+  Scenario: An environment made by hand in other capitals is the same environment
+    Given GitHub's environment "PyPI" in "o/site" takes "tag v*, branch main, branch dev", and administrators may not skip its rules
+    When I bring "o/site" to '{"wheel": {"pypi": true}}'
+    Then every environment and label is as declared
+    And the report says "o/site: environment pypi put back"
+    And the report says "was: it also takes branch dev"
+    And the report does not say "does not declare"
+    And GitHub was sent, in order:
+      | request |
+      | DELETE repos/o/site/environments/PyPI/deployment-branch-policies/* |
+
+  Scenario: Where GitHub does not say whether administrators may skip the rules, the report does
+    Given GitHub's environment "pypi" in "o/site" takes "tag v*, branch main", and its answer leaves out whether administrators may skip its rules
+    When I report how "o/site" differs from '{"protect": {"tags": false}, "wheel": {"pypi": true}}'
+    Then every environment and label is as declared
+    And the report says "o/site: environment pypi up to date; GitHub does not say whether an administrator may skip its rules"
+    And the report says "o/site: environment pypi takes release tags, which nobody keeps here"
+
+  Scenario: A write that fails halfway still says what was found
+    Given GitHub's environment "crates-io" in "o/site" takes "tag v*, branch dev", and a branch can't be removed from it
+    When I bring "o/site" to '{"crates": {"crates_io": true}}'
+    Then an environment or a label is not as declared
+    And the report says "o/site: environment crates-io is not, or only partly, put back"
+    And the report says "Resource not accessible by integration"
+    And the report says "was: it does not take branch main"
+    And the report says "was: it also takes branch dev"
 
   Scenario: What is as declared is left alone, and an undeclared environment is only named
     Given "o/site" has the environments its blocks declare, and "github-pages"
@@ -154,11 +188,18 @@ Feature: A repository's GitHub environments and release labels are what its pubr
     And the report says "Validation Failed"
 
   @rule:environments.unreadable
-  Rule: What can't be read is said, and is not taken for a difference
+  Rule: Environments that can't be read are said, and fail only a run asked to keep them
 
-  Scenario: A token that can't read environments
+  Scenario: A token that can't read environments fails a run that keeps them
     Given a token that can't read "o/site"'s environments
     When I bring "o/site" to '{"wheel": {"pypi": true}}'
+    Then an environment or a label is not as declared
+    And the report says "o/site: environments not readable; reading them needs Actions read"
+    And GitHub was sent nothing
+
+  Scenario: Only reporting, a token that can't read environments is said
+    Given a token that can't read "o/site"'s environments
+    When I report how "o/site" differs from '{"wheel": {"pypi": true}}'
     Then every environment and label is as declared
     And the report says "o/site: environments not readable; reading them needs Actions read"
     And GitHub was sent nothing

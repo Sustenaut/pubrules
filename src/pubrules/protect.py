@@ -607,7 +607,8 @@ def run(repos: list[str], check: bool, requires: list[str] | None = None,
                              item.get("auto_merge"), item.get("release_app"),
                              item.get("secret_scanning", True))
         if "config" in item:
-            more, wrong = environments.bring(caller, item["repo"], item["config"], write_environments and not check)
+            more, wrong = environments.bring(caller, item["repo"], item["config"], write_environments and not check,
+                                             keep=write_environments)
             lines, bad = lines + more, bad or (wrong and (check or write_environments))
         print("\n".join(lines))
         failed = failed or bad

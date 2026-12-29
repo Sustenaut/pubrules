@@ -1175,8 +1175,10 @@ to the release app. An environment names at least one of either, and one named `
 administrator may skip the reviewers; without it that setting stays as it is. A branch or tag an
 environment takes and should not is removed, and named in the report. No environment or label is
 ever deleted, no secret is touched, and an environment nobody declares is only named, where the
-repository declares another. Reading environments needs Actions read, changing them Administration
-write, and making a label Issues write; without the last, a missing label is a warning. An older
+repository declares another. Capitals make no difference in an environment's name. Reading
+environments needs Actions read, changing them Administration write, and making a label Issues
+write. Environments that can't be read fail a run with `--environments`, as nobody would be keeping
+them, and are only said without it; a label that can't be read or made is a warning. An older
 pubrules refuses the `environments` key, so add it once everything that reads the block has this one.
 
 Here, `make protect` (or `make protect-check`, or `make protect

@@ -98,6 +98,11 @@ def report_says(brought, text):
     assert any(text in line for line in brought["lines"]), "\n".join(brought["lines"])
 
 
+@then(parsers.re(r'the report does not say "(?P<text>.*)"$'))
+def report_omits(brought, text):
+    assert not any(text in line for line in brought["lines"]), "\n".join(brought["lines"])
+
+
 @then("GitHub was sent nothing")
 def sent_nothing(ctx):
     wrote_nothing(ctx, "github")

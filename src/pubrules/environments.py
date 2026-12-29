@@ -23,7 +23,8 @@ skip them: without it, that setting stays as it is.
 An environment is made closed first: its reviewers and that it takes only named refs go in one
 call, then the refs it lacks are added, and then those it should not take are removed, each named in
 the report. Nothing here deletes an environment (its secrets would go with it) or a label, or
-approves a deployment. What a token cannot read is said, and is no difference.
+approves a deployment. GitHub's names don't distinguish capitals, so neither does the look-up.
+Environments a token cannot read are said, and fail a run that was asked to keep them.
 """
 
 from __future__ import annotations
@@ -47,6 +48,7 @@ MOST_REVIEWERS = 6  # GitHub's
 RELEASE = "release-"
 UPLOADS = {"branches": ["main"], "tags": ["v*"], "reviewers": []}
 COLOUR = "0e8a16"
+UNSAID = "GitHub does not say whether an administrator may skip its rules"
 Ref = tuple[str, str]  # (branch or tag, its name or pattern)
 
 
@@ -64,6 +66,9 @@ def problems(block: Any, tags: bool) -> list[str]:
     if not isinstance(block, dict):
         return ['"environments" is an object of environments by name']
     out = []
+    folded = [name.casefold() for name in block]
+    if twice := sorted(name for name in block if folded.count(name.casefold()) > 1):
+        out.append(f'"environments": {", ".join(twice)} are one environment to GitHub, which ignores capitals')
     for name, entry in block.items():
         where = f'"environments": {name}'
         if not NAME.fullmatch(name):
@@ -119,7 +124,9 @@ def wanted(config: dict[str, Any], released: list[str]) -> dict[str, dict[str, A
         out["pypi"] = UPLOADS
     for package in released:
         out[RELEASE + package] = {"branches": ["main"], "tags": [], "reviewers": [SQUAD]}
-    out |= given(config.get("protect"))
+    own = given(config.get("protect"))
+    replaced = {name.casefold() for name in own}
+    out = {name: want for name, want in out.items() if name.casefold() not in replaced} | own
     return dict(sorted(out.items()))
 
 
@@ -168,9 +175,9 @@ def _differs(want: dict[str, Any], have: dict[str, Any]) -> list[str]:
         out.append(f"it waits {minutes} minutes")
     if not _named(have):
         out.append("it takes " + ("any protected branch" if have.get("deployment_branch_policy") else "any branch or tag"))
-    bypass = have.get("can_admins_bypass", True)
+    bypass = have.get("can_admins_bypass")
     if want.get("admins_bypass", bypass) != bypass:
-        out.append(f"an administrator {'may' if bypass else 'may not'} skip its rules")
+        out.append(UNSAID if bypass is None else f"an administrator {'may' if bypass else 'may not'} skip its rules")
     return out
 
 
@@ -189,45 +196,73 @@ def _teams(caller: Caller, repo: str, slugs: list[str]) -> list[dict[str, Any]]:
     return [{"type": "Team", "id": ids[s]} for s in slugs]
 
 
-def environment(caller: Caller, repo: str, name: str, want: dict[str, Any], have: dict[str, Any] | None,
-                write: bool) -> tuple[list[str], bool]:
-    """Bring one environment to `want`, or with `write` false only say how it differs; its
-    report lines, and whether it still differs."""
-    said, at = f"{repo}: environment {name}", f"repos/{repo}/environments/{quote(name, safe='')}"
-    refs = _refs(want)
-    if have is None and not write:
-        return [f"{said} is not there, so GitHub makes it with no rules when a job names it"], True
-    differs = ["it was not there"] if have is None else _differs(want, have)
-    have = have or {}
-    listed = {}
-    if _named(have):
-        found = gh_api(caller, "GET", f"{at}/deployment-branch-policies?per_page=100") or {}
-        listed = {(p.get("type") or "branch", p.get("name")): p.get("id") for p in found.get("branch_policies") or []}
+def _policies(caller: Caller, at: str) -> dict[Ref, Any]:
+    """The refs the environment at `at` lists, each with its id."""
+    found = gh_api(caller, "GET", f"{at}/deployment-branch-policies?per_page=100") or {}
+    return {(p.get("type") or "branch", p.get("name")): p.get("id") for p in found.get("branch_policies") or []}
+
+
+def _refs_differ(refs: set[Ref], listed: dict[Ref, Any]) -> list[str]:
     lacking, extra = refs - set(listed), set(listed) - refs
-    lines = [f"  {d}" for d in differs]
-    if lacking and _named(have):
-        lines.append(f"  it does not take {_said(lacking)}")
-    if extra:
-        lines.append(f"  it also takes {_said(extra)}")
-    bypass = want.get("admins_bypass", have.get("can_admins_bypass", True))
-    note = "; an administrator may skip its reviewers" if want.get("reviewers") and bypass else ""
-    if not lines:
-        return [f"{said} up to date{note}"], False
-    if not write:
-        return [f"{said} differs from what {repo} declares", *lines], True
-    if differs:
+    return ([f"it does not take {_said(lacking)}"] if lacking else []) + (
+        [f"it also takes {_said(extra)}"] if extra else [])
+
+
+def _put_back(caller: Caller, repo: str, at: str, want: dict[str, Any], bypass: bool, settings: bool,
+              listed: dict[Ref, Any] | None, differs: list[str]) -> None:
+    """Send what differs: the `settings` first, where they do, which close it. `listed` is None
+    where it did not take only named refs: any it still lists count again from then on, so they
+    are read once it is closed, and those it should not take are added to `differs`."""
+    if settings:
         gh_api(caller, "PUT", at, {
             "wait_timer": 0, "prevent_self_review": False, "can_admins_bypass": bypass,
             "reviewers": _teams(caller, repo, want.get("reviewers", [])),
             "deployment_branch_policy": {"protected_branches": False, "custom_branch_policies": True}})
-    for kind, ref in sorted(lacking):
+    refs = _refs(want)
+    if listed is None:
+        listed = _policies(caller, at)
+        if left := set(listed) - refs:
+            differs.append(f"it still listed {_said(left)}")
+    for kind, ref in sorted(refs - set(listed)):
         gh_api(caller, "POST", f"{at}/deployment-branch-policies", {"name": ref, "type": kind})
-    for ref in sorted(extra):
+    for ref in sorted(set(listed) - refs):
         gh_api(caller, "DELETE", f"{at}/deployment-branch-policies/{listed[ref]}")
-    if not have:
-        return [f"{said} created, for {_said(refs)}{note}",
+
+
+def environment(caller: Caller, repo: str, name: str, want: dict[str, Any], have: dict[str, Any] | None,
+                write: bool) -> tuple[list[str], bool]:
+    """Bring one environment to `want`, or with `write` false only say how it differs; its
+    report lines, and whether it still differs."""
+    said = f"{repo}: environment {name}"
+    if have is None and not write:
+        return [f"{said} is not there, so GitHub makes it with no rules when a job names it"], True
+    made, have = have is None, have or {}
+    at = f"repos/{repo}/environments/{quote(have.get('name') or name, safe='')}"
+    differs = [] if made else _differs(want, have)
+    settings = made or bool(differs)
+    listed = _policies(caller, at) if _named(have) else None
+    if listed is not None:
+        differs += _refs_differ(_refs(want), listed)
+    bypass = want.get("admins_bypass", have.get("can_admins_bypass", True))
+    note = "; an administrator may skip its reviewers" if want.get("reviewers") and bypass else ""
+    if not made and "can_admins_bypass" not in have:
+        note = f"; {UNSAID}"
+    if not made and not differs:
+        return [f"{said} up to date{note}"], False
+    if not write:
+        return [f"{said} differs from what {repo} declares{note}", *(f"  {d}" for d in differs)], True
+    failed = []
+    try:
+        _put_back(caller, repo, at, want, bypass, settings, listed, differs)
+    except (GhRefused, Unavailable, ValueError) as e:
+        failed = [f"{said} is not, or only partly, put back", _refusal(repo, e)]
+    was = [f"  was: {d}" for d in differs]
+    if failed:
+        return [*failed, *was], True
+    if made:
+        return [f"{said} created, for {_said(_refs(want))}{note}", *was,
                 "  it holds no secret: send any it should have again (./pubsec)"], False
-    return [f"{said} put back{note}", *(line.replace("  ", "  was: ", 1) for line in lines)], False
+    return [f"{said} put back{note}", *was], False
 
 
 def label(caller: Caller, repo: str, name: str, write: bool) -> tuple[list[str], bool]:
@@ -254,21 +289,28 @@ def label(caller: Caller, repo: str, name: str, write: bool) -> tuple[list[str],
     return [f"{said} created"], False
 
 
+def _refusal(repo: str, e: Exception) -> str:
+    """The report's line for a call that failed."""
+    if isinstance(e, GhRefused):
+        return f"{repo}: {e.detail}"
+    return f"{repo}: GitHub could not be asked: {e}" if isinstance(e, Unavailable) else f"{repo}: {e}"
+
+
 def _attempt(step, repo: str) -> tuple[list[str], bool]:
     """One step, a refusal as its failed line, so the others are still reported."""
     try:
         return step()
-    except GhRefused as e:
-        return [f"{repo}: {e.detail}"], True
-    except Unavailable as e:
-        return [f"{repo}: GitHub could not be asked: {e}"], True
-    except ValueError as e:
-        return [f"{repo}: {e}"], True
+    except (GhRefused, Unavailable, ValueError) as e:
+        return [_refusal(repo, e)], True
 
 
-def bring(caller: Caller, repo: str, config: dict[str, Any], write: bool) -> tuple[list[str], bool]:
+def bring(caller: Caller, repo: str, config: dict[str, Any], write: bool,
+          keep: bool | None = None) -> tuple[list[str], bool]:
     """Bring `repo`'s environments and release labels to its pubrules.json, or with `write`
-    false only say how they differ; the report's lines, and whether one still differs."""
+    false only say how they differ; the report's lines, and whether one still differs. With
+    `keep`, which `write` is unless given, environments that can't be read count as differing:
+    nobody would be keeping them."""
+    keep = write if keep is None else keep
     found: list[str] = []
     lines: list[str] = []
     bad = False
@@ -282,18 +324,21 @@ def bring(caller: Caller, repo: str, config: dict[str, Any], write: bool) -> tup
         return lines, bad
     try:
         listed = gh_api(caller, "GET", f"repos/{repo}/environments?per_page=100") or {}
-    except GhRefused as e:
-        if e.status not in (403, 404):
-            return [*lines, f"{repo}: {e.detail}"], True
-        return [*lines, f"{repo}: environments not readable; reading them needs Actions read"], bad
-    except Unavailable as e:
-        return [*lines, f"{repo}: GitHub could not be asked: {e}"], True
-    have = {e.get("name"): e for e in listed.get("environments") or []}
-    steps = [lambda name=name: environment(caller, repo, name, want[name], have.get(name), write) for name in want]
+    except (GhRefused, Unavailable) as e:
+        if isinstance(e, GhRefused) and e.status in (403, 404):
+            return [*lines, f"{repo}: environments not readable; reading them needs Actions read"], bad or keep
+        return [*lines, _refusal(repo, e)], True
+    have = {str(e.get("name")).casefold(): e for e in listed.get("environments") or []}
+    steps = [lambda name=name: environment(caller, repo, name, want[name], have.get(name.casefold()), write)
+             for name in want]
     steps += [lambda package=package: label(caller, repo, RELEASE + package, write) for package in found]
     for step in steps:
         more, wrong = _attempt(step, repo)
         lines, bad = lines + more, bad or wrong
-    if other := sorted(str(name) for name in set(have) - set(want)):
+    protect = config.get("protect")
+    if isinstance(protect, dict) and protect.get("tags") is False:
+        lines += [f'{repo}: environment {name} takes release tags, which nobody keeps here ("tags": false)'
+                  for name in want if want[name].get("tags")]
+    if other := sorted(str(have[name]["name"]) for name in set(have) - {name.casefold() for name in want}):
         lines.append(f"{repo}: also has the environment {', '.join(other)}, which its pubrules.json does not declare")
     return lines, bad
