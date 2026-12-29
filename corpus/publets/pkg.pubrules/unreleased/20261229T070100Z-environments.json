@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "`pubrules protect` reports how a repository's GitHub environments and release labels differ from its pubrules.json, and `--environments` puts them back: `crates-io`, `pypi` and `release-PACKAGE` follow from the crates, wheel and ci blocks, and the protect block's `environments` declares others. `protect --check` fails on a difference"
-}

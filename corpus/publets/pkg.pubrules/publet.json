@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.80.0 is released as v0.80.0 from commit d95f11c7d2a610c79b75fb6afe463168a6ebb8f5.",
+      "content": "pubrules 0.80.1 is released as v0.80.1 from commit 37ac6c1f4fd0816fdbf9214b8d173fd6b5e70321.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.80.0",
+            "0.80.1",
             "pubrules --version",
-            "pubrules 0.80.0",
-            "v0.80.0",
-            "d95f11c7d2a610c79b75fb6afe463168a6ebb8f5"
+            "pubrules 0.80.1",
+            "v0.80.1",
+            "37ac6c1f4fd0816fdbf9214b8d173fd6b5e70321"
           ]
         ]
       },
-      "scope": "the published release v0.80.0 of pubrules",
+      "scope": "the published release v0.80.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "d95f11c7d2a610c79b75fb6afe463168a6ebb8f5"
+          "revision": "37ac6c1f4fd0816fdbf9214b8d173fd6b5e70321"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.80.0 was released on 2026-12-29 from commit d95f11c7d2a610c79b75fb6afe463168a6ebb8f5 with these changes.",
+      "content": "pubrules 0.80.1 was released on 2026-12-29 from commit 37ac6c1f4fd0816fdbf9214b8d173fd6b5e70321 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,29 +57,29 @@
         ],
         "rows": [
           [
-            "changed",
-            "pubrules pins pubdep 0.3.1, whose `classify` names the proof a changed rule lost"
+            "fixed",
+            "`pubrules sync` declares crates.yml under `crates-io.publish` in integrations.json where the crates block uploads (`crates_io: true`), so the integrations scan passes with no edit by hand"
           ],
           [
-            "fixed",
-            "`pubrules sync`, taking a Rust repository's own `pubdep==` line out of tests/requirements.txt, leaves the file's header above it, and no longer says that pubdep checks a cublets record there"
+            "added",
+            "`pubrules protect` reports how a repository's GitHub environments and release labels differ from its pubrules.json, and `--environments` puts them back: `crates-io`, `pypi` and `release-PACKAGE` follow from the crates, wheel and ci blocks, and the protect block's `environments` declares others. `protect --check` fails on a difference"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.80.0 of pubrules",
+      "scope": "the published release v0.80.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "d95f11c7d2a610c79b75fb6afe463168a6ebb8f5"
+          "revision": "37ac6c1f4fd0816fdbf9214b8d173fd6b5e70321"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrules 0.80.0 passed these security checks before release on 2026-12-29.",
+      "content": "pubrules 0.80.1 passed these security checks before release on 2026-12-29.",
       "data": {
         "columns": [
           {
@@ -111,39 +111,39 @@
             "approval",
             "",
             "",
-            "https://github.com/Sustenaut/release-controlplane/actions/runs/52465822656"
+            "https://github.com/Sustenaut/release-controlplane/actions/runs/52493373855"
           ],
           [
             "approval",
             "approved_plan",
             "",
             "",
-            "8cfa8dec27e5387d03f922d41056b1d615743e90c1b8fb23b175a71f90713a79"
+            "057f65eda43b2833368228f473b91bc8aec5ecc4cbcca4b12054267084923fd4"
           ],
           [
             "approval",
             "approved_sha",
             "",
             "",
-            "d95f11c7d2a610c79b75fb6afe463168a6ebb8f5"
+            "37ac6c1f4fd0816fdbf9214b8d173fd6b5e70321"
           ],
           [
             "approval",
             "cut_sha",
             "",
             "",
-            "d95f11c7d2a610c79b75fb6afe463168a6ebb8f5"
+            "37ac6c1f4fd0816fdbf9214b8d173fd6b5e70321"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.80.0 of pubrules",
+      "scope": "the published release v0.80.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "d95f11c7d2a610c79b75fb6afe463168a6ebb8f5"
+          "revision": "37ac6c1f4fd0816fdbf9214b8d173fd6b5e70321"
         }
       ]
     }
