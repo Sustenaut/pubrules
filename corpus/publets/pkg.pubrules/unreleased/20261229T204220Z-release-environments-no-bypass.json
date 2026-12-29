@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "In an environment named `release-*`, derived or declared, `pubrules protect --environments` no longer lets an administrator skip the reviewers, unless the protect block says `\"admins_bypass\": true`"
+}

@@ -18,7 +18,9 @@ Feature: A repository's GitHub environments and release labels are what its pubr
       | {"crates": {"crates_io": false}} | | {} |
       | {"wheel": {"pypi": true}} | | {"pypi": {"branches": ["main"], "tags": ["v*"], "reviewers": []}} |
       | {"wheel": false, "crates": false} | | {} |
-      | {"ci": {"release": {"label": true}}} | tool | {"release-tool": {"branches": ["main"], "tags": [], "reviewers": ["package-release-squad"]}} |
+      | {"ci": {"release": {"label": true}}} | tool | {"release-tool": {"branches": ["main"], "tags": [], "reviewers": ["package-release-squad"], "admins_bypass": false}} |
+      | {"protect": {"environments": {"release-wave": {"branches": ["main"], "reviewers": ["a"]}, "live": {"branches": ["main"]}}}} | | {"live": {"branches": ["main"]}, "release-wave": {"branches": ["main"], "reviewers": ["a"], "admins_bypass": false}} |
+      | {"protect": {"environments": {"release-wave": {"branches": ["main"], "reviewers": ["a"], "admins_bypass": true}}}} | | {"release-wave": {"branches": ["main"], "reviewers": ["a"], "admins_bypass": true}} |
       | {"wheel": {"pypi": true}, "protect": {"environments": {"pypi": {"branches": ["main"]}}}} | | {"pypi": {"branches": ["main"]}} |
       | {"wheel": {"pypi": true}, "protect": {"environments": {"PyPI": {"branches": ["main"]}}}} | | {"PyPI": {"branches": ["main"]}} |
 
@@ -131,12 +133,21 @@ Feature: A repository's GitHub environments and release labels are what its pubr
     And the report says "was: it does not take branch main"
     And the report says "was: it also takes branch dev"
 
-  Scenario: What is as declared is left alone, and an undeclared environment is only named
+  Scenario: An administrator may no longer skip a release's approval, without the block saying so
+    Given GitHub's environment "release-site" in "o/site" lets administrators skip its rules
+    When I bring "o/site" to '{"ci": {"release": {"label": true}}}'
+    Then every environment and label is as declared
+    And the report says "o/site: environment release-site put back"
+    And the report says "was: an administrator may skip its rules"
+    And administrators skipping its rules was sent as "false"
+    And the environment was sent with only named refs and the reviewers "package-release-squad"
+
+  Scenario: What is as declared is left as it is, and an undeclared environment is only named
     Given "o/site" has the environments its blocks declare, and "github-pages"
     When I bring "o/site" to '{"wheel": {"pypi": true}, "ci": {"release": {"label": true}}}'
     Then every environment and label is as declared
     And the report says "o/site: environment pypi up to date"
-    And the report says "o/site: environment release-site up to date; an administrator may skip its reviewers"
+    And the report says "o/site: environment release-site up to date"
     And the report says "o/site: label release-site is there"
     And the report says "also has the environment github-pages, which its pubrules.json does not declare"
     And GitHub was sent nothing

@@ -1172,7 +1172,8 @@ The protect block declares any other, and an entry there takes the place of the 
 `branches` are exact names; `tags` are patterns that begin with `v`, the tags the ruleset keeps
 to the release app. An environment names at least one of either, and one named `release-*` its
 `reviewers`: teams, by slug, with access to the repository. `admins_bypass` says whether an
-administrator may skip the reviewers; without it that setting stays as it is. A branch or tag an
+administrator may skip the reviewers. Without it, no administrator may skip them in an environment
+named `release-*`, derived or declared, and any other environment keeps the setting it has. A branch or tag an
 environment takes and should not is removed, and named in the report. No environment or label is
 ever deleted, no secret is touched, and an environment nobody declares is only named, where the
 repository declares another. Capitals make no difference in an environment's name. Reading

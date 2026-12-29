@@ -18,7 +18,8 @@ tag. The rest is in the protect block, and an entry there takes the place of the
 
 `branches` are exact names, and `tags` patterns the tag ruleset keeps (v*), so an environment never
 takes just any ref. `reviewers` are teams, by slug. `admins_bypass` is whether an administrator may
-skip them: without it, that setting stays as it is.
+skip them. Without it, no administrator may in an environment named release-*, where the squad's
+approval is what a release is signed on; any other keeps the setting it has.
 
 An environment is made closed first: its reviewers and that it takes only named refs go in one
 call, then the refs it lacks are added, and then those it should not take are removed, each named in
@@ -87,7 +88,7 @@ def problems(block: Any, tags: bool) -> list[str]:
             out.append(f"{where} names no branch or tag, so any could use it")
         if lists["tags"] and not tags:
             out.append(f'{where} takes tags, which nobody keeps here ("tags": false)')
-        if not lists["reviewers"] and name.startswith(RELEASE):
+        if not lists["reviewers"] and name.casefold().startswith(RELEASE):
             out.append(f"{where} approves releases, so it names its reviewers")
         if isinstance(lists["reviewers"], list) and len(lists["reviewers"]) > MOST_REVIEWERS:
             out.append(f"{where} has more than {MOST_REVIEWERS} reviewers, GitHub's most")
@@ -127,7 +128,8 @@ def wanted(config: dict[str, Any], released: list[str]) -> dict[str, dict[str, A
     own = given(config.get("protect"))
     replaced = {name.casefold() for name in own}
     out = {name: want for name, want in out.items() if name.casefold() not in replaced} | own
-    return dict(sorted(out.items()))
+    return {name: {"admins_bypass": False} | want if name.casefold().startswith(RELEASE) else want
+            for name, want in sorted(out.items())}
 
 
 def released(caller: Caller, repo: str) -> list[str]:
