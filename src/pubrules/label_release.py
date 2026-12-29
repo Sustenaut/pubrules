@@ -60,6 +60,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from .environments import SQUAD, packages
 from .engine_calls import call, took  # noqa: F401 - the stages' calls; tests read them here
 from .paths import confined
 from .release_cut import CutFailed, Run, cut
@@ -76,7 +77,6 @@ from .service_needs import (
 )
 
 LABEL = re.compile(r"release-(?P<package>[A-Za-z0-9][A-Za-z0-9._-]*)")
-SQUAD = "package-release-squad"
 WAITING = ("verifying", "cutting", "merging")
 ENDS = {"released": 0, "verified": 0, "refused": 1, "failed": 1}
 SAID = {"verifying": "the engine is verifying the approval",
@@ -88,14 +88,6 @@ SAID = {"verifying": "the engine is verifying the approval",
         "failed": "failed"}
 TOP = "### Release"
 BUNDLE_SECONDS = 300.0  # the engine checks the cut, pushes it and opens its pull request before it answers
-
-
-def packages(release_json: dict[str, Any]) -> list[str]:
-    """The names of the packages a release.json describes, as pubrel reads it: its
-    `packages` list, or the file itself as one package."""
-    listed = release_json.get("packages")
-    entries = listed if isinstance(listed, list) else [release_json]
-    return [e["name"] for e in entries if isinstance(e, dict) and isinstance(e.get("name"), str)]
 
 
 def merged_pull(pulls: Any, sha: str) -> dict[str, Any] | None:

@@ -135,6 +135,19 @@ Feature: The crates workflow of a Rust repository whose releases go to crates.io
     When I run pubrules "sync"
     Then it succeeds
     And integrations.json declares ".github/workflows/crates.yml" under "github.repo-ops" and "github.actions-oidc"
+    And integrations.json declares ".github/workflows/crates.yml" under "crates-io.publish"
+
+  Scenario: A crates.yml that only attaches the .crate files declares no upload
+    Given a Rust repository whose ci block is '{"release": {"pubrel": "0.9.1"}}'
+    And pubrules.json's crates block is '{"crates_io": false}'
+    And pubrel's repository tags "v0.9.1"
+    And a file "integrations.json" holding:
+      """
+      {"version": 2, "uses": []}
+      """
+    When I run pubrules "sync"
+    Then it succeeds
+    And integrations.json declares nothing under "crates-io.publish"
 
   Scenario: The binaries to build are the bin targets of the crates to publish
     Given a workspace of crates "app" depending on "core", "core", and "tools" with publish = false

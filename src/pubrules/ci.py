@@ -1344,6 +1344,7 @@ WHEEL = ".github/workflows/wheel.yml"  # wheel.PATH
 CRATES = ".github/workflows/crates.yml"  # crates.PATH
 MAKE_PUBLIC = ".github/workflows/make-public.yml"  # publishing.CALLER
 REPO_OPS = "github.repo-ops"
+CRATES_PUBLISH = "crates-io.publish"
 # ci.yml giving the entry data-repo: its suite reads the data repository.
 DATA_REPO_GIVEN = re.compile(r"^\s+data-repo: true$", re.M)
 # A GitHub App's secrets a workflow passes on, as ci.yml passes the release app's id or
@@ -1358,7 +1359,8 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
     token is GitHub's identity, under "github.actions-oidc", and every workflow whose suite reads the
     data repository with the data reader app's token, or passes on an app's secrets (ci.yml's
     RELEASE_APP_ID and RELEASE_APP_KEY, for pubrel's release workflow), under "github.app-token",
-    which covers the data reader's client id DATA_APP_CLIENT_ID too, so the "other_secrets"
+    and crates.yml, where it uploads, under "crates-io.publish". "github.app-token"
+    covers the data reader's client id DATA_APP_CLIENT_ID too, so the "other_secrets"
     entry earlier releases added for it comes out (an empty list with it). None where the repository keeps no
     integrations.json, or one that isn't JSON, which the scan reports itself. A path
     already listed, by name or by a pattern, leaves the file as it is, byte for byte;
@@ -1414,6 +1416,10 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
     # The wheel workflow's gh, under the GitHub use the scan finds it by.
     ops = [p for u in uses if u.get("plugin") == REPO_OPS for p in u.get("paths") or [] if isinstance(p, str)]
     repo_ops = [name for name, _ in wanted if name in (WHEEL, CRATES) and not any(name == p or fnmatch(name, p) for p in ops)]
+    # The crates workflow's upload to the registry, where the crates block turns it on.
+    published = [p for u in uses if u.get("plugin") == CRATES_PUBLISH for p in u.get("paths") or [] if isinstance(p, str)]
+    uploads = [name for name, body in wanted if name == CRATES and "cargo publish" in body
+               and not any(name == p or fnmatch(name, p) for p in published)]
     # The suite's jobs that mint the data reader app's token to read the data repository.
     tokens = [p for u in uses if u.get("plugin") == APP_TOKEN for p in u.get("paths") or [] if isinstance(p, str)]
     reader = [name for name, body in wanted if name.startswith(".github/workflows/")
@@ -1435,10 +1441,10 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
             moved = True
             if not use["paths"]:
                 emptied.append(use)
-    if not missing and not moved and not identity and not reader and not bitwarden and not repo_ops:
+    if not missing and not moved and not identity and not reader and not bitwarden and not repo_ops and not uploads:
         return INTEGRATIONS, text
     for plugin, paths in (("sonarcloud.scan", missing), (OIDC, identity), (APP_TOKEN, reader), (REPO_OPS, repo_ops),
-                          (BITWARDEN_USE, bitwarden)):
+                          (CRATES_PUBLISH, uploads), (BITWARDEN_USE, bitwarden)):
         if not paths:
             continue
         use = next((u for u in uses if u.get("plugin") == plugin), None)
