@@ -1152,6 +1152,33 @@ what may merge, and without the merge queue the branch must still be up to
 date with main. `true` turns it on, `false` off, and without it protect
 leaves the setting as it is; `--check` reports a setting that differs.
 
+It also reports the repository's GitHub environments and release labels, and with
+`--environments` puts them back. GitHub makes an environment with no rules when a job
+names one that is not there, so one deleted or opened by hand would hold nothing back.
+Most follow from blocks `pubrules.json` has:
+
+| Block | Environment | Takes | Approved by | Label |
+|---|---|---|---|---|
+| `"crates": {"crates_io": true}` | `crates-io` | branch `main`, tags `v*` | nobody | |
+| `"wheel": {"pypi": true}` | `pypi` | branch `main`, tags `v*` | nobody | |
+| `"ci": {"release": {"label": true}}` | `release-PACKAGE`, for each package of release.json | branch `main` | the team `package-release-squad` | `release-PACKAGE` |
+
+The protect block declares any other, and an entry there takes the place of the derived one:
+
+```json
+"environments": {"release-wave": {"branches": ["main"], "reviewers": ["package-release-squad"]}}
+```
+
+`branches` are exact names; `tags` are patterns that begin with `v`, the tags the ruleset keeps
+to the release app. An environment names at least one of either, and one named `release-*` its
+`reviewers`: teams, by slug, with access to the repository. `admins_bypass` says whether an
+administrator may skip the reviewers; without it that setting stays as it is. A branch or tag an
+environment takes and should not is removed, and named in the report. No environment or label is
+ever deleted, no secret is touched, and an environment nobody declares is only named, where the
+repository declares another. Reading environments needs Actions read, changing them Administration
+write, and making a label Issues write; without the last, a missing label is a warning. An older
+pubrules refuses the `environments` key, so add it once everything that reads the block has this one.
+
 Here, `make protect` (or `make protect-check`, or `make protect
 REPOS=example-org/example-site`) runs it, making the venv first if there is none.
 

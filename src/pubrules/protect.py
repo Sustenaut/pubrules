@@ -44,6 +44,8 @@ those need GitHub Advanced Security there. Every repository, a private one
 too, gets its dependency graph and Dependabot alerts turned on, which are free
 on every plan, which the review job's dependency review needs, and which GitHub
 leaves off on a new repository. Nothing here ever turns them off.
+The environments its workflows run in and its release labels (environments.py) are
+reported, and brought to what its pubrules.json says only with `--environments`.
 `pubrules protect OWNER/NAME` reads it from GitHub, and `pubrules protect` with no
 repositories reads `./pubrules.json`, for the repository `origin` points at.
 
@@ -70,6 +72,7 @@ from typing import Any
 from integrations.calls import Caller, Unavailable
 from integrations.clients.gh import GhRefused, gh_api
 
+from . import environments
 from .repos import REPO, read
 
 # The app that reports a check. Every other check is a GitHub Actions job.
@@ -358,7 +361,7 @@ def bring(caller: Caller, repo: str, want: dict, have: list[dict], where: str,
             *(f"  was: {d}" for d in diff), *lines], bool(others)
 
 
-KEYS = {"checks", "tags", "queue", "auto_merge", "release_app", "secret_scanning"}
+KEYS = {"checks", "tags", "queue", "auto_merge", "release_app", "secret_scanning", "environments"}
 
 
 def problems(block: Any) -> list[str]:
@@ -383,6 +386,8 @@ def problems(block: Any) -> list[str]:
     if isinstance(app, bool) or not isinstance(app, int) or app <= 0:
         out.append(f'"release_app" must be a GitHub App\'s id, a positive integer, '
                    f'not {json.dumps(app)}')
+    if "environments" in block:
+        out += environments.problems(block["environments"], block.get("tags", True) is True)
     return out
 
 
@@ -474,7 +479,7 @@ def entry(repo: str, config: Any, where: str) -> dict:
     bad = problems(block)
     if isinstance(block, dict) and block.keys() - KEYS:
         bad.append(f"{', '.join(sorted(block.keys() - KEYS))} is not a protect setting; "
-                   f"it takes checks, tags, queue, auto_merge, release_app and secret_scanning")
+                   f"it takes checks, tags, queue, auto_merge, release_app, secret_scanning and environments")
     # A content repository releases nothing, so it has no release tags to keep
     # and no release app to let through.
     content = config.get("kind") == "content"
@@ -482,6 +487,8 @@ def entry(repo: str, config: Any, where: str) -> dict:
         bad.append('"tags" is not for a content repository, which has no release tags')
     if content and "release_app" in block:
         bad.append('"release_app" is not for a content repository, which releases nothing')
+    if content and any(isinstance(e, dict) and e.get("tags") for e in environments.given(block).values()):
+        bad.append("an environment takes no tags in a content repository, which has no release tags")
     if not content and isinstance(block, dict) and block.get("tags", True) is True and "release_app" not in block:
         bad.append(NO_RELEASE_APP)
     if bad:
@@ -489,7 +496,7 @@ def entry(repo: str, config: Any, where: str) -> dict:
     return {"repo": repo, "checks": block["checks"], "tags": block.get("tags", not content),
             "queue": block.get("queue", True), "auto_merge": block.get("auto_merge"),
             "release_app": block.get("release_app"),
-            "secret_scanning": block.get("secret_scanning", True)}
+            "secret_scanning": block.get("secret_scanning", True), "config": config}
 
 
 def parse(text: str | bytes, where: str) -> Any:
@@ -548,11 +555,12 @@ def github_caller(app: str = "pubrules") -> Caller:
 
 def run(repos: list[str], check: bool, requires: list[str] | None = None,
         caller: Caller | None = None, tags: bool = True, queue: bool = True,
-        repos_file: Path | None = None, release_app: int | None = None) -> int:
+        repos_file: Path | None = None, release_app: int | None = None, write_environments: bool = False) -> int:
     """Protect `repos`, each as its own pubrules.json on GitHub says. Given `requires`,
     they require those checks instead. Given `repos_file`, it says which to protect when
     none is named. With neither and no `repos`, this repository, from ./pubrules.json. With `tags` false, no repository gets the tag ruleset;
-    with `queue` false, none gets the merge queue."""
+    with `queue` false, none gets the merge queue. Environments and labels are only reported,
+    and fail only a `check`, unless `write_environments` is true."""
     if repos_file:
         repos = repos or [e["repo"] for e in read(repos_file, "protect") if e["protect"]]
         entries = []
@@ -598,6 +606,9 @@ def run(repos: list[str], check: bool, requires: list[str] | None = None,
                              tags and item.get("tags", True), queue and item.get("queue", True),
                              item.get("auto_merge"), item.get("release_app"),
                              item.get("secret_scanning", True))
+        if "config" in item:
+            more, wrong = environments.bring(caller, item["repo"], item["config"], write_environments and not check)
+            lines, bad = lines + more, bad or (wrong and (check or write_environments))
         print("\n".join(lines))
         failed = failed or bad
     return 1 if failed else 0

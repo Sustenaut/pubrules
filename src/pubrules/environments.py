@@ -1,0 +1,299 @@
+"""The GitHub environments a repository's workflows run in, and its release labels: what its
+pubrules.json says they are, and GitHub brought to it (`pubrules protect`, protect.py).
+
+GitHub makes an environment by itself, with no rules, when a job names one that is not there. So
+one deleted, or made too open, by hand holds nothing back, and nothing says so. Most of what a
+repository needs follows from blocks it has:
+
+    crates.crates_io: true   crates-io, from main and the release tags
+    wheel.pypi: true         pypi, from main and the release tags
+    ci.release.label: true   release-PACKAGE for each package of release.json, from main, once a
+                             member of package-release-squad approves; and the label release-PACKAGE
+
+crates.yml and wheel.yml run on a release's tag, or on main by hand, where they build from the
+tag. The rest is in the protect block, and an entry there takes the place of the one derived:
+
+    "environments": {"release-wave": {"branches": ["main"], "tags": [],
+                                      "reviewers": ["package-release-squad"], "admins_bypass": false}}
+
+`branches` are exact names, and `tags` patterns the tag ruleset keeps (v*), so an environment never
+takes just any ref. `reviewers` are teams, by slug. `admins_bypass` is whether an administrator may
+skip them: without it, that setting stays as it is.
+
+An environment is made closed first: its reviewers and that it takes only named refs go in one
+call, then the refs it lacks are added, and then those it should not take are removed, each named in
+the report. Nothing here deletes an environment (its secrets would go with it) or a label, or
+approves a deployment. What a token cannot read is said, and is no difference.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import re
+from typing import Any
+from urllib.parse import quote
+
+from integrations.calls import Caller, Unavailable
+from integrations.clients.gh import GhRefused, gh_api
+
+SQUAD = "package-release-squad"  # the team that approves releases
+KEYS = {"branches", "tags", "reviewers", "admins_bypass"}
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+BRANCH = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*")  # an exact name: none of GitHub's * ? [
+TAG = re.compile(r"v[A-Za-z0-9._*-]*")  # what tag-ruleset.json keeps to the release app
+TEAM = re.compile(r"[a-z0-9][a-z0-9_-]*")
+MOST_REVIEWERS = 6  # GitHub's
+RELEASE = "release-"
+UPLOADS = {"branches": ["main"], "tags": ["v*"], "reviewers": []}
+COLOUR = "0e8a16"
+Ref = tuple[str, str]  # (branch or tag, its name or pattern)
+
+
+def packages(release_json: dict[str, Any]) -> list[str]:
+    """The names of the packages a release.json describes, as pubrel reads it: its
+    `packages` list, or the file itself as one package."""
+    listed = release_json.get("packages")
+    entries = listed if isinstance(listed, list) else [release_json]
+    return [e["name"] for e in entries if isinstance(e, dict) and isinstance(e.get("name"), str)]
+
+
+def problems(block: Any, tags: bool) -> list[str]:
+    """What is wrong with a protect block's environments, where the release tags are kept
+    (`tags`) or not."""
+    if not isinstance(block, dict):
+        return ['"environments" is an object of environments by name']
+    out = []
+    for name, entry in block.items():
+        where = f'"environments": {name}'
+        if not NAME.fullmatch(name):
+            out.append(f"{where} is not an environment's name")
+        if not isinstance(entry, dict) or set(entry) - KEYS:
+            out.append(f"{where} is an object of branches, tags, reviewers and admins_bypass")
+            continue
+        lists = {key: entry.get(key, []) for key in ("branches", "tags", "reviewers")}
+        for key, shape, said in (("branches", BRANCH, "exact names, with no pattern"),
+                                 ("tags", TAG, "patterns that begin with v, as the release tags do"),
+                                 ("reviewers", TEAM, "teams, each by its slug")):
+            listed = lists[key]
+            if not isinstance(listed, list) or not all(isinstance(v, str) and shape.fullmatch(v) for v in listed):
+                out.append(f"{where}'s {key} are {said}")
+        if not lists["branches"] and not lists["tags"]:
+            out.append(f"{where} names no branch or tag, so any could use it")
+        if lists["tags"] and not tags:
+            out.append(f'{where} takes tags, which nobody keeps here ("tags": false)')
+        if not lists["reviewers"] and name.startswith(RELEASE):
+            out.append(f"{where} approves releases, so it names its reviewers")
+        if isinstance(lists["reviewers"], list) and len(lists["reviewers"]) > MOST_REVIEWERS:
+            out.append(f"{where} has more than {MOST_REVIEWERS} reviewers, GitHub's most")
+        if not isinstance(entry.get("admins_bypass", True), bool):
+            out.append(f"{where}'s admins_bypass is true or false")
+    return out
+
+
+def given(block: Any) -> dict[str, Any]:
+    """A protect block's environments, or none where it has no object of them."""
+    found = block.get("environments") if isinstance(block, dict) else None
+    return found if isinstance(found, dict) else {}
+
+
+def _on(config: dict[str, Any], *keys: str) -> bool:
+    found: Any = config
+    for key in keys:
+        found = found.get(key) if isinstance(found, dict) else None
+    return found is True
+
+
+def labelled(config: dict[str, Any]) -> bool:
+    """Whether a merged pull request's label releases its package here (ci.release.label)."""
+    return _on(config, "ci", "release", "label")
+
+
+def wanted(config: dict[str, Any], released: list[str]) -> dict[str, dict[str, Any]]:
+    """Each environment a sound pubrules.json says the repository has, with the packages its
+    labels release (`released`)."""
+    out: dict[str, dict[str, Any]] = {}
+    if _on(config, "crates", "crates_io"):
+        out["crates-io"] = UPLOADS
+    if _on(config, "wheel", "pypi"):
+        out["pypi"] = UPLOADS
+    for package in released:
+        out[RELEASE + package] = {"branches": ["main"], "tags": [], "reviewers": [SQUAD]}
+    out |= given(config.get("protect"))
+    return dict(sorted(out.items()))
+
+
+def released(caller: Caller, repo: str) -> list[str]:
+    """The packages of the release.json on `repo`'s default branch."""
+    found = gh_api(caller, "GET", f"repos/{repo}/contents/release.json", operation="repo-read") or {}
+    try:
+        return packages(json.loads(base64.b64decode(found["content"])))
+    except (AttributeError, KeyError, TypeError, ValueError) as e:
+        raise ValueError(f"its release.json can't be read ({e})") from e
+
+
+def _refs(want: dict[str, Any]) -> set[Ref]:
+    return {*(("branch", b) for b in want.get("branches", [])), *(("tag", t) for t in want.get("tags", []))}
+
+
+def _rule(have: dict[str, Any], kind: str) -> dict[str, Any]:
+    return next((r for r in have.get("protection_rules") or [] if r.get("type") == kind), {})
+
+
+def _reviewers(have: dict[str, Any]) -> set[str]:
+    """Who may approve, as GitHub gives them: a team by its slug, a person as "the person LOGIN"."""
+    out = set()
+    for entry in _rule(have, "required_reviewers").get("reviewers") or []:
+        who = entry.get("reviewer") or {}
+        out.add(str(who.get("slug")) if entry.get("type") == "Team" else f"the person {who.get('login')}")
+    return out
+
+
+def _named(have: dict[str, Any]) -> bool:
+    """Whether it takes only the refs it lists."""
+    return bool((have.get("deployment_branch_policy") or {}).get("custom_branch_policies"))
+
+
+def _differs(want: dict[str, Any], have: dict[str, Any]) -> list[str]:
+    """How the environment's own settings differ from `want`: all but the refs it lists."""
+    out = []
+    teams, who = set(want.get("reviewers", [])), _reviewers(have)
+    if teams - who:
+        out.append(f"{', '.join(sorted(teams - who))} does not have to approve")
+    if who - teams:
+        out.append(f"{', '.join(sorted(who - teams))} may approve")
+    if _rule(have, "required_reviewers").get("prevent_self_review"):
+        out.append("who starts a run may not approve it")
+    if minutes := _rule(have, "wait_timer").get("wait_timer"):
+        out.append(f"it waits {minutes} minutes")
+    if not _named(have):
+        out.append("it takes " + ("any protected branch" if have.get("deployment_branch_policy") else "any branch or tag"))
+    bypass = have.get("can_admins_bypass", True)
+    if want.get("admins_bypass", bypass) != bypass:
+        out.append(f"an administrator {'may' if bypass else 'may not'} skip its rules")
+    return out
+
+
+def _said(refs: set[Ref]) -> str:
+    return ", ".join(f"{kind} {name}" for kind, name in sorted(refs))
+
+
+def _teams(caller: Caller, repo: str, slugs: list[str]) -> list[dict[str, Any]]:
+    """The teams as GitHub takes reviewers. Each needs access to the repository, so its id is
+    in the repository's own list, which Administration read shows."""
+    if not slugs:
+        return []
+    ids = {t.get("slug"): t.get("id") for t in gh_api(caller, "GET", f"repos/{repo}/teams?per_page=100") or []}
+    if lacking := [s for s in slugs if s not in ids]:
+        raise ValueError(f"the team {', '.join(lacking)} has no access to the repository, so it can't approve")
+    return [{"type": "Team", "id": ids[s]} for s in slugs]
+
+
+def environment(caller: Caller, repo: str, name: str, want: dict[str, Any], have: dict[str, Any] | None,
+                write: bool) -> tuple[list[str], bool]:
+    """Bring one environment to `want`, or with `write` false only say how it differs; its
+    report lines, and whether it still differs."""
+    said, at = f"{repo}: environment {name}", f"repos/{repo}/environments/{quote(name, safe='')}"
+    refs = _refs(want)
+    if have is None and not write:
+        return [f"{said} is not there, so GitHub makes it with no rules when a job names it"], True
+    differs = ["it was not there"] if have is None else _differs(want, have)
+    have = have or {}
+    listed = {}
+    if _named(have):
+        found = gh_api(caller, "GET", f"{at}/deployment-branch-policies?per_page=100") or {}
+        listed = {(p.get("type") or "branch", p.get("name")): p.get("id") for p in found.get("branch_policies") or []}
+    lacking, extra = refs - set(listed), set(listed) - refs
+    lines = [f"  {d}" for d in differs]
+    if lacking and _named(have):
+        lines.append(f"  it does not take {_said(lacking)}")
+    if extra:
+        lines.append(f"  it also takes {_said(extra)}")
+    bypass = want.get("admins_bypass", have.get("can_admins_bypass", True))
+    note = "; an administrator may skip its reviewers" if want.get("reviewers") and bypass else ""
+    if not lines:
+        return [f"{said} up to date{note}"], False
+    if not write:
+        return [f"{said} differs from what {repo} declares", *lines], True
+    if differs:
+        gh_api(caller, "PUT", at, {
+            "wait_timer": 0, "prevent_self_review": False, "can_admins_bypass": bypass,
+            "reviewers": _teams(caller, repo, want.get("reviewers", [])),
+            "deployment_branch_policy": {"protected_branches": False, "custom_branch_policies": True}})
+    for kind, ref in sorted(lacking):
+        gh_api(caller, "POST", f"{at}/deployment-branch-policies", {"name": ref, "type": kind})
+    for ref in sorted(extra):
+        gh_api(caller, "DELETE", f"{at}/deployment-branch-policies/{listed[ref]}")
+    if not have:
+        return [f"{said} created, for {_said(refs)}{note}",
+                "  it holds no secret: send any it should have again (./pubsec)"], False
+    return [f"{said} put back{note}", *(line.replace("  ", "  was: ", 1) for line in lines)], False
+
+
+def label(caller: Caller, repo: str, name: str, write: bool) -> tuple[list[str], bool]:
+    """Make the label where it is missing; its colour and text stay as they are. A token
+    without Issues write says so, and that fails nothing."""
+    said = f"{repo}: label {name}"
+    try:
+        gh_api(caller, "GET", f"repos/{repo}/labels/{quote(name, safe='')}")
+        return [f"{said} is there"], False
+    except GhRefused as e:
+        if e.status == 403:
+            return [f"{said} not readable; reading it needs Issues read"], False
+        if e.status != 404:
+            raise
+    if not write:
+        return [f"{said} is not there, so no pull request can ask for that release"], True
+    try:
+        gh_api(caller, "POST", f"repos/{repo}/labels", {
+            "name": name, "color": COLOUR, "description": f"Merging releases {name.removeprefix(RELEASE)}, once approved"})
+    except GhRefused as e:
+        if e.status not in (403, 404):
+            raise
+        return [f"{repo}: warning: the label {name} is still missing: making it needs Issues write"], False
+    return [f"{said} created"], False
+
+
+def _attempt(step, repo: str) -> tuple[list[str], bool]:
+    """One step, a refusal as its failed line, so the others are still reported."""
+    try:
+        return step()
+    except GhRefused as e:
+        return [f"{repo}: {e.detail}"], True
+    except Unavailable as e:
+        return [f"{repo}: GitHub could not be asked: {e}"], True
+    except ValueError as e:
+        return [f"{repo}: {e}"], True
+
+
+def bring(caller: Caller, repo: str, config: dict[str, Any], write: bool) -> tuple[list[str], bool]:
+    """Bring `repo`'s environments and release labels to its pubrules.json, or with `write`
+    false only say how they differ; the report's lines, and whether one still differs."""
+    found: list[str] = []
+    lines: list[str] = []
+    bad = False
+    if labelled(config):
+        def read() -> tuple[list[str], bool]:
+            found.extend(released(caller, repo))
+            return [], False
+        lines, bad = _attempt(read, repo)
+    want = wanted(config, found)
+    if not want:
+        return lines, bad
+    try:
+        listed = gh_api(caller, "GET", f"repos/{repo}/environments?per_page=100") or {}
+    except GhRefused as e:
+        if e.status not in (403, 404):
+            return [*lines, f"{repo}: {e.detail}"], True
+        return [*lines, f"{repo}: environments not readable; reading them needs Actions read"], bad
+    except Unavailable as e:
+        return [*lines, f"{repo}: GitHub could not be asked: {e}"], True
+    have = {e.get("name"): e for e in listed.get("environments") or []}
+    steps = [lambda name=name: environment(caller, repo, name, want[name], have.get(name), write) for name in want]
+    steps += [lambda package=package: label(caller, repo, RELEASE + package, write) for package in found]
+    for step in steps:
+        more, wrong = _attempt(step, repo)
+        lines, bad = lines + more, bad or wrong
+    if other := sorted(str(name) for name in set(have) - set(want)):
+        lines.append(f"{repo}: also has the environment {', '.join(other)}, which its pubrules.json does not declare")
+    return lines, bad

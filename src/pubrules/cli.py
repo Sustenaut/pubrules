@@ -277,6 +277,9 @@ def main(argv: list[str] | None = None) -> int:
                    help="change nothing: print how each differs, and fail when one does")
     p.add_argument("--repos", dest="repos_file", type=Path, metavar="FILE",
                    help="the repos file: protect those it marks, each by its own pubrules.json")
+    p.add_argument("--environments", action="store_true",
+                   help="also bring its GitHub environments and release labels to what its "
+                        "pubrules.json says; without this they are only reported")
     p.add_argument("--require", action="append", metavar="CHECK",
                    help="a check the named repositories require, instead of their own "
                         "pubrules.json; repeat it")
@@ -404,7 +407,8 @@ def main(argv: list[str] | None = None) -> int:
             sys.exit("pubrules protect: --release-app goes with --require; a repository's own "
                      "pubrules.json names its release_app")
         return protect(args.repos, args.check, args.require, tags=args.tags,
-                       queue=args.queue, repos_file=repos_file, release_app=args.release_app)
+                       queue=args.queue, repos_file=repos_file, release_app=args.release_app,
+                       write_environments=args.environments)
     if args.command == "audit" and args.step:
         if not args.package:
             sys.exit(f"pubrules: audit {args.step} needs --package NAME")
