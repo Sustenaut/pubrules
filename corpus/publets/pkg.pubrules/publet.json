@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.80.1 is released as v0.80.1 from commit 37ac6c1f4fd0816fdbf9214b8d173fd6b5e70321.",
+      "content": "pubrules 0.81.0 is released as v0.81.0 from commit 458f7fae2946a673b3e82016a8f4eee28f5dbad1.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.80.1",
+            "0.81.0",
             "pubrules --version",
-            "pubrules 0.80.1",
-            "v0.80.1",
-            "37ac6c1f4fd0816fdbf9214b8d173fd6b5e70321"
+            "pubrules 0.81.0",
+            "v0.81.0",
+            "458f7fae2946a673b3e82016a8f4eee28f5dbad1"
           ]
         ]
       },
-      "scope": "the published release v0.80.1 of pubrules",
+      "scope": "the published release v0.81.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "37ac6c1f4fd0816fdbf9214b8d173fd6b5e70321"
+          "revision": "458f7fae2946a673b3e82016a8f4eee28f5dbad1"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.80.1 was released on 2026-12-29 from commit 37ac6c1f4fd0816fdbf9214b8d173fd6b5e70321 with these changes.",
+      "content": "pubrules 0.81.0 was released on 2026-12-29 from commit 458f7fae2946a673b3e82016a8f4eee28f5dbad1 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,29 +57,29 @@
         ],
         "rows": [
           [
-            "fixed",
-            "`pubrules sync` declares crates.yml under `crates-io.publish` in integrations.json where the crates block uploads (`crates_io: true`), so the integrations scan passes with no edit by hand"
+            "changed",
+            "The release workflows (release.yml for label releases, release-wave.yml for waves) default to pubrel 0.11.4, and `pubrules tools install` downloads it prebuilt: tools.json pins pubrel 0.11.4's x86_64-unknown-linux-musl archive from pubrel's v0.11.4 release by its sha256, checked first against the build provenance attestation of Sustenaut/pubrel. A job that ran `cargo install pubrel` for minutes now downloads a 2 MB archive. A caller that passes another pubrel-version still gets it built with cargo install."
           ],
           [
-            "added",
-            "`pubrules protect` reports how a repository's GitHub environments and release labels differ from its pubrules.json, and `--environments` puts them back: `crates-io`, `pypi` and `release-PACKAGE` follow from the crates, wheel and ci blocks, and the protect block's `environments` declares others. `protect --check` fails on a difference"
+            "internal",
+            "The audit's refusals and the carrying of its verdicts are tested where breaking them went unnoticed"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.80.1 of pubrules",
+      "scope": "the published release v0.81.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "37ac6c1f4fd0816fdbf9214b8d173fd6b5e70321"
+          "revision": "458f7fae2946a673b3e82016a8f4eee28f5dbad1"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrules 0.80.1 passed these security checks before release on 2026-12-29.",
+      "content": "pubrules 0.81.0 passed these security checks before release on 2026-12-29.",
       "data": {
         "columns": [
           {
@@ -111,39 +111,39 @@
             "approval",
             "",
             "",
-            "https://github.com/Sustenaut/release-controlplane/actions/runs/52493373855"
+            "https://github.com/Sustenaut/release-controlplane/actions/runs/52614266744"
           ],
           [
             "approval",
             "approved_plan",
             "",
             "",
-            "057f65eda43b2833368228f473b91bc8aec5ecc4cbcca4b12054267084923fd4"
+            "d823f75b1dc3c964a3dc32c3c2fb1737d72929a165aacffe2980bbf254027aea"
           ],
           [
             "approval",
             "approved_sha",
             "",
             "",
-            "37ac6c1f4fd0816fdbf9214b8d173fd6b5e70321"
+            "458f7fae2946a673b3e82016a8f4eee28f5dbad1"
           ],
           [
             "approval",
             "cut_sha",
             "",
             "",
-            "37ac6c1f4fd0816fdbf9214b8d173fd6b5e70321"
+            "458f7fae2946a673b3e82016a8f4eee28f5dbad1"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.80.1 of pubrules",
+      "scope": "the published release v0.81.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "37ac6c1f4fd0816fdbf9214b8d173fd6b5e70321"
+          "revision": "458f7fae2946a673b3e82016a8f4eee28f5dbad1"
         }
       ]
     }
