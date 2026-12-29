@@ -32,7 +32,7 @@ on:
     inputs:
       repos: { type: string, required: true, description: "The repositories that release a package, as a JSON array of OWNER/NAME; public ones only." }
       package: { type: string, default: '', description: "Release this one package, by its release.json name: refused when it is not due, or waits for another. Empty for every package that is due." }
-      pubrel-version: { type: string, default: 0.10.3, description: "The pubrel `ready` and the cut run with." }
+      pubrel-version: { type: string, default: 0.11.4, description: "The pubrel `ready` and the cut run with." }
       cargo-deny-version: { type: string, default: 0.22.3 }
       cargo-vet-version: { type: string, default: 0.10.5 }
       pub-version: { type: string, default: 0.8.0, description: "The publet `pub` (crate publet-cli) pubrel prepare records and runs; this pubrel must drive it." }

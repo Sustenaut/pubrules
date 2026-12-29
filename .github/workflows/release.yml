@@ -30,7 +30,7 @@ name: release
 on:
   workflow_call:
     inputs:
-      pubrel-version: { type: string, default: 0.10.3, description: "The pubrel `ready` and the runner cut run with, so the plan approved is the plan cut." }
+      pubrel-version: { type: string, default: 0.11.4, description: "The pubrel `ready` and the runner cut run with, so the plan approved is the plan cut." }
       cargo-deny-version: { type: string, default: 0.22.3, description: "As the release image pins it." }
       cargo-vet-version: { type: string, default: 0.10.5, description: "As the release image pins it." }
       pub-version: { type: string, default: 0.8.0, description: "The publet `pub` (crate publet-cli) pubrel prepare records and runs; this pubrel must drive it." }
