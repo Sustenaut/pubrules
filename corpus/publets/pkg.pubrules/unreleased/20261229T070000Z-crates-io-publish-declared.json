@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "`pubrules sync` declares crates.yml under `crates-io.publish` in integrations.json where the crates block uploads (`crates_io: true`), so the integrations scan passes with no edit by hand"
+}

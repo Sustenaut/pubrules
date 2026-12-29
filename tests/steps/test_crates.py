@@ -139,6 +139,18 @@ def declares(repo, path, first, second):
     assert path in uses.get(first, []) and path in uses.get(second, []), uses
 
 
+@then(parsers.re(r'integrations\.json declares "(?P<path>[^"]+)" under "(?P<plugin>[^"]+)"$'))
+def declares_one(repo, path, plugin):
+    uses = {u["plugin"]: u["paths"] for u in json.loads((repo / "integrations.json").read_text())["uses"]}
+    assert path in uses.get(plugin, []), uses
+
+
+@then(parsers.parse('integrations.json declares nothing under "{plugin}"'))
+def declares_none(repo, plugin):
+    uses = json.loads((repo / "integrations.json").read_text())["uses"]
+    assert plugin not in {u["plugin"] for u in uses}, uses
+
+
 @given(parsers.parse('a workspace of crates "app" depending on "core", "core", and "tools" with publish = false'))
 def workspace(tmp_path):
     root = tmp_path / "ws"

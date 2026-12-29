@@ -28,6 +28,7 @@
         "plugins/rust-crate-quality/.claude-plugin/plugin.json",
         "src/pubrules/age.py",
         "src/pubrules/audit_prepare.py",
+        "src/pubrules/ci.py",
         "src/pubrules/crates.py",
         "src/pubrules/jobs.py",
         "src/pubrules/nightly.py",
