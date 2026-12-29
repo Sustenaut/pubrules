@@ -12,6 +12,9 @@
 #   now; the engine opens that tier and answers the releases to cut.
 # cut, done: as release-wave.yml's. A release that failed holds back only what needs it.
 #
+# Every job names `!cancelled()`: without a status function GitHub skips a job when anything
+# further up its chain failed, and one failed package would then end the wave.
+#
 # `more` is `no` once the engine said that the wave is over. A tier that broke before it could
 # tell leaves it `yes`: the next one asks the engine again.
 name: release-tier
@@ -42,6 +45,7 @@ env:
 jobs:
   look:
     name: look
+    if: ${{ !cancelled() }}
     runs-on: ${{ inputs.runs-on }}
     timeout-minutes: 20
     permissions:
@@ -87,7 +91,7 @@ jobs:
   ready:
     name: ready (${{ matrix.repo }})
     needs: look
-    if: needs.look.outputs.go == 'yes'
+    if: ${{ !cancelled() && needs.look.outputs.go == 'yes' }}
     runs-on: ${{ inputs.runs-on }}
     timeout-minutes: 30
     strategy:
@@ -169,6 +173,8 @@ jobs:
           name: ready-${{ needs.look.outputs.tier }}-${{ strategy.job-index }}
           path: ${{ runner.temp }}/report/
           retention-days: 3
+          # A tier that broke before it was opened leaves its number to the next one.
+          overwrite: true
 
   plan:
     name: plan
@@ -244,7 +250,7 @@ jobs:
   cut:
     name: cut (${{ matrix.leg.package }})
     needs: plan
-    if: needs.plan.outputs.cuts == 'true'
+    if: ${{ !cancelled() && needs.plan.outputs.cuts == 'true' }}
     runs-on: ${{ inputs.runs-on }}
     timeout-minutes: 60
     permissions:

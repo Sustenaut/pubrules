@@ -1155,7 +1155,7 @@
       ]
     },
     "whole_wave": {
-      "behaviour": "bb116d0385c4e38e2f7c3a6ea60053790f55aa057148158c76b4292cd9881547",
+      "behaviour": "e28c00a9e50e1dcdb097c6bb9ca71450ac7847e29a0a284befdebb891ae11556",
       "contract": null,
       "implementation": "e30b9a1580c9d49cf44daf762960371765ef45d1eb1889121ceb626a80db5687",
       "interface": "f72e266490b443a61d6e8d9dc4609f93fb39f3a3eb2e478fd0b6ed0519523b1c",

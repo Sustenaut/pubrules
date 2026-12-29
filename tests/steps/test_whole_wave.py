@@ -291,6 +291,26 @@ def tiers_follow(files):
             f"&& needs.tier-{n}.outputs.more != 'no' }}}}")
 
 
+def _goes_on(jobs: dict) -> None:
+    assert {n: j.get("if", "") for n, j in jobs.items() if not j.get("if", "").startswith("${{ !cancelled()")} == {}
+
+
+@then("every job of the tier's file goes on after a failed one, unless the run was cancelled")
+def tier_goes_on(files):
+    _goes_on(files[1])
+
+
+@then(parsers.parse('so does every job of "{name}" that needs another'))
+def wave_goes_on(name):
+    _goes_on({n: j for n, j in _jobs(name).items() if "needs" in j})
+
+
+@then("a report that is made again takes the place of the older one")
+def report_replaced(files):
+    uploads = [s["with"] for s in files[1]["ready"]["steps"] if "upload-artifact" in s.get("uses", "")]
+    assert [u["overwrite"] for u in uploads] == [True]
+
+
 @given(parsers.parse('a stand-in pubfleet that says "{said}" and ends with {code:d}'))
 def stand_in(stage, said, code):
     program = stage.dir / ".fleet" / "bin" / "pubfleet"

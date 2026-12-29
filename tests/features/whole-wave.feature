@@ -58,6 +58,12 @@ Feature: The stages of the whole-wave workflow and its tiers
     And each of the 8 tiers needs the approval and the tier before it
     And a tier follows unless the one before it was skipped or said there is no more
 
+  Scenario: A failed job skips no job after it, in a tier or in a wave of one tier
+    When I read the whole-wave workflow and its tier's
+    Then every job of the tier's file goes on after a failed one, unless the run was cancelled
+    And so does every job of "release-wave.yml" that needs another
+    And a report that is made again takes the place of the older one
+
   Scenario Outline: A run started for no wave asks the engine nothing
     Given the run was started for the wave "../w"
     When <stage>
