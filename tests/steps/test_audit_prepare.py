@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from pubrules import audit
+from pubrules import audit, audit_scope
 from pubrules.audit_draft import SCHEMA
 
 scenarios("audit-prepare.feature")
@@ -722,3 +722,25 @@ def standard_changed_in(repo, package, version, rule):
 def no_scopes_block(repo, package, version):
     path = repo / "audit" / f"{package}-{version}.md"
     path.write_text(path.read_text().split("\n## Scopes\n", 1)[0] + "\n")
+
+
+def rewrite_scopes(repo, package, version, change):
+    """The report's scopes block, changed in place by `change`."""
+    path = repo / "audit" / f"{package}-{version}.md"
+    text = path.read_text()
+    block = audit_scope.BLOCK_RE.search(text)
+    data = json.loads(block[1])
+    change(data)
+    path.write_text(text[:block.start(1)] + json.dumps(data, indent=2) + text[block.end(1):])
+
+
+@given(parsers.parse('the report "{package}" "{version}" judged a rule "{rule}" the standard has since dropped'))
+def judged_dropped_rule(repo, package, version, rule):
+    standard_changed_elsewhere(repo, package, version)
+    rewrite_scopes(repo, package, version,
+                   lambda data: data["rules"].update({rule: {"status": "judged", "text": "0" * 64}}))
+
+
+@given(parsers.parse('the scopes block of the report "{package}" "{version}" names a commit HEAD does not have'))
+def scopes_name_lost_commit(repo, package, version):
+    rewrite_scopes(repo, package, version, lambda data: data.update(commit="0" * 40))
