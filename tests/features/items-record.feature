@@ -107,6 +107,31 @@ Feature: A package that keeps an items record has it checked
       -r requirements-pubrules.txt
       """
 
+  Scenario: The file's own header right above the pin's comment stays
+    Given a Rust workspace that pubdep reads
+    And a file "tests/requirements.txt" holding:
+      """
+      # What the suite needs:
+      # `pubdep rules --check`:
+      # each rule is run by its scenarios.
+      pubdep==0.2.1
+      pubtestrules==0.8.13
+      -r requirements-pubrules.txt
+      """
+    When I run pubrules "sync"
+    Then the file "tests/requirements.txt" holds:
+      """
+      # What the suite needs:
+      pubtestrules==0.8.13
+      -r requirements-pubrules.txt
+      """
+
+  Scenario: A lock without the pubdep is said to need locking, whatever pubdep does there
+    Given a Rust workspace that pubdep reads
+    And a lock that pins this pubrules and no pubdep
+    When I run pubrules "sync"
+    Then it prints ", which requirements-pubrules.txt pins"
+
   Scenario: Its own pin fails the check
     Given a Rust workspace that pubdep reads
     And a file "tests/requirements.txt" holding:

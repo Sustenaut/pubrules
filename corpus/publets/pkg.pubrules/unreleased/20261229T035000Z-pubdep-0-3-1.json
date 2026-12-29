@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "pubrules pins pubdep 0.3.1, whose `classify` names the proof a changed rule lost"
+}

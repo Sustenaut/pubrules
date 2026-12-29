@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "`pubrules sync`, taking a Rust repository's own `pubdep==` line out of tests/requirements.txt, leaves the file's header above it, and no longer says that pubdep checks a cublets record there"
+}
