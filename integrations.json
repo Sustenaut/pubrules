@@ -295,7 +295,7 @@
     {
       "path": "src/pubrules/tools.py",
       "program": "gh",
-      "until": "2027-01-31",
+      "until": "2026-12-31",
       "reason": "`gh attestation verify` runs outside the Caller, only while installing a release tool whose tools.json pin names attested_by (pubrel 0.11.4 on); github.repo-ops declares no such operation yet (Sustenaut/integrations#257)"
     }
   ]
