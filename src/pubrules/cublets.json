@@ -66,7 +66,7 @@
       ]
     },
     "audit": {
-      "behaviour": "bfec649114a98f7219d49f115111169910a2c8ab0df21024facc203a70d1aab2",
+      "behaviour": "2826f4065f98719da41e56e6336e2dbe61b345d65a6de616dc0831e94ad92b2d",
       "contract": null,
       "implementation": "a451e0b92e2c7c63e408846598ed4316a39f9d6fd7dba37d757863f658df6c7d",
       "interface": "ce4dcfce9b756619c82d79d17575ded5b2fee48f1fa7fc6e6172e314ea18c3c4",
@@ -179,7 +179,7 @@
       ]
     },
     "audit_scope": {
-      "behaviour": "ff23ad846a340fba5a85fd5027b0036161c1f2995e3cbb03da5b88f356274a04",
+      "behaviour": "8df6b63f44a6b8dee5f4ea82234dca1f4b6bec8970b4140ebc2b09af11003361",
       "contract": null,
       "implementation": "e6fb28006ce2c5e7269c87289a0fcc9645840aa190e03df5a6566ef46fd8e07c",
       "interface": "08f0ae763d1beaaca286e9a5887ac61ab510702da5aee927a55bf2785f09fd69",

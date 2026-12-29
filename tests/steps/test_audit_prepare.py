@@ -607,6 +607,19 @@ def since_changed(repo, name):
     git(repo, "commit", "-q", "-am", f"change {name}")
 
 
+@given(parsers.parse("since then this was released: {change}"))
+def since_released(repo, change):
+    if change == "the README's Commands section changes":
+        readme_commands(repo)
+    elif change == 'a new test file "tests/oracle.rs"':
+        new_source(repo, "tests/oracle.rs")
+    else:
+        assert change == "a new SECURITY.md", change
+        (repo / "SECURITY.md").write_text("# Security\n\nWrite to security@example.com.\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "the change")
+
+
 @given(parsers.parse('"{name}" changes again'))
 @when(parsers.parse('"{name}" changes again'))
 def changes_again(repo, name):
@@ -690,6 +703,18 @@ def marks_again_for(repo, package, version, name, rule):
     assert f"changed since 0.1.0, so to judge again: `{name}`\n" in block, block
     key = rule.split()[0].removeprefix("§")
     assert f"0.1.0's verdict stands: Met: judged for 0.1.0 (§{key})." in block, block
+
+
+@then(parsers.parse('the report "{package}" "{version}" has "{rule}" judged again, without its earlier verdict'))
+def judged_again(repo, package, version, rule):
+    block = carried_block(report_text(repo, package, version), rule)
+    assert "**[needs review]**" in block.splitlines()[0], block
+    assert "judged for 0.1.0" not in block, block
+
+
+@then(parsers.parse('the report "{package}" "{version}" says "{words}" once'))
+def says_once(repo, package, version, words):
+    assert report_text(repo, package, version).count(words) == 1
 
 
 @given(parsers.parse('its usage wraps the description of "{command}" onto "{line}"'))
