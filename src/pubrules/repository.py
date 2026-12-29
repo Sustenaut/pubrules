@@ -98,7 +98,7 @@ RUFF_REQUIREMENT = ("# Ruff, which the lint job runs with pubrules-ruff.toml's r
 # table, so the functional job's `pubdep cublets --check` keeps the record
 # true, and where Cargo.toml has a [workspace.metadata.pubdep] table, for
 # `make rules` and pubrel's calculated changes. The nightly moves it with pubrules.
-PUBDEP = "0.3.0"
+PUBDEP = "0.3.1"
 
 
 PUBDEP_REQUIREMENT = ("# pubdep, which the functional job runs as `pubdep cublets --check`, since\n"
@@ -789,7 +789,7 @@ def sync(root: Path, check: bool) -> int:
     elif ruff_stale:
         print(f"now run `pubrules lock`: {LOCK} does not pin ruff {RUFF}, which the lint job runs")
     elif pubdep_stale:
-        print(f"now run `pubrules lock`: {LOCK} does not pin pubdep {PUBDEP}, which checks the cublets record")
+        print(f"now run `pubrules lock`: {LOCK} does not pin pubdep {PUBDEP}, which requirements-pubrules.txt pins")
     return 1 if unreported or python_bad else 0
 
 
@@ -943,7 +943,7 @@ def pubdep_requirement(root: Path | None) -> str:
 def pubdep_pin(root: Path, check: bool) -> tuple[list[str], bool]:
     """Where requirements-pubrules.txt pins pubdep, tests/requirements.txt,
     which includes it, pins none of its own: `sync` takes the line out, with
-    the comment above it where that is about pubdep. `--check` fails instead.
+    the comment above it from the first line that names pubdep. `--check` fails instead.
     Lines to print, and whether that fails."""
     path = root / REQUIREMENTS
     if not path.is_file() or not pins_pubdep(root):
@@ -959,8 +959,8 @@ def pubdep_pin(root: Path, check: bool) -> tuple[list[str], bool]:
     above = at
     while above and lines[above - 1].startswith("#"):
         above -= 1
-    if "pubdep" not in "".join(lines[above:at]):
-        above = at
+    # A line about the file, such as its header, can stand right above too.
+    above = next((n for n in range(above, at) if "pubdep" in lines[n]), at)
     path.write_text("".join(lines[:above] + lines[at + 1:]), encoding="utf-8")
     return [f"updated  {REQUIREMENTS} (pubdep: requirements-pubrules.txt pins it)"], False
 
