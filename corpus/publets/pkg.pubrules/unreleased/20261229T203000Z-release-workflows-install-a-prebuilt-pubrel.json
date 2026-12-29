@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "The release workflows (release.yml for label releases, release-wave.yml for waves) default to pubrel 0.11.4, and `pubrules tools install` downloads it prebuilt: tools.json pins pubrel 0.11.4's x86_64-unknown-linux-musl archive from pubrel's v0.11.4 release by its sha256, checked first against the build provenance attestation of Sustenaut/pubrel. A job that ran `cargo install pubrel` for minutes now downloads a 2 MB archive. A caller that passes another pubrel-version still gets it built with cargo install."
+}
