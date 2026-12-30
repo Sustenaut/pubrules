@@ -124,7 +124,7 @@ def ready(repo: str, release: dict) -> bool:
 
 
 # While nightly.only holds, the versions that count as latest: by repository, in lower case, and by the
-# name a repository's package has on PyPI and crates.io.
+# name locks give a repository's package.
 ONLY: dict[str, str] | None = None
 ONLY_NAMES: dict[str, str] = {}
 
@@ -202,7 +202,7 @@ def release_assets(repo: str, tag: str) -> dict[str, str] | None:
 
 
 def wheel_name(slug: str, version: str) -> str | None:
-    """What the package of release vVERSION of `slug` is called on PyPI or crates.io, as locks name it: as
+    """What the package of release vVERSION of `slug` is called as locks name it: as
     its wheel is, or, where it has none, as the repository. None when GitHub does not say what it carries."""
     if release_assets(slug, f"v{version}") is None:
         return None
