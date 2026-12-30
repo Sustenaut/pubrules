@@ -300,6 +300,12 @@
       "program": "gh",
       "until": "2026-12-31",
       "reason": "`gh attestation verify` runs outside the Caller, only while installing a release tool whose tools.json pin names attested_by (pubrel 0.11.4 on); github.repo-ops declares no such operation yet (Sustenaut/integrations#257)"
+    },
+    {
+      "path": "src/pubrules/wave_facts.py",
+      "program": "git",
+      "until": "2026-12-31",
+      "reason": "Runs as a file with the standard library only, in the release workflows' ready jobs, where pubint isn't installed: git reads the last release tag's commit time"
     }
   ]
 }

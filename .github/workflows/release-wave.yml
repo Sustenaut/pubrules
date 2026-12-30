@@ -8,9 +8,11 @@
 #     uses: (this workflow, at a tag)
 #     with: { repos: '["OWNER/NAME", ...]' }   # the public repositories that release a package
 #
-# ready: one job per repository runs `pubrel ready --json` on its main and keeps the report.
-# plan: `pubfleet waves --next` (the caller's locked pubfleet) finds every due repository with
-#   no due dependency below it, or the one package asked for (`package`); the plan job posts that wave to the engine, which journals it
+# self: this workflow's own commit (from its OIDC token), for the ready jobs.
+# ready: one job per repository runs `pubrel ready --json` on its main and keeps the report,
+#   with what `pubdep facts` says of its code (src/pubrules/wave_facts.py).
+# plan: `pubfleet waves --next` (the caller's locked pubfleet) finds every due repository that,
+#   by the code it uses (pubdep's order; its pins where it has no facts), waits for no due one, or the one package asked for (`package`); the plan job posts that wave to the engine, which journals it
 #   and answers its id and SHA-256 (the run's summary shows both).
 # approve: runs in the environment `release-wave`, which only the team package-release-squad
 #   approves. It posts the wave's SHA-256; the engine reads each package's main and
@@ -48,8 +50,37 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # This workflow's own commit, for the ready jobs' wave_facts.py: they run the repositories'
+  # own code, so they get no OIDC token to read it with.
+  self:
+    name: self
+    runs-on: ${{ inputs.runs-on }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      repository: ${{ steps.self.outputs.repository }}
+      sha: ${{ steps.self.outputs.sha }}
+    steps:
+      - name: this workflow's own commit
+        id: self
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import base64, json, os, urllib.request
+          url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"] + "&audience=pubrules-release-wave"
+          request = urllib.request.Request(url, headers={"Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
+          token = json.load(urllib.request.urlopen(request))["value"]
+          part = token.split(".")[1]
+          claims = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
+          print("repository=" + claims["job_workflow_ref"].split("/.github/")[0])
+          print("sha=" + claims["job_workflow_sha"])
+          PY
+
   ready:
     name: ready (${{ matrix.repo }})
+    needs: self
+    if: ${{ !cancelled() }}
     runs-on: ${{ inputs.runs-on }}
     timeout-minutes: 30
     strategy:
@@ -123,6 +154,29 @@ jobs:
             '{repository: $repository, sha: $sha, package: $package, ready: ($ready[0] // null)}' \
             > "$RUNNER_TEMP/report/${REPO//\//__}.json"
         env: { REPO: '${{ matrix.repo }}' }
+      # What pubdep says of its code, for the order (src/pubrules/wave_facts.py, from this
+      # workflow's own commit; it names the tag to compare with). pubdep runs in an environment of
+      # its own, at the versions wave-facts.lock pins by sha256, that sees what .venv installed
+      # after its own packages: the repository's lock may hold an older pubdep, or a pubint pubdep
+      # can't use. It can't cost the report: without facts, pubfleet orders the repository by its
+      # pins. Its job token can't ask for an OIDC token: the repository's own code runs here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        continue-on-error: true
+        with: { repository: '${{ needs.self.outputs.repository }}', ref: '${{ needs.self.outputs.sha }}', path: .pubrules-src, persist-credentials: false }
+      - name: what pubdep says of its code
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          mv .pubrules-src "$RUNNER_TEMP/pubrules-src"
+          python3 -m venv "$RUNNER_TEMP/pubdep"
+          (cd "$RUNNER_TEMP/pubrules-src" && tests/install-lock "$RUNNER_TEMP/pubdep/bin/pip" src/pubrules/wave-facts.lock)
+          if [ -x .venv/bin/python ]; then
+            own=$("$RUNNER_TEMP/pubdep/bin/python" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+            .venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))' > "$own/zz-repository-venv.pth"
+          fi
+          python3 -I "$RUNNER_TEMP/pubrules-src/src/pubrules/wave_facts.py" --report "$RUNNER_TEMP/report/${REPO//\//__}.json" \
+            --pubdep "$RUNNER_TEMP/pubdep/bin/pubdep" --timeout 600
+        env: { REPO: '${{ matrix.repo }}' }
       # A report that fails to upload leaves its repository out of the wave: not released tonight.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         continue-on-error: true
@@ -193,6 +247,12 @@ jobs:
           cat "$RUNNER_TEMP/said.txt" >&2
           # Why there is no wave, where the run's page shows it.
           [ "$planned" = 0 ] || sed -n 's/^pubfleet waves: /::error::/p' "$RUNNER_TEMP/said.txt"
+          # Where the order asks a person to look, or had to use pins, the run's summary says so.
+          if grep -qE '^order: (look: |[^ ]+: (pubdep gave no facts|no facts of its code))' "$RUNNER_TEMP/said.txt"; then
+            { echo "### The order: to look at"
+              grep -E '^order: (look: |[^ ]+: (pubdep gave no facts|no facts of its code))' "$RUNNER_TEMP/said.txt" | sed 's/^order: /- /'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
           exit "$planned"
         env: { REPOS: '${{ inputs.repos }}', PACKAGE: '${{ inputs.package }}', GH_TOKEN: '${{ github.token }}' }
       - name: post it to the engine

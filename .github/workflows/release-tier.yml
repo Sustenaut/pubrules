@@ -7,9 +7,10 @@
 # only with packages of the list that was approved, at their approved commits.
 #
 # look: asks the engine whether another tier may be opened, and what is left of the list.
-# ready: one job per repository that still waits runs `pubrel ready --json` on its main.
+# ready: one job per repository that still waits runs `pubrel ready --json` on its main, and adds
+#   what `pubdep facts` says of its code (src/pubrules/wave_facts.py).
 # plan: `pubfleet waves --next --wave` (the caller's locked pubfleet) finds which of them can go
-#   now; the engine opens that tier and answers the releases to cut.
+#   now, by the code each uses (its pins where it has no facts); the engine opens that tier and answers the releases to cut.
 # cut, done: as release-wave.yml's. A release that failed holds back only what needs it.
 #
 # Every job names `!cancelled()`: without a status function GitHub skips a job when anything
@@ -56,6 +57,8 @@ jobs:
       tier: ${{ steps.look.outputs.tier }}
       repos: ${{ steps.look.outputs.repos }}
       packages: ${{ steps.look.outputs.packages }}
+      self-repository: ${{ steps.self.outputs.repository }}
+      self-sha: ${{ steps.self.outputs.sha }}
     steps:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: '${{ inputs.python-version }}' }
@@ -165,6 +168,29 @@ jobs:
             '{repository: $repository, sha: $sha, package: $package, ready: ($ready[0] // null)}' \
             > "$RUNNER_TEMP/report/${REPO//\//__}.json"
         env: { REPO: '${{ matrix.repo }}' }
+      # What pubdep says of its code, for the order (src/pubrules/wave_facts.py, from this
+      # workflow's own commit; it names the tag to compare with). pubdep runs in an environment of
+      # its own, at the versions wave-facts.lock pins by sha256, that sees what .venv installed
+      # after its own packages: the repository's lock may hold an older pubdep, or a pubint pubdep
+      # can't use. It can't cost the report: without facts, pubfleet orders the repository by its
+      # pins. Its job token can't ask for an OIDC token: the repository's own code runs here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        continue-on-error: true
+        with: { repository: '${{ needs.look.outputs.self-repository }}', ref: '${{ needs.look.outputs.self-sha }}', path: .pubrules-src, persist-credentials: false }
+      - name: what pubdep says of its code
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          mv .pubrules-src "$RUNNER_TEMP/pubrules-src"
+          python3 -m venv "$RUNNER_TEMP/pubdep"
+          (cd "$RUNNER_TEMP/pubrules-src" && tests/install-lock "$RUNNER_TEMP/pubdep/bin/pip" src/pubrules/wave-facts.lock)
+          if [ -x .venv/bin/python ]; then
+            own=$("$RUNNER_TEMP/pubdep/bin/python" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+            .venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))' > "$own/zz-repository-venv.pth"
+          fi
+          python3 -I "$RUNNER_TEMP/pubrules-src/src/pubrules/wave_facts.py" --report "$RUNNER_TEMP/report/${REPO//\//__}.json" \
+            --pubdep "$RUNNER_TEMP/pubdep/bin/pubdep" --timeout 600
+        env: { REPO: '${{ matrix.repo }}' }
       # A report that fails to upload holds its repository back: a later tier may take it.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         continue-on-error: true
@@ -235,6 +261,12 @@ jobs:
             --wave "$RUNNER_TEMP/list.json" --out "$RUNNER_TEMP/tier.json" 2> "$RUNNER_TEMP/said.txt" || planned=$?
           cat "$RUNNER_TEMP/said.txt" >&2
           [ "$planned" = 0 ] || sed -n 's/^pubfleet waves: /::error::/p' "$RUNNER_TEMP/said.txt"
+          # Where the order asks a person to look, or had to use pins, the run's summary says so.
+          if grep -qE '^order: (look: |[^ ]+: (pubdep gave no facts|no facts of its code))' "$RUNNER_TEMP/said.txt"; then
+            { echo "### The order: to look at"
+              grep -E '^order: (look: |[^ ]+: (pubdep gave no facts|no facts of its code))' "$RUNNER_TEMP/said.txt" | sed 's/^order: /- /'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
           exit "$planned"
         env: { PACKAGES: '${{ needs.look.outputs.packages }}', GH_TOKEN: '${{ github.token }}' }
       - name: the engine opens it
