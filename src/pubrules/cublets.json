@@ -1138,6 +1138,21 @@
         "pubbase:paths"
       ]
     },
+    "wave_facts": {
+      "behaviour": "09c347587436b09c4e9a6135e083a70f2d2c7d294826a24da2d568f6a425e2bc",
+      "contract": null,
+      "implementation": "6e5395b26e9e4bd122a40ab103ae838cc7abb6afadf237ba6637a03241fff4a7",
+      "interface": "ffece46839d66b4751e359ba480e53b18c2c172f0c5d4ba59b27e56025a233e3",
+      "rules": [
+        "wave_facts.never-costs-the-report",
+        "wave_facts.since"
+      ],
+      "source": "18c57182a12f0c850e94c9faa56f9e7907c67c10e5e48ff15dc38313d31aab90",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "uses": []
+    },
     "wheel": {
       "behaviour": "30cbda13f3f1829a7494bb1f7cba0cc9242c37f0dd719eba56a26c83befb6959",
       "contract": null,
