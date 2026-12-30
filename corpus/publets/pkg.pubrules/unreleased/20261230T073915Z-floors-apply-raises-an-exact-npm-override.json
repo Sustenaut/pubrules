@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "`pubrules floors apply`: an exact npm override (`\"NAME\": \"VERSION\"`) that holds a copy below a floor is raised within its major, instead of the copy being left for a person"
-}

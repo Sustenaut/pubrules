@@ -1,4 +1,0 @@
-{
-  "category": "internal",
-  "change": "The five modules that use pubbase import what they use from its own module, so pubrules' cublets record names only the pubbase cublets each one uses (#499)"
-}
