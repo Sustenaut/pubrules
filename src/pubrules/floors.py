@@ -68,7 +68,7 @@ from .advisories import (  # noqa: F401
     upgraded,
     valid,
 )
-from .npm_age import aged
+from .npm_age import FAILED, aged
 
 # The first pubrules whose `sync --check` reads floors.json: a repository that
 # pins an older one gets no floors.json, which nothing there would read.
@@ -158,6 +158,44 @@ class Below:
         at = f" at {c.where}" if c.where else ""
         return (f"{c.package} {c.version} in {c.lock}{at} is below the floor {self.floor['min']} "
                 f"({', '.join(self.advisories)})")
+
+
+# Why a copy is left, by a name a tool can act on; `why` says it to a person.
+MAJOR = "newer-major"        # its fix is only in a newer major
+REQUIREMENT = "requirement"  # Cargo.toml's requirement excludes the fix
+TOO_NEW = "too-new"          # the fix, or what comes with it, still waits (age.py)
+NPM_FAILED = "npm-failed"    # npm refused the change, as it does an override of a direct dependency
+AUDIT = "audit"              # it moved, and cargo vet doesn't cover the new version
+UNRESOLVED = "unresolved"    # pip finds no set of versions with the fix
+OLD_PUBRULES = "old-pubrules"  # the repository's own pubrules can't check floors
+STILL_BELOW = "still-below"  # the update ran, and something holds the copy where it was
+CAUSES = (MAJOR, REQUIREMENT, TOO_NEW, NPM_FAILED, AUDIT, UNRESOLVED, OLD_PUBRULES, STILL_BELOW)
+
+
+@dataclass(frozen=True)
+class Left:
+    """What could not be raised: the cause by name, the line that says it, and the
+    copy with its floor's lowest safe version, where it is about one."""
+    cause: str
+    why: str
+    copy: Copy | None = None
+    least: str = ""
+
+
+@dataclass
+class Raised:
+    """What `apply` did: the copies moved, a line each, what was left, the floors it
+    copied in, which are fewer than it was given while a fix waits, and what waits."""
+    moved: list[str] = field(default_factory=list)
+    left: list[Left] = field(default_factory=list)
+    floors: list[dict] = field(default_factory=list)
+    waiting: list[str] = field(default_factory=list)
+
+
+def left_for(cause: str, b: Below, why: str) -> Left:
+    c = b.copy
+    at = f"at {npm_at(c)}" if c.where else f"in {c.lock}"
+    return Left(cause, f"{c.package} {c.version} {at}: {why}", c, b.floor["min"])
 
 
 def below(root: Path, floors: list[dict]) -> list[Below]:
@@ -283,14 +321,19 @@ def target(b: Below) -> str | None:
 
 def raised_pin(b: Below, overrides: dict) -> str | None:
     """What a person's exact override of an npm copy's package becomes, when it is
-    what holds the copy below its floor: the newest version at or above the floor,
-    of the same major, that does not wait. None when no such override holds it."""
+    what holds the copy below its floor. None when no such override holds it."""
+    return newest_fix(b) if overrides.get(b.copy.package) == b.copy.version else None
+
+
+def newest_fix(b: Below) -> str | None:
+    """The newest version an npm copy below its floor can go to: at or above the
+    floor, of the copy's own major, and not one that waits. None when there is none."""
     c, least = b.copy, b.floor["min"]
-    if overrides.get(c.package) != c.version or across_major(b):
+    if c.ecosystem != "npm" or across_major(b):
         return None
     held = age.young("npm", c.package, fixes=fixes([b.floor], "npm", c.package, [c.version]))
     ready = [v for v in age.releases("npm", c.package) if v not in held and age.STABLE.fullmatch(v)
-             and key(least) <= key(v) < key(next_major(least))]
+             and key(least) <= key(v) < key(next_major(least)) and key(v) > key(c.version)]
     return max(ready, key=key, default=None)
 
 
@@ -332,7 +375,7 @@ def settle(root: Path, had: set[Copy], ours: Iterable[str], cargo: Callable[...,
     return [f"{c.package} {c.version}"]
 
 
-def raise_crates(root: Path, found: list[Below], out: list[str], left: list[str]) -> None:
+def raise_crates(root: Path, found: list[Below], out: list[str], left: list[Left]) -> None:
     def cargo(at: Path, *argv: str) -> subprocess.CompletedProcess:
         return run(at, "cargo", *argv)
 
@@ -349,13 +392,13 @@ def raise_crates(root: Path, found: list[Below], out: list[str], left: list[str]
                and x.version != c.version and key(x.version) >= key(least)]
         if not now:
             (root / c.lock).write_text(before, encoding="utf-8")
-            left.append(f"{c.package} {c.version} in {c.lock}: needs a requirement change "
-                        f"(Cargo.toml allows no version at or above {least})")
+            left.append(left_for(REQUIREMENT, b, "needs a requirement change "
+                                 f"(Cargo.toml allows no version at or above {least})"))
             continue
         if stuck := settle(root, had, (), cargo, [(c.package, now[0].version)]):
             (root / c.lock).write_text(before, encoding="utf-8")
-            left.append(f"{c.package} {c.version} in {c.lock}: its fix {least} needs {stuck[0]}, "
-                        f"less than {age.DAYS} days old: take it by hand, or wait")
+            left.append(left_for(TOO_NEW, b, f"its fix {least} needs {stuck[0]}, "
+                                 f"less than {age.DAYS} days old: take it by hand, or wait"))
             continue
         out.append(f"{c.package} {c.version} -> {now[0].version} in {c.lock} ({', '.join(b.advisories)})")
     if any(c.endswith("Cargo.lock") for c in {b.copy.lock for b in found}) \
@@ -366,17 +409,17 @@ def raise_crates(root: Path, found: list[Below], out: list[str], left: list[str]
                 name, _, rest = line.partition(" ")
                 version = rest.split(" -> ", 1)[1].split(" ", 1)[0] if " -> " in rest else ""
                 if f"{name}:{version}" in vet.stdout + vet.stderr:
-                    left.append(f"{name} {version}: needs a cargo vet audit "
-                                f"(`cargo vet diff` or `cargo vet certify`; the nightly writes none)")
+                    left.append(Left(AUDIT, f"{name} {version}: needs a cargo vet audit "
+                                     "(`cargo vet diff` or `cargo vet certify`; the nightly writes none)"))
 
 
 def raise_npm(root: Path, floors: list[dict], found: list[Below], out: list[str],
-              left: list[str]) -> None:
+              left: list[Left]) -> None:
     for b in found:
         if across_major(b):
-            left.append(f"{b.copy.package} {b.copy.version} at {npm_at(b.copy)}: needs a requirement change "
-                        f"(its fix is only in {major_of(b.floor['min'])} and later, a newer major; "
-                        f"the package that depends on it must move, since no override crosses a major)")
+            left.append(left_for(MAJOR, b, "needs a requirement change "
+                                 f"(its fix is only in {major_of(b.floor['min'])} and later, a newer major; "
+                                 "the package that depends on it must move, since no override crosses a major)"))
     # pubrules' own entries for floors no copy needs any more go; a person's stay.
     packages = npm_packages(root / FILE) | {f["package"] for f in floors if f["ecosystem"] == "npm"}
     for lock in npm_locks(root):
@@ -385,7 +428,7 @@ def raise_npm(root: Path, floors: list[dict], found: list[Below], out: list[str]
 
 
 def raise_npm_package(root: Path, lock: Path, floors: list[dict], found: list[Below],
-                      packages: set[str], out: list[str], left: list[str]) -> None:
+                      packages: set[str], out: list[str], left: list[Left]) -> None:
     """The overrides one npm package needs, in its package.json beside `lock`."""
     package = root / lock.parent
     manifest = package / "package.json"
@@ -414,12 +457,13 @@ def raise_npm_package(root: Path, lock: Path, floors: list[dict], found: list[Be
         config.pop("overrides", None)
 
     def install() -> subprocess.CompletedProcess:
-        manifest.write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        return run(package, "npm", "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund")
+        return npm_install(manifest, config)
 
     if why := aged(root / lock, lambda name, has: fixes(floors, "npm", name, has), install):
-        left += [f"{b.copy.package} {b.copy.version} at {npm_at(b.copy)}: its fix can't go in with what is "
-                 f"{age.DAYS} days old ({why}): take it by hand, or wait" for b in found if not across_major(b)]
+        # ETARGET: npm found no version, since the one it wanted waits.
+        cause = NPM_FAILED if why.startswith(FAILED) and "ETARGET" not in why else TOO_NEW
+        left += [left_for(cause, b, f"its fix can't go in with what is {age.DAYS} days old ({why}): "
+                          "take it by hand, or wait") for b in found if not across_major(b)]
         return
     moved = {c.where: c.version for c in npm_copies(root) if c.lock == lock.as_posix()}
     for b in found:
@@ -434,7 +478,7 @@ def constraints(floors: list[dict]) -> str:
     return CONSTRAINTS_HEAD + "".join(f"{line}\n" for line in lines) if lines else ""
 
 
-def raise_python(root: Path, floors: list[dict], found: list[Below], out: list[str], left: list[str]) -> None:
+def raise_python(root: Path, floors: list[dict], found: list[Below], out: list[str], left: list[Left]) -> None:
     from .locking import lock
 
     text = constraints(floors)
@@ -457,8 +501,7 @@ def raise_python(root: Path, floors: list[dict], found: list[Below], out: list[s
             path.unlink()
         else:
             path.write_text(was, encoding="utf-8")
-        left += [f"{b.copy.package} {b.copy.version} in {PYTHON_LOCK}: pip finds no set of versions with its fix"
-                 for b in found]
+        left += [left_for(UNRESOLVED, b, "pip finds no set of versions with its fix") for b in found]
         return
     after = {normal("pypi", c.package): c.version for c in python_copies(root)}
     for b in found:
@@ -468,13 +511,15 @@ def raise_python(root: Path, floors: list[dict], found: list[Below], out: list[s
                        f"({', '.join(b.advisories)})")
 
 
-def apply(root: Path, path: Path) -> tuple[list[str], list[str]]:
+def apply(root: Path, path: Path) -> Raised:
     """Raise every locked copy below a floor; copy the floors in as floors.json.
-    The copies moved, and those left with why, one line each."""
+    A repository whose own pubrules can't check floors is left as it is."""
     floors = read(path)
+    if why := too_old(root):
+        return Raised(left=[Left(OLD_PUBRULES, why)])
     found = below(root, floors)
     out: list[str] = []
-    left: list[str] = []
+    left: list[Left] = []
     # A floor whose every fix still waits (age.py) comes on a later night: copied
     # in now, it would fail the repository's own check with nothing to raise to.
     held = standing(root)
@@ -493,14 +538,15 @@ def apply(root: Path, path: Path) -> tuple[list[str], list[str]]:
     raise_crates(root, crates, out, left)
     raise_npm(root, floors, [b for b in found if b.copy.ecosystem == "npm"], out, left)
     raise_python(root, floors, [b for b in found if b.copy.ecosystem == "pypi"], out, left)
+    said = {(x.copy.ecosystem, x.copy.package, x.copy.version, x.copy.lock) for x in left if x.copy}
     for b in below(root, floors):
-        line = f"{b.copy.package} {b.copy.version} in {b.copy.lock}"
-        if not any(x.startswith((f"{b.copy.package} {b.copy.version} in {b.copy.lock}",
-                                 f"{b.copy.package} {b.copy.version} at ")) for x in left):
-            left.append(f"{line}: still below {b.floor['min']} after the update")
+        c = b.copy
+        if (c.ecosystem, c.package, c.version, c.lock) not in said:
+            left.append(Left(STILL_BELOW, f"{c.package} {c.version} in {c.lock}: still below {b.floor['min']} "
+                             "after the update", c, b.floor["min"]))
     (root / FILE).write_text(json.dumps({"version": VERSION, "floors": floors}, indent=2,
                                         ensure_ascii=False) + "\n", encoding="utf-8")
-    return out, left
+    return Raised(out, left, floors, age.waiting())
 
 
 def too_old(root: Path) -> str | None:
@@ -515,15 +561,87 @@ def too_old(root: Path) -> str | None:
             f"(pubrules {SINCE} and later do): its nightly moves the pin first")
 
 
+def served(lock: Path) -> dict[tuple[str, str, str], str]:
+    """What each package in an npm lock gets of each dependency it names, found as node
+    does, from its own node_modules up: (its place, its version, the dependency) -> version."""
+    packages = json.loads(lock.read_text(encoding="utf-8")).get("packages", {})
+    out = {}
+    for where, entry in packages.items():
+        for kind in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies"):
+            for name in entry.get(kind, {}):
+                at = where
+                while (place := f"{at}/node_modules/{name}".lstrip("/")) not in packages and at:
+                    at = at.rpartition("node_modules/")[0].rstrip("/")
+                if version := packages.get(place, {}).get("version"):
+                    out[(where, entry.get("version", ""), name)] = version
+    return out
+
+
+def crossed(before: dict[tuple[str, str, str], str], after: dict[tuple[str, str, str], str]) -> list[str]:
+    """Each package that is as it was and now gets another major of a dependency, though
+    the lock may have had that major for another package."""
+    return sorted({f"{where.rsplit('node_modules/', 1)[-1] or 'the package'} would get {name} {after[key_]}, "
+                   f"another major than {was}" for key_, was in before.items()
+                   for where, _, name in [key_] if key_ in after and valid(was) and valid(after[key_])
+                   and major_of(after[key_]) != major_of(was)})
+
+
+def lowered(before: list[Copy], after: list[Copy]) -> list[str]:
+    """What a change to an npm lock did that no repair may: a package moved lower,
+    or to a major the lock did not have of it. A package that is new is neither."""
+    had: dict[str, set[str]] = {}
+    for c in before:
+        had.setdefault(c.package, set()).add(c.version)
+    was = {c.where: c for c in before}
+    out = []
+    for c in after:
+        same = [v for v in had.get(c.package, ()) if major_of(v) == major_of(c.version)]
+        old = was.get(c.where)
+        if c.package in had and not same:
+            out.append(f"{c.package} {c.version} is of a major the lock had no copy of")
+        elif same and c.version not in same and all(key(v) > key(c.version) for v in same):
+            out.append(f"{c.package} {c.version} is lower than it was")
+        elif old and old.package == c.package and major_of(old.version) == major_of(c.version) \
+                and key(c.version) < key(old.version):
+            out.append(f"{c.package} {old.version} went down to {c.version} at {c.where}")
+    return sorted(set(out))
+
+
+def change_npm(root: Path, lock: str, floors: list[dict], edit: Callable[[dict], None]) -> str:
+    """Let `edit` change the package.json beside `lock`, and have npm make the lock
+    again from it, with no version that waits. Why it could not stay, with both
+    files put back as they were; empty when it stays, which doesn't say that a copy
+    moved: `below` does."""
+    path = root / lock
+    manifest = path.parent / "package.json"
+    saved = {p: p.read_bytes() for p in (path, manifest)}
+    before, had = [c for c in npm_copies(root) if c.lock == lock], served(path)
+    config = json.loads(saved[manifest])
+    edit(config)
+
+    def install() -> subprocess.CompletedProcess:
+        return npm_install(manifest, config)
+
+    if why := aged(path, lambda name, has: fixes(floors, "npm", name, has), install):
+        return why
+    if wrong := lowered(before, [c for c in npm_copies(root) if c.lock == lock]) + crossed(had, served(path)):
+        for p, data in saved.items():
+            p.write_bytes(data)
+        return "; ".join(wrong)
+    return ""
+
+
+def npm_install(manifest: Path, config: dict) -> subprocess.CompletedProcess:
+    """Write package.json, and have npm make the lock beside it again, running no script."""
+    manifest.write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return run(manifest.parent, "npm", "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund")
+
+
 def main_apply(root: Path, path: Path) -> int:
-    read(path)
-    if why := too_old(root):
-        print(f"left: {why}")
-        return 0
-    out, left = apply(root, path)
-    for line in out:
+    done = apply(root, path)
+    for line in done.moved:
         print(line)
-    for line in left:
-        print(f"left: {line}")
+    for one in done.left:
+        print(f"left: {one.why}")
     age.say()
     return 0

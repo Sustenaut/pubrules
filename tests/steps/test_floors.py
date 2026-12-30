@@ -85,6 +85,23 @@ def npm_copy(repo, name, version, where):
         (repo / "package.json").write_text(json.dumps({"name": "site"}, indent=2) + "\n")
 
 
+@given(parsers.parse('the npm lock has "{name}" "{version}" at "{where}", which needs "{needs}"'))
+def npm_copy_needing(repo, name, version, where, needs):
+    npm_copy(repo, name, version, where)
+    lock = npm_lock(repo)
+    lock["packages"][where]["dependencies"] = {needs: "*"}
+    (repo / "package-lock.json").write_text(json.dumps(lock))
+
+
+@given(parsers.parse('npm stands in, dropping "{where}"'))
+def npm_drops(repo, monkeypatch, state, where):
+    def act(_cwd, _argv):
+        lock = npm_lock(repo)
+        del lock["packages"][where]
+        (repo / "package-lock.json").write_text(json.dumps(lock))
+    stand_in(monkeypatch, state, act)
+
+
 @given(parsers.parse('a package.json with the override {entry}'))
 def with_override(repo, entry):
     overrides = json.loads("{" + entry + "}")
@@ -116,7 +133,7 @@ def stand_in(monkeypatch, state, act):
     def fake(cwd, *argv):
         state["ran"].append(" ".join(argv))
         code = act(cwd, list(argv))
-        return subprocess.CompletedProcess(list(argv), code or 0, state.get("stdout", ""), "")
+        return subprocess.CompletedProcess(list(argv), code or 0, state.get("stdout", ""), state.get("stderr", ""))
     monkeypatch.setattr(floors, "run", fake)
 
 
@@ -127,6 +144,12 @@ def npm_stands_in(repo, monkeypatch, state, where, version):
         lock["packages"][where]["version"] = version
         (repo / "package-lock.json").write_text(json.dumps(lock))
     stand_in(monkeypatch, state, act)
+
+
+@given(parsers.parse('npm stands in, refusing with "{said}"'))
+def npm_refuses(monkeypatch, state, said):
+    state["stderr"] = said
+    stand_in(monkeypatch, state, lambda _cwd, _argv: 1)
 
 
 @given(parsers.re(r'npm\'s registry has "(?P<name>[^"]+)" (?P<old>.+) of long ago, (?P<major>\S+) of long ago '
@@ -252,12 +275,35 @@ def npm_not_run(state):
 
 @then(parsers.parse('the floors moved "{line}"'))
 def moved(state, line):
-    assert line in state["result"][0], state["result"]
+    assert line in state["result"].moved, state["result"]
 
 
 @then(parsers.parse('the floors left "{line}"'))
 def left(state, line):
-    assert line in state["result"][1], state["result"]
+    assert line in [x.why for x in state["result"].left], state["result"]
+
+
+@then(parsers.parse('the floors left "{name}" for the cause "{cause}"'))
+def left_cause(state, name, cause):
+    assert [x.cause for x in state["result"].left if x.why.startswith(f"{name} ")] == [cause], state["result"]
+
+
+@when(parsers.parse('package.json\'s override of "{name}" is changed to "{version}"'))
+def changed_npm(repo, floors_path, state, name, version):
+    state["files"] = {p: (repo / p).read_bytes() for p in ("package.json", "package-lock.json")}
+    state["why"] = floors.change_npm(repo, "package-lock.json", floors.read(floors_path),
+                                     lambda config: config.setdefault("overrides", {}).update({name: version}))
+
+
+@then("the change stays")
+def change_stays(state):
+    assert state["why"] == ""
+
+
+@then(parsers.parse('the change is put back: "{why}"'))
+def change_put_back(repo, state, why):
+    assert state["why"] == why
+    assert {p: (repo / p).read_bytes() for p in state["files"]} == state["files"]
 
 
 @then("Cargo.lock is as it was")
