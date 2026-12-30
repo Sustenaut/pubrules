@@ -67,7 +67,7 @@ def pip() -> list[str]:
     return [sys.executable, f"{wheels[0]}/pip"]
 
 
-def resolved(root: Path, limits: dict[str, str]) -> list[dict]:
+def resolved(root: Path, limits: dict[str, str], quiet: bool = False) -> list[dict]:
     """What pip would install for requirements.txt within `limits`, a
     constraint line per package held back, and the advisory floors' constraints.
     Wheels only: pip runs a source release's own code to learn what it needs,
@@ -82,7 +82,7 @@ def resolved(root: Path, limits: dict[str, str]) -> list[dict]:
              "--only-binary", ":all:", "--quiet", "--report", str(report), "-r", str(root / REQUIREMENTS),
              *(["-c", str(constraints)] if constraints.is_file() else []),
              *(["-c", str(held)] if limits else [])],
-            check=True, stdout=subprocess.DEVNULL,
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL if quiet else None,
         )
         return json.loads(report.read_text(encoding="utf-8"))["install"]
 
@@ -96,16 +96,17 @@ def locked_versions(path: Path) -> dict[str, set[str]]:
     return found
 
 
-def old_enough(root: Path, floors: list[dict], take: tuple[str, ...]) -> list[dict]:
+def old_enough(root: Path, floors: list[dict], take: tuple[str, ...], kept: dict[str, str] | None = None) -> list[dict]:
     """What pip resolves with every version that waits (age.py) left out: each
     new one it picks that waits is excluded with the package's others that do,
     and pip asked again, until it picks none. When pip then finds no set, that
-    is said, with what was held back, and its error raised."""
+    is said, with what was held back, and its error raised. `kept` is a constraint
+    line for each package that is to stay at the version it gives."""
     had = locked_versions(root / LOCK)
     limits: dict[str, str] = {}
     while True:
         try:
-            items = resolved(root, limits)
+            items = resolved(root, {**(kept or {}), **limits})
         except subprocess.CalledProcessError:
             if limits:
                 print(f"pubrules: pip finds no set of versions without those that wait ({', '.join(limits)}); "
@@ -133,16 +134,45 @@ def old_enough(root: Path, floors: list[dict], take: tuple[str, ...]) -> list[di
             return items
 
 
-def lock(root: Path, take: tuple[str, ...] = (), floors: list[dict] | None = None) -> int:
+def keeping(root: Path, floors: list[dict], new: dict[str, str]) -> list[dict]:
+    """What pip resolves with `new` at exactly these versions, and every other package at the version
+    the lock has, but for those pip finds no set with: each of them is tried by itself, so only what the
+    new versions need moves. That takes the newest version old enough, as ever."""
+    had = {name: max(versions, key=age.key) for name, versions in locked_versions(root / LOCK).items()}
+    # What the requirements pubrules writes pin is pubrules' to move (pubdep's, for one).
+    managed = root / "tests" / "requirements-pubrules.txt"
+    fixed = locked_versions(managed) if managed.is_file() else {}
+    new = {name: version for name, version in new.items() if name in had and fixed.get(name, {version}) == {version}}
+    lines = {normal(name): f"{name}=={version}" for name, version in {**had, **new}.items()}
+    try:
+        return resolved(root, lines, quiet=True)
+    except subprocess.CalledProcessError:
+        pass
+    kept = {name: lines[name] for name in map(normal, new)}
+    free = {normal(i["metadata"]["name"]): i["metadata"]["version"] for i in old_enough(root, floors, (), kept)}
+    kept |= {name: lines[name] for name, version in had.items() if free.get(name) == version}
+    for name in sorted(had.keys() & free.keys() - kept.keys()):
+        try:
+            resolved(root, {**kept, name: lines[name]}, quiet=True)
+        except subprocess.CalledProcessError:
+            continue
+        kept[name] = lines[name]
+    return old_enough(root, floors, (), kept)
+
+
+def lock(root: Path, take: tuple[str, ...] = (), floors: list[dict] | None = None,
+         keep: dict[str, str] | None = None) -> int:
     """Resolve requirements.txt and pin every package, with its sha256s. A
     third-party version new to the lock is taken once it is old enough
     (age.py), or when `take` names its package.
 
     pip's own resolver, through `--dry-run --report`, so locking needs
     nothing beyond pip; the index's JSON API then supplies the hash of every
-    file of each pinned version, so the lock installs on any platform.
+    file of each pinned version, so the lock installs on any platform. With `keep`,
+    versions by package, nothing else moves that needn't (`keeping`).
     """
-    items = old_enough(root, standing(root) if floors is None else floors, tuple(normal(n) for n in take))
+    floors = standing(root) if floors is None else floors
+    items = old_enough(root, floors, tuple(normal(n) for n in take)) if keep is None else keeping(root, floors, keep)
     # pubtest's distribution is pubtestrules: a "pubtest" is PyPI's other
     # project, or a wheel of a pubtest before the name changed.
     if any(i["metadata"]["name"].lower() == "pubtest" for i in items):

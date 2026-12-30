@@ -123,10 +123,18 @@ def ready(repo: str, release: dict) -> bool:
     return repo.split("/", 1)[0].lower() == OWNER.lower() or age.old_enough(age.moment(release.get("published_at")))
 
 
+# While nightly.only holds, the versions that count as latest: by repository, in lower case, and by the
+# name a repository's package has on PyPI and crates.io.
+ONLY: dict[str, str] | None = None
+ONLY_NAMES: dict[str, str] = {}
+
+
 def latest_release(repo: str) -> str | None:
     """The tag of `repo`'s latest release, or None when GitHub does not say.
     While another owner's latest waits (`ready`), the newest before it that
-    does not."""
+    does not. Within nightly.only, what that says."""
+    if ONLY is not None:
+        return f"v{ONLY[repo.lower()]}" if repo.lower() in ONLY else None
     try:
         found = gh_api(_github(), "GET", f"repos/{repo}/releases/latest", operation="release-read")
     except (GhRefused, Unavailable):
@@ -191,6 +199,15 @@ def release_assets(repo: str, tag: str) -> dict[str, str] | None:
     return {str(a.get("name", "")): str(a.get("digest") or "").removeprefix("sha256:")
             if str(a.get("digest") or "").startswith("sha256:") else ""
             for a in found.get("assets") or [] if isinstance(a, dict)}
+
+
+def wheel_name(slug: str, version: str) -> str | None:
+    """What the package of release vVERSION of `slug` is called on PyPI or crates.io, as locks name it: as
+    its wheel is, or, where it has none, as the repository. None when GitHub does not say what it carries."""
+    if release_assets(slug, f"v{version}") is None:
+        return None
+    file = release_wheel(slug, version)
+    return re.sub(r"[-_.]+", "-", file.split("-", 1)[0] if file else slug.split("/", 1)[1]).lower()
 
 
 @functools.cache
