@@ -98,7 +98,7 @@ RUFF_REQUIREMENT = ("# Ruff, which the lint job runs with pubrules-ruff.toml's r
 # table, so the functional job's `pubdep cublets --check` keeps the record
 # true, and where Cargo.toml has a [workspace.metadata.pubdep] table, for
 # `make rules` and pubrel's calculated changes. The nightly moves it with pubrules.
-PUBDEP = "0.3.1"
+PUBDEP = "0.4.1"
 
 
 PUBDEP_REQUIREMENT = ("# pubdep, which the functional job runs as `pubdep cublets --check`, since\n"
