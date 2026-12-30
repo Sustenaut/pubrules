@@ -169,6 +169,7 @@ AUDIT = "audit"              # it moved, and cargo vet doesn't cover the new ver
 UNRESOLVED = "unresolved"    # pip finds no set of versions with the fix
 OLD_PUBRULES = "old-pubrules"  # the repository's own pubrules can't check floors
 STILL_BELOW = "still-below"  # the update ran, and something holds the copy where it was
+CAUSES = (MAJOR, REQUIREMENT, TOO_NEW, NPM_FAILED, AUDIT, UNRESOLVED, OLD_PUBRULES, STILL_BELOW)
 
 
 @dataclass(frozen=True)
@@ -560,6 +561,31 @@ def too_old(root: Path) -> str | None:
             f"(pubrules {SINCE} and later do): its nightly moves the pin first")
 
 
+def served(lock: Path) -> dict[tuple[str, str, str], str]:
+    """What each package in an npm lock gets of each dependency it names, found as node
+    does, from its own node_modules up: (its place, its version, the dependency) -> version."""
+    packages = json.loads(lock.read_text(encoding="utf-8")).get("packages", {})
+    out = {}
+    for where, entry in packages.items():
+        for kind in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies"):
+            for name in entry.get(kind, {}):
+                at = where
+                while (place := f"{at}/node_modules/{name}".lstrip("/")) not in packages and at:
+                    at = at.rpartition("node_modules/")[0].rstrip("/")
+                if version := packages.get(place, {}).get("version"):
+                    out[(where, entry.get("version", ""), name)] = version
+    return out
+
+
+def crossed(before: dict[tuple[str, str, str], str], after: dict[tuple[str, str, str], str]) -> list[str]:
+    """Each package that is as it was and now gets another major of a dependency, though
+    the lock may have had that major for another package."""
+    return sorted({f"{where.rsplit('node_modules/', 1)[-1] or 'the package'} would get {name} {after[key_]}, "
+                   f"another major than {was}" for key_, was in before.items()
+                   for where, _, name in [key_] if key_ in after and valid(was) and valid(after[key_])
+                   and major_of(after[key_]) != major_of(was)})
+
+
 def lowered(before: list[Copy], after: list[Copy]) -> list[str]:
     """What a change to an npm lock did that no repair may: a package moved lower,
     or to a major the lock did not have of it. A package that is new is neither."""
@@ -584,11 +610,12 @@ def lowered(before: list[Copy], after: list[Copy]) -> list[str]:
 def change_npm(root: Path, lock: str, floors: list[dict], edit: Callable[[dict], None]) -> str:
     """Let `edit` change the package.json beside `lock`, and have npm make the lock
     again from it, with no version that waits. Why it could not stay, with both
-    files put back as they were; empty when it stays."""
+    files put back as they were; empty when it stays, which doesn't say that a copy
+    moved: `below` does."""
     path = root / lock
     manifest = path.parent / "package.json"
     saved = {p: p.read_bytes() for p in (path, manifest)}
-    before = [c for c in npm_copies(root) if c.lock == lock]
+    before, had = [c for c in npm_copies(root) if c.lock == lock], served(path)
     config = json.loads(saved[manifest])
     edit(config)
 
@@ -597,7 +624,7 @@ def change_npm(root: Path, lock: str, floors: list[dict], edit: Callable[[dict],
 
     if why := aged(path, lambda name, has: fixes(floors, "npm", name, has), install):
         return why
-    if wrong := lowered(before, [c for c in npm_copies(root) if c.lock == lock]):
+    if wrong := lowered(before, [c for c in npm_copies(root) if c.lock == lock]) + crossed(had, served(path)):
         for p, data in saved.items():
             p.write_bytes(data)
         return "; ".join(wrong)

@@ -85,6 +85,23 @@ def npm_copy(repo, name, version, where):
         (repo / "package.json").write_text(json.dumps({"name": "site"}, indent=2) + "\n")
 
 
+@given(parsers.parse('the npm lock has "{name}" "{version}" at "{where}", which needs "{needs}"'))
+def npm_copy_needing(repo, name, version, where, needs):
+    npm_copy(repo, name, version, where)
+    lock = npm_lock(repo)
+    lock["packages"][where]["dependencies"] = {needs: "*"}
+    (repo / "package-lock.json").write_text(json.dumps(lock))
+
+
+@given(parsers.parse('npm stands in, dropping "{where}"'))
+def npm_drops(repo, monkeypatch, state, where):
+    def act(_cwd, _argv):
+        lock = npm_lock(repo)
+        del lock["packages"][where]
+        (repo / "package-lock.json").write_text(json.dumps(lock))
+    stand_in(monkeypatch, state, act)
+
+
 @given(parsers.parse('a package.json with the override {entry}'))
 def with_override(repo, entry):
     overrides = json.loads("{" + entry + "}")

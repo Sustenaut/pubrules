@@ -281,6 +281,15 @@ Feature: Advisory floors
       | crosses a major             | 12.0.0  | minimatch 12.0.0 is of a major the lock had no copy of            |
       | takes a version that waits  | 11.0.13 | npm took minimatch 11.0.13, which waits                           |
 
+  Scenario: A tool's own change is put back when a package gets another major the lock had for someone else
+    Given a package.json with the override "minimatch@^3": "9.0.9"
+    And the npm lock has "minimatch" "9.0.9" at "node_modules/minimatch"
+    And the npm lock has "glob" "7.2.3" at "node_modules/glob", which needs "minimatch"
+    And the npm lock has "minimatch" "3.1.5" at "node_modules/glob/node_modules/minimatch"
+    And npm stands in, dropping "node_modules/glob/node_modules/minimatch"
+    When package.json's override of "minimatch@^3" is changed to "9.0.9"
+    Then the change is put back: "glob would get minimatch 9.0.9, another major than 3.1.5"
+
   Scenario: apply needs the floors file
     When I run pubrules "floors" "apply"
     Then it fails

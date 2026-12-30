@@ -11,6 +11,11 @@ it fails the suite until the fixture is updated and the change recorded.
 
 from . import __version__ as version
 from .conform import run as conform
+from .floors import CAUSES as FLOOR_CAUSES
+from .floors import Below as CopyBelow
+from .floors import Copy as LockedCopy
+from .floors import Left as LeftCopy
+from .floors import Raised as RaisedFloors
 from .floors import apply as raise_floors
 from .floors import below as copies_below
 from .floors import change_npm
@@ -70,5 +75,7 @@ __all__ = [
     # copies still below; the newest version one may go to; and a change of an npm
     # package's package.json, put back when it can't stay.
     "raise_floors", "copies_below", "newest_fix", "change_npm",
+    # What those answer with, and every cause a copy can be left for.
+    "RaisedFloors", "LeftCopy", "CopyBelow", "LockedCopy", "FLOOR_CAUSES",
     "floors_problems", "locked_copies", "version_key", "in_affected_range", "fixes_waiting",
 ]
