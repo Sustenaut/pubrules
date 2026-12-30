@@ -82,7 +82,7 @@ jobs:
     needs: self
     if: ${{ !cancelled() }}
     runs-on: ${{ inputs.runs-on }}
-    timeout-minutes: 30
+    timeout-minutes: 45  # 15 of them for the facts
     strategy:
       fail-fast: false
       matrix:
