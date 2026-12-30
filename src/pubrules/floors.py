@@ -26,8 +26,10 @@ and `pypi` (tests/requirements.lock).
   to need an audit, and the repository's CI stays red until a person adds one.
 - npm: an `overrides` entry scoped to the affected copies only,
   `"NAME@<affected range>": ">=MIN <NEXT-MAJOR>"`, then the lock refreshed
-  without install scripts. Overrides of that shape are pubrules' own; any
-  other override is left alone.
+  without install scripts. Overrides of that shape are pubrules' own. A
+  person's `"NAME": "VERSION"` holds every copy at that one version, whatever
+  a scoped override says, so where that version is the copy below the floor,
+  it is raised instead, within its major. Any other override is left alone.
 - pypi: `tests/constraints.txt`, `NAME>=MIN` for every pypi floor, which
   `pubrules lock` passes to pip, then the lock is made again.
 
@@ -279,6 +281,19 @@ def target(b: Below) -> str | None:
                         for v in age.releases(c.ecosystem, c.package)) else None
 
 
+def raised_pin(b: Below, overrides: dict) -> str | None:
+    """What a person's exact override of an npm copy's package becomes, when it is
+    what holds the copy below its floor: the newest version at or above the floor,
+    of the same major, that does not wait. None when no such override holds it."""
+    c, least = b.copy, b.floor["min"]
+    if overrides.get(c.package) != c.version or across_major(b):
+        return None
+    held = age.young("npm", c.package, fixes=fixes([b.floor], "npm", c.package, [c.version]))
+    ready = [v for v in age.releases("npm", c.package) if v not in held and age.STABLE.fullmatch(v)
+             and key(least) <= key(v) < key(next_major(least))]
+    return max(ready, key=key, default=None)
+
+
 def fixes_waiting(ecosystem: str, package: str, affected: list[dict], versions: Iterable[str]) -> list[str]:
     """The fixes an advisory names for the locked `versions` of a package that are
     not old enough to take yet (age.py), one line each: its version and until when.
@@ -388,6 +403,9 @@ def raise_npm_package(root: Path, lock: Path, floors: list[dict], found: list[Be
             if not (ours(k, packages) and k not in wanted and k not in in_force)}
     kept.update({k: in_force[k] for k in kept if k in in_force})
     kept.update(wanted)
+    # An exact override of the package beats the scoped one, so it is raised in its place.
+    pins = {b.copy.package: v for b in found if (v := raised_pin(b, overrides))}
+    kept = {k: v for k, v in kept.items() if not ours(k, set(pins))} | pins
     if kept == overrides:
         return
     if kept:
