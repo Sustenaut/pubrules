@@ -252,12 +252,35 @@ def npm_not_run(state):
 
 @then(parsers.parse('the floors moved "{line}"'))
 def moved(state, line):
-    assert line in state["result"][0], state["result"]
+    assert line in state["result"].moved, state["result"]
 
 
 @then(parsers.parse('the floors left "{line}"'))
 def left(state, line):
-    assert line in state["result"][1], state["result"]
+    assert line in [x.why for x in state["result"].left], state["result"]
+
+
+@then(parsers.parse('the floors left "{name}" for the cause "{cause}"'))
+def left_cause(state, name, cause):
+    assert [x.cause for x in state["result"].left if x.why.startswith(f"{name} ")] == [cause], state["result"]
+
+
+@when(parsers.parse('package.json\'s override of "{name}" is changed to "{version}"'))
+def changed_npm(repo, floors_path, state, name, version):
+    state["files"] = {p: (repo / p).read_bytes() for p in ("package.json", "package-lock.json")}
+    state["why"] = floors.change_npm(repo, "package-lock.json", floors.read(floors_path),
+                                     lambda config: config.setdefault("overrides", {}).update({name: version}))
+
+
+@then("the change stays")
+def change_stays(state):
+    assert state["why"] == ""
+
+
+@then(parsers.parse('the change is put back: "{why}"'))
+def change_put_back(repo, state, why):
+    assert state["why"] == why
+    assert {p: (repo / p).read_bytes() for p in state["files"]} == state["files"]
 
 
 @then("Cargo.lock is as it was")

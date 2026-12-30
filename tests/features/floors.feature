@@ -123,6 +123,14 @@ Feature: Advisory floors
     Then package.json overrides "minimatch" with "10.2.0"
     And package.json overrides "minimatch@>=11.0.0 <11.0.10" with ">=11.0.10 <12.0.0"
 
+  Scenario: A copy something else holds below the floor is left as still below
+    Given a package.json with the override "minimatch@^11": "11.0.3"
+    And the npm lock has "minimatch" "11.0.3" at "node_modules/minimatch"
+    And npm stands in, moving "node_modules/minimatch" to "11.0.3"
+    When pubrules applies the floors
+    Then the floors left "minimatch 11.0.3 in package-lock.json: still below 11.0.10 after the update"
+    And the floors left "minimatch" for the cause "still-below"
+
   Scenario: A copy of an older major than the fix's is never overridden across the major
     Given the npm lock has "minimatch" "10.2.0" at "node_modules/glob/node_modules/minimatch"
     And npm stands in, moving "node_modules/glob/node_modules/minimatch" to "11.0.12"
@@ -130,6 +138,7 @@ Feature: Advisory floors
     Then package.json has no overrides
     And npm was not run
     And the floors left "minimatch 10.2.0 at node_modules/glob/node_modules/minimatch: needs a requirement change (its fix is only in 11.0.0 and later, a newer major; the package that depends on it must move, since no override crosses a major)"
+    And the floors left "minimatch" for the cause "newer-major"
 
   Scenario: Beside a copy of an older major, the floor's own major is still raised
     Given the npm lock has "minimatch" "11.0.3" at "node_modules/minimatch"
@@ -139,6 +148,7 @@ Feature: Advisory floors
     Then package.json overrides "minimatch@>=11.0.0 <11.0.10" with ">=11.0.10 <12.0.0"
     And the floors moved "minimatch 11.0.3 -> 11.0.12 at node_modules/minimatch (GHSA-minimatch)"
     And the floors left "minimatch 10.2.0 at node_modules/glob/node_modules/minimatch: needs a requirement change (its fix is only in 11.0.0 and later, a newer major; the package that depends on it must move, since no override crosses a major)"
+    And the floors left "minimatch" for the cause "newer-major"
 
   Scenario: An npm package in a subdirectory gets its own scoped override
     Given the npm package "clients/js" locks "minimatch" "11.0.3" at "node_modules/minimatch"
@@ -201,6 +211,7 @@ Feature: Advisory floors
     And cargo stands in, moving "serde_json" to "1.0.150" and then failing
     When pubrules applies the floors
     Then the floors left "serde_json 1.0.140 in Cargo.lock: needs a requirement change (Cargo.toml allows no version at or above 1.0.157)"
+    And the floors left "serde_json" for the cause "requirement"
     And Cargo.lock is as it was
 
   Scenario: A crate Cargo.toml holds below the fix is left, saying so
@@ -208,6 +219,7 @@ Feature: Advisory floors
     And cargo stands in, moving nothing
     When pubrules applies the floors
     Then the floors left "serde_json 1.0.140 in Cargo.lock: needs a requirement change (Cargo.toml allows no version at or above 1.0.157)"
+    And the floors left "serde_json" for the cause "requirement"
 
   Scenario: A raised crate cargo vet does not cover is said to need an audit, and none is written
     Given Cargo.lock has the dependency "serde_json" "1.0.140" and the workspace crate "my-core"
@@ -215,6 +227,7 @@ Feature: Advisory floors
     And cargo stands in, moving "serde_json" to "1.0.157", with cargo vet missing "serde_json:1.0.157"
     When pubrules applies the floors
     Then the floors left "serde_json 1.0.157: needs a cargo vet audit (`cargo vet diff` or `cargo vet certify`; the nightly writes none)"
+    And the floors left "serde_json" for the cause "audit"
     And the supply-chain audits are as they were
 
   @rule:floors.applied
@@ -230,6 +243,31 @@ Feature: Advisory floors
     Then it succeeds
     And it prints "left: this repository pins pubrules 0.59.1, whose sync --check reads no floors.json"
     And the file "floors.json" does not exist
+
+  Scenario: A tool's own change of package.json stays when it lowers nothing
+    Given a package.json with the override "minimatch": "11.0.3"
+    And the npm lock has "minimatch" "11.0.3" at "node_modules/minimatch"
+    And npm's registry has "minimatch" 11.0.3, 11.0.10 and 11.0.12 of long ago, 12.0.0 of long ago and 11.0.13 of today
+    And npm stands in, moving "node_modules/minimatch" to "11.0.12"
+    When package.json's override of "minimatch" is changed to "11.0.12"
+    Then the change stays
+    And package.json's only override is "minimatch" with "11.0.12"
+
+  Scenario Outline: A tool's own change of package.json is put back when npm <does>
+    Given a package.json with the override "minimatch": "11.0.3"
+    And the npm lock has "minimatch" "11.0.3" at "node_modules/minimatch"
+    And the npm lock has "minimatch" "11.0.1" at "node_modules/glob/node_modules/minimatch"
+    And npm's registry has "minimatch" 11.0.0, 11.0.1, 11.0.3 and 11.0.12 of long ago, 12.0.0 of long ago and 11.0.13 of today
+    And npm stands in, moving "node_modules/minimatch" to "<version>"
+    When package.json's override of "minimatch" is changed to "<version>"
+    Then the change is put back: "<why>"
+
+    Examples:
+      | does                        | version | why                                                               |
+      | takes a lower version       | 11.0.0  | minimatch 11.0.0 is lower than it was                             |
+      | takes another copy's older  | 11.0.1  | minimatch 11.0.3 went down to 11.0.1 at node_modules/minimatch    |
+      | crosses a major             | 12.0.0  | minimatch 12.0.0 is of a major the lock had no copy of            |
+      | takes a version that waits  | 11.0.13 | npm took minimatch 11.0.13, which waits                           |
 
   Scenario: apply needs the floors file
     When I run pubrules "floors" "apply"
