@@ -1,11 +1,12 @@
 """What `pubdep facts` says of a repository's code, added to its `pubrel ready` report.
 
 The ready jobs of release-wave.yml and release-tier.yml run this file as it is, with the
-standard library only (`python3 -I .../wave_facts.py`): pubrules at the workflow's own commit
-isn't installed there, and the repository's `.venv` may hold an older one. It reads the report
-the job wrote, works out which tag the packages were last released at, runs the pubdep the
-workflow installed in an environment of its own (wave-facts.lock, by sha256), and writes the
-report back with:
+standard library only, by the Python of pubdep's own environment (`$PUBDEP/bin/python -I
+.../wave_facts.py < report > new`): pubrules at the workflow's own commit isn't installed there,
+and the repository's `.venv` may hold an older one. It reads the report the job wrote on stdin,
+works out which tag the packages were last released at, runs the pubdep the
+workflow installed in an environment of its own (wave-facts.lock, by sha256), the one beside
+the Python that runs it, and writes the report on stdout with:
 
 - `since`: the tag pubdep compared with, or null when nothing is planned;
 - `facts`: what `pubdep facts SINCE` printed, as JSON;
@@ -23,10 +24,8 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 FORMAT = 1  # pubdep.order.FORMAT
@@ -86,16 +85,16 @@ def facts(root: Path, pubdep: str, tag: str, timeout: int) -> tuple[dict | None,
     return found, ""
 
 
-def add(report_path: Path, root: Path, pubdep: str, timeout: int) -> int:
-    """Adds the facts to the report at `report_path`; 1 when it can't be read."""
+def add(text: str, root: Path, pubdep: str, timeout: int) -> str | None:
+    """The report `text` with the facts added, or None when it can't be read."""
     try:
-        report = json.loads(report_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as e:
+        report = json.loads(text)
+    except ValueError as e:
         print(f"wave-facts: the report can't be read: {e}", file=sys.stderr)
-        return 1
+        return None
     if not isinstance(report, dict):
         print("wave-facts: the report is no JSON object", file=sys.stderr)
-        return 1
+        return None
     tag, why = since(root, report.get("ready"))
     found = None
     if tag is not None:
@@ -104,20 +103,20 @@ def add(report_path: Path, root: Path, pubdep: str, timeout: int) -> int:
     if found is None:
         report["facts_error"] = why
         print(f"wave-facts: no facts: {why}", file=sys.stderr)
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=report_path.parent, delete=False) as out:
-        json.dump(report, out)
-    os.replace(out.name, report_path)
-    return 0
+    return json.dumps(report)
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Reads the report on stdin and writes it, with the facts, on stdout; run in the repository's
+    checkout by the Python of pubdep's own environment, whose `pubdep` it runs."""
     parser = argparse.ArgumentParser(prog="wave_facts.py", description=__doc__.splitlines()[0])
-    parser.add_argument("--report", type=Path, required=True, help="the report the ready job wrote")
-    parser.add_argument("--pubdep", required=True, help="the pubdep program to run")
-    parser.add_argument("--root", type=Path, default=Path("."), help="the repository's checkout (default: here)")
     parser.add_argument("--timeout", type=int, default=600, help="seconds `pubdep facts` may take")
     args = parser.parse_args(argv)
-    return add(args.report, args.root, args.pubdep, args.timeout)
+    out = add(sys.stdin.read(), Path.cwd(), str(Path(sys.executable).with_name("pubdep")), args.timeout)
+    if out is None:
+        return 1
+    sys.stdout.write(out + "\n")
+    return 0
 
 
 if __name__ == "__main__":

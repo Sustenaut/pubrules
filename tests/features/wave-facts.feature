@@ -20,6 +20,13 @@ Feature: The ready jobs add what pubdep says of a repository's code to its repor
       And pubdep was asked for the facts since "v0.1.0"
       And the report holds the facts pubdep printed
 
+    Scenario: Run as the ready job runs it, it reads stdin, writes stdout and runs the pubdep beside its Python
+      Given it was released as "v0.1.0"
+      And its report plans "base" from 0.1.0 to 0.2.0 at the tag "v0.2.0"
+      When the ready job adds the facts to its report
+      Then it ends with 0
+      And the report holds the facts pubdep printed
+
     Scenario: Packages released apart compare with the oldest of their tags
       Given it was released as "core-v0.1.0"
       And it was released as "cli-v0.4.0"
@@ -66,8 +73,14 @@ Feature: The ready jobs add what pubdep says of a repository's code to its repor
         | takes too long                    | `pubdep facts v0.1.0` took more than 1 s                         |
         | is not there                      | `pubdep facts` can't be run: No such file or directory           |
 
-    Scenario: A report that can't be read fails, and is left as it is
-      Given its report is "not json"
-      When the facts are added to its report
+    Scenario Outline: A report that can't be read fails, and nothing is written
+      Given its report is "<text>"
+      When the ready job adds the facts to its report
       Then it ends with 1
-      And it says "the report can't be read"
+      And it says "<said>"
+      And nothing was written
+
+      Examples:
+        | text     | said                             |
+        | not json | the report can't be read         |
+        | [1, 2]   | the report is no JSON object     |

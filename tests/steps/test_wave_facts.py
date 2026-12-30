@@ -3,6 +3,7 @@ stand-in pubdep that writes down what it was asked."""
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import stat
@@ -107,8 +108,7 @@ def pubdep_missing(world):
     world["does"] = ("missing", "")
 
 
-@when("the facts are added to its report")
-def add(world, capsys):
+def _prepare(world):
     does, said = world["does"]
     world["facts"].write_text(json.dumps(FACTS), encoding="utf-8")
     if does != "missing":
@@ -121,9 +121,34 @@ def add(world, capsys):
         world["report"].write_text(json.dumps({"repository": "Sustenaut/base", "sha": "5f3c" * 10, "package": "base",
                                                "ready": {**world["ready"], "packages": world["packages"]}}),
                                    encoding="utf-8")
-    world["code"] = wave_facts.main(["--report", str(world["report"]), "--pubdep", str(world["pubdep"]),
-                                     "--root", str(world["root"]), "--timeout", "1"])
+
+
+@when("the facts are added to its report")
+def add(world, capsys):
+    _prepare(world)
+    out = wave_facts.add(world["report"].read_text(encoding="utf-8"), world["root"], str(world["pubdep"]), 1)
+    world["code"] = 1 if out is None else 0
+    if out is not None:
+        world["report"].write_text(out, encoding="utf-8")
     world["said"] = capsys.readouterr().err
+
+
+@when("the ready job adds the facts to its report")
+def ready_job(world, capsys, monkeypatch):
+    _prepare(world)
+    monkeypatch.chdir(world["root"])
+    monkeypatch.setattr("sys.executable", str(world["pubdep"].with_name("python")))
+    monkeypatch.setattr("sys.stdin", io.StringIO(world["report"].read_text(encoding="utf-8")))
+    world["code"] = wave_facts.main(["--timeout", "5"])
+    captured = capsys.readouterr()
+    world["said"], world["written"] = captured.err, captured.out
+    if captured.out:
+        world["report"].write_text(captured.out, encoding="utf-8")
+
+
+@then("nothing was written")
+def nothing_written(world):
+    assert world["written"] == ""
 
 
 @then(parsers.parse("it ends with {code:d}"))
