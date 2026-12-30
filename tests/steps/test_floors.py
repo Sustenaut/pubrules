@@ -3,13 +3,15 @@ raising locked copies, with cargo, npm and the Python lock standing in."""
 
 from __future__ import annotations
 
+import datetime as dt
 import json
+import re
 import subprocess
 
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from pubrules import floors, locking
+from pubrules import age, floors, locking
 
 scenarios("floors.feature")
 
@@ -127,6 +129,13 @@ def npm_stands_in(repo, monkeypatch, state, where, version):
     stand_in(monkeypatch, state, act)
 
 
+@given(parsers.re(r'npm\'s registry has "(?P<name>[^"]+)" (?P<old>.+) of long ago, (?P<major>\S+) of long ago '
+                  r'and (?P<new>\S+) of today'))
+def npm_registry(listed, name, old, major, new):
+    known = dict.fromkeys([*re.findall(r"[\d.]+\d", old), major], age.now() - dt.timedelta(days=365))
+    listed["npm", name] = {**known, new: age.now()}
+
+
 def relock(repo, name, version):
     text = (repo / "Cargo.lock").read_text()
     head, _, tail = text.partition(f'name = "{name}"\nversion = "')
@@ -218,6 +227,11 @@ def no_problems(found):
 @then(parsers.parse('package.json overrides "{name}" with "{value}"'))
 def overrides(repo, name, value):
     assert json.loads((repo / "package.json").read_text()).get("overrides", {}).get(name) == value
+
+
+@then(parsers.parse('package.json\'s only override is "{name}" with "{value}"'))
+def only_override(repo, name, value):
+    assert json.loads((repo / "package.json").read_text())["overrides"] == {name: value}
 
 
 @then("package.json has no overrides")

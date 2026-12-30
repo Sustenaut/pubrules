@@ -105,6 +105,24 @@ Feature: Advisory floors
     And npm was run as "npm install --package-lock-only --ignore-scripts --no-audit --no-fund"
     And the floors moved "minimatch 11.0.3 -> 11.0.12 at node_modules/minimatch (GHSA-minimatch)"
 
+  Scenario: A person's exact override holding a copy below the floor is raised, within its major and past what waits
+    Given a package.json with the override "minimatch": "11.0.3"
+    And the npm lock has "minimatch" "11.0.3" at "node_modules/minimatch"
+    And npm's registry has "minimatch" 11.0.3, 11.0.10 and 11.0.12 of long ago, 12.0.0 of long ago and 11.0.13 of today
+    And npm stands in, moving "node_modules/minimatch" to "11.0.12"
+    When pubrules applies the floors
+    Then package.json's only override is "minimatch" with "11.0.12"
+    And the floors moved "minimatch 11.0.3 -> 11.0.12 at node_modules/minimatch (GHSA-minimatch)"
+
+  Scenario: A person's override at another version than the copy below the floor is left alone
+    Given a package.json with the override "minimatch": "10.2.0"
+    And the npm lock has "minimatch" "11.0.3" at "node_modules/minimatch"
+    And npm's registry has "minimatch" 11.0.3, 11.0.10 and 11.0.12 of long ago, 12.0.0 of long ago and 11.0.13 of today
+    And npm stands in, moving "node_modules/minimatch" to "11.0.12"
+    When pubrules applies the floors
+    Then package.json overrides "minimatch" with "10.2.0"
+    And package.json overrides "minimatch@>=11.0.0 <11.0.10" with ">=11.0.10 <12.0.0"
+
   Scenario: A copy of an older major than the fix's is never overridden across the major
     Given the npm lock has "minimatch" "10.2.0" at "node_modules/glob/node_modules/minimatch"
     And npm stands in, moving "node_modules/glob/node_modules/minimatch" to "11.0.12"
