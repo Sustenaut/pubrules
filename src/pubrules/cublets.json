@@ -1220,6 +1220,9 @@
       "contract": null,
       "implementation": "6e5395b26e9e4bd122a40ab103ae838cc7abb6afadf237ba6637a03241fff4a7",
       "interface": "ffece46839d66b4751e359ba480e53b18c2c172f0c5d4ba59b27e56025a233e3",
+      "programs": [
+        "git"
+      ],
       "rules": [
         "wave_facts.never-costs-the-report",
         "wave_facts.since"
@@ -1228,6 +1231,7 @@
       "tests": [],
       "third_party": [],
       "tier": 2,
+      "unnamed_programs": true,
       "uses": []
     },
     "wheel": {
