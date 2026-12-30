@@ -37,6 +37,7 @@ class Engine:
 
     def __init__(self) -> None:
         self.routes: dict[tuple[str, str], object] = {}
+        self.later: dict[tuple[str, str], object] = {}  # what a route answers once it was asked
         self.asked: list[tuple[str, str, dict | None]] = []
         self.refusal: tuple[int, str] | None = None
         self.silent = False
@@ -47,6 +48,8 @@ class Engine:
         if self.silent:
             raise ConnectionRefusedError("refused")
         answer = self.routes.get((method, path))
+        if (method, path) in self.later:
+            self.routes[(method, path)] = self.later.pop((method, path))
         if isinstance(answer, tuple):
             return answer[0], json.dumps({"refused": answer[1]}).encode()
         if answer is None and self.refusal:
@@ -181,6 +184,23 @@ def wave_released(stage, wave_id, what):
     stage.engine.routes[("GET", f"/waves/{wave_id}")] = {"id": wave_id, "sha256": WAVE_SHA, "state": "approved",
                                                          "packages": rows}
     stage.engine.routes[("POST", f"/waves/{wave_id}/done")] = {"id": wave_id, "sha256": WAVE_SHA, "state": "done"}
+
+
+@given("the engine says from the second look that pubrel's release failed")
+def failed_later(stage):
+    first = stage.engine.routes[("GET", "/waves/w-1")]
+    stage.engine.later[("GET", "/waves/w-1")] = {
+        **first, "packages": [{**first["packages"][0], "state": "failed", "reason": "cut-failed"}]}
+
+
+@given("the engine answers the wave's second question with 503")
+def silent_later(stage):
+    stage.engine.later[("GET", "/waves/w-1")] = (503, "")
+
+
+@then("the stage waited less than a minute")
+def waited_little(stage):
+    assert 0 < stage.now < 60, stage.now
 
 
 @given(parsers.parse('the engine refuses the done post with {status:d} "{reason}"'))

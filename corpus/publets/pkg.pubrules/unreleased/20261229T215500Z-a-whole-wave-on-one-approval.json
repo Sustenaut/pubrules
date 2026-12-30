@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "`whole-wave.yml` releases every package that is due, tier after tier, on one approval, with the convergence engine; `release-tier.yml` is one tier of it"
+}

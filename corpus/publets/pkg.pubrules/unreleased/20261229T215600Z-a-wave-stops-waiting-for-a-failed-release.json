@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "A release wave's done job no longer waits for a release that failed"
+}

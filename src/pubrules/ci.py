@@ -1084,8 +1084,8 @@ def ci_workflow(ci: dict[str, Any]) -> str:
 # with every other pubrules pin (LABEL_RELEASE_PIN).
 LABEL_RELEASE = ".github/workflows/release.yml"
 # The workflows the engine takes tokens from only at a release tag, so every caller pins them
-# by tag: the label-release caller and release-controlplane's release-wave caller (waves.py).
-BY_TAG = frozenset({LABEL_RELEASE, ".github/workflows/release-wave.yml"})
+# by tag: the label-release caller, and release-controlplane's release-wave and whole-wave callers.
+BY_TAG = frozenset({LABEL_RELEASE, ".github/workflows/release-wave.yml", ".github/workflows/whole-wave.yml"})
 
 
 def label_release_job(ci: dict[str, Any]) -> str:

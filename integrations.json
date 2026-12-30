@@ -49,10 +49,12 @@
       "paths": [
         ".github/workflows/ci.yml",
         ".github/workflows/content-ci.yml",
+        ".github/workflows/release-tier.yml",
         ".github/workflows/release-wave.yml",
         ".github/workflows/release.yml",
         ".github/workflows/service-needs.yml",
         ".github/workflows/wheel.yml",
+        ".github/workflows/whole-wave.yml",
         "src/pubrules/ci.py",
         "src/pubrules/crates.py",
         "src/pubrules/publishing.py",
@@ -93,6 +95,7 @@
       "paths": [
         ".github/workflows/job-sonar.yml",
         ".github/workflows/job-tested.yml",
+        ".github/workflows/release-tier.yml",
         ".github/workflows/release-wave.yml",
         ".github/workflows/wheel.yml",
         "Makefile",

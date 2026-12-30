@@ -205,7 +205,8 @@ jobs:
   approve:
     name: approve
     needs: plan
-    if: needs.plan.outputs.wave != ''
+    # A failed `ready` job must not skip it, as an `if` without a status function would.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.wave != '' }}
     runs-on: ${{ inputs.runs-on }}
     # GitHub holds the job here until a member of package-release-squad approves.
     environment: release-wave
@@ -252,7 +253,7 @@ jobs:
   cut:
     name: cut (${{ matrix.leg.package }})
     needs: approve
-    if: needs.approve.outputs.cuts == 'true'
+    if: ${{ !cancelled() && needs.approve.result == 'success' && needs.approve.outputs.cuts == 'true' }}
     runs-on: ${{ inputs.runs-on }}
     timeout-minutes: 60
     permissions:
