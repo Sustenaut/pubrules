@@ -68,7 +68,7 @@ from .advisories import (  # noqa: F401
     upgraded,
     valid,
 )
-from .npm_age import aged
+from .npm_age import FAILED, aged
 
 # The first pubrules whose `sync --check` reads floors.json: a repository that
 # pins an older one gets no floors.json, which nothing there would read.
@@ -164,6 +164,7 @@ class Below:
 MAJOR = "newer-major"        # its fix is only in a newer major
 REQUIREMENT = "requirement"  # Cargo.toml's requirement excludes the fix
 TOO_NEW = "too-new"          # the fix, or what comes with it, still waits (age.py)
+NPM_FAILED = "npm-failed"    # npm refused the change, as it does an override of a direct dependency
 AUDIT = "audit"              # it moved, and cargo vet doesn't cover the new version
 UNRESOLVED = "unresolved"    # pip finds no set of versions with the fix
 OLD_PUBRULES = "old-pubrules"  # the repository's own pubrules can't check floors
@@ -182,11 +183,12 @@ class Left:
 
 @dataclass
 class Raised:
-    """What `apply` did: the copies moved, a line each, what was left, and the
-    floors it copied in, which are fewer than it was given while a fix waits."""
+    """What `apply` did: the copies moved, a line each, what was left, the floors it
+    copied in, which are fewer than it was given while a fix waits, and what waits."""
     moved: list[str] = field(default_factory=list)
     left: list[Left] = field(default_factory=list)
     floors: list[dict] = field(default_factory=list)
+    waiting: list[str] = field(default_factory=list)
 
 
 def left_for(cause: str, b: Below, why: str) -> Left:
@@ -457,7 +459,9 @@ def raise_npm_package(root: Path, lock: Path, floors: list[dict], found: list[Be
         return npm_install(manifest, config)
 
     if why := aged(root / lock, lambda name, has: fixes(floors, "npm", name, has), install):
-        left += [left_for(TOO_NEW, b, f"its fix can't go in with what is {age.DAYS} days old ({why}): "
+        # ETARGET: npm found no version, since the one it wanted waits.
+        cause = NPM_FAILED if why.startswith(FAILED) and "ETARGET" not in why else TOO_NEW
+        left += [left_for(cause, b, f"its fix can't go in with what is {age.DAYS} days old ({why}): "
                           "take it by hand, or wait") for b in found if not across_major(b)]
         return
     moved = {c.where: c.version for c in npm_copies(root) if c.lock == lock.as_posix()}
@@ -541,7 +545,7 @@ def apply(root: Path, path: Path) -> Raised:
                              "after the update", c, b.floor["min"]))
     (root / FILE).write_text(json.dumps({"version": VERSION, "floors": floors}, indent=2,
                                         ensure_ascii=False) + "\n", encoding="utf-8")
-    return Raised(out, left, floors)
+    return Raised(out, left, floors, age.waiting())
 
 
 def too_old(root: Path) -> str | None:

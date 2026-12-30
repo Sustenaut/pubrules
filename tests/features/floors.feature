@@ -131,6 +131,18 @@ Feature: Advisory floors
     Then the floors left "minimatch 11.0.3 in package-lock.json: still below 11.0.10 after the update"
     And the floors left "minimatch" for the cause "still-below"
 
+  Scenario Outline: A copy npm could not raise is left as <cause> when npm says <code>
+    Given a package.json with the override "glob": "14.0.6"
+    And the npm lock has "minimatch" "11.0.3" at "node_modules/minimatch"
+    And npm stands in, refusing with "npm error code <code>"
+    When pubrules applies the floors
+    Then the floors left "minimatch" for the cause "<cause>"
+
+    Examples:
+      | code      | cause      |
+      | EOVERRIDE | npm-failed |
+      | ETARGET   | too-new    |
+
   Scenario: A copy of an older major than the fix's is never overridden across the major
     Given the npm lock has "minimatch" "10.2.0" at "node_modules/glob/node_modules/minimatch"
     And npm stands in, moving "node_modules/glob/node_modules/minimatch" to "11.0.12"

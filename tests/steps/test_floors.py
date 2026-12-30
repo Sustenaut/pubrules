@@ -116,7 +116,7 @@ def stand_in(monkeypatch, state, act):
     def fake(cwd, *argv):
         state["ran"].append(" ".join(argv))
         code = act(cwd, list(argv))
-        return subprocess.CompletedProcess(list(argv), code or 0, state.get("stdout", ""), "")
+        return subprocess.CompletedProcess(list(argv), code or 0, state.get("stdout", ""), state.get("stderr", ""))
     monkeypatch.setattr(floors, "run", fake)
 
 
@@ -127,6 +127,12 @@ def npm_stands_in(repo, monkeypatch, state, where, version):
         lock["packages"][where]["version"] = version
         (repo / "package-lock.json").write_text(json.dumps(lock))
     stand_in(monkeypatch, state, act)
+
+
+@given(parsers.parse('npm stands in, refusing with "{said}"'))
+def npm_refuses(monkeypatch, state, said):
+    state["stderr"] = said
+    stand_in(monkeypatch, state, lambda _cwd, _argv: 1)
 
 
 @given(parsers.re(r'npm\'s registry has "(?P<name>[^"]+)" (?P<old>.+) of long ago, (?P<major>\S+) of long ago '
