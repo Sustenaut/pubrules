@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "`release-wave.yml`: one failed `ready` job no longer skips the approval and the cuts of the other packages"
-}
