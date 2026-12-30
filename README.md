@@ -1194,8 +1194,9 @@ to the release app. An environment names at least one of either, and one named `
 administrator may skip the reviewers. Without it, no administrator may skip them in an environment
 named `release-*`, derived or declared, and any other environment keeps the setting it has. A branch or tag an
 environment takes and should not is removed, and named in the report. No environment or label is
-ever deleted, no secret is touched, and an environment nobody declares is only named, where the
-repository declares another. Capitals make no difference in an environment's name. Reading
+ever deleted, and no secret is touched. An environment nobody declares is left as it is: the
+report names it and says what it takes and who may approve, where the repository declares another
+or has a deploy block. Capitals make no difference in an environment's name. Reading
 environments needs Actions read, changing them Administration write, and making a label Issues
 write. Environments that can't be read fail a run with `--environments`, as nobody would be keeping
 them, and are only said without it; a label that can't be read or made is a warning. An older

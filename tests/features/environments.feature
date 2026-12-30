@@ -142,7 +142,7 @@ Feature: A repository's GitHub environments and release labels are what its pubr
     And administrators skipping its rules was sent as "false"
     And the environment was sent with only named refs and the reviewers "package-release-squad"
 
-  Scenario: What is as declared is left as it is, and an undeclared environment is only named
+  Scenario: What is as declared is left as it is, and an undeclared environment's rules are said
     Given "o/site" has the environments its blocks declare, and "github-pages"
     When I bring "o/site" to '{"wheel": {"pypi": true}, "ci": {"release": {"label": true}}}'
     Then every environment and label is as declared
@@ -150,6 +150,7 @@ Feature: A repository's GitHub environments and release labels are what its pubr
     And the report says "o/site: environment release-site up to date"
     And the report says "o/site: label release-site is there"
     And the report says "also has the environment github-pages, which its pubrules.json does not declare"
+    And the report says "  it takes branch main"
     And GitHub was sent nothing
 
   Scenario: Only reporting, nothing is sent
@@ -248,7 +249,25 @@ Feature: A repository's GitHub environments and release labels are what its pubr
       | does not answer in time   | {"wheel": {"pypi": true}}            | o/site: GitHub could not be asked              |
       | does not answer in time   | {"ci": {"release": {"label": true}}} | o/site: GitHub could not be asked              |
 
-  Scenario: A repository that declares none is not asked about
+  Scenario: A repository that deploys and declares none has its environments' rules said
+    When I bring "o/site" to '{"deploy": {"workflow": "deploy.yml"}}'
+    Then every environment and label is as declared
+    And the report says "also has the environment live, which its pubrules.json does not declare"
+    And the report says "  it takes any branch or tag"
+    And the report says "also has the environment server, which its pubrules.json does not declare"
+    And the report says "  it takes branch main"
+    And the report says "  package-release-squad may approve"
+    And the report says "  an administrator may skip its reviewers"
+    And the report says "also has the environment staging, which its pubrules.json does not declare"
+    And the report says "  it takes no ref"
+    And GitHub was sent nothing
+
+  Scenario: Environments nobody declares that can't be read fail nothing
+    When I bring "o/site" to '{"deploy": {"workflow": "deploy.yml"}}'
+    Then every environment and label is as declared
+    And the report says "o/site: environments not readable; reading them needs Actions read"
+
+  Scenario: A repository that neither declares one nor deploys is not asked about
     When I bring "o/site" to '{"kind": "service"}'
     Then every environment and label is as declared
     And GitHub was sent nothing

@@ -23,7 +23,8 @@ approval is what a release is signed on; any other keeps the setting it has.
 
 An environment is made closed first: its reviewers and that it takes only named refs go in one
 call, then the refs it lacks are added, and then those it should not take are removed, each named in
-the report. Nothing here deletes an environment (its secrets would go with it) or a label, or
+the report. One nobody declares is left as it is, and the report gives its rules, in every
+repository that declares one or has a deploy block. Nothing here deletes an environment (its secrets would go with it) or a label, or
 approves a deployment. GitHub's names don't distinguish capitals, so neither does the look-up.
 Environments a token cannot read are said, and fail a run that was asked to keep them.
 """
@@ -267,6 +268,20 @@ def environment(caller: Caller, repo: str, name: str, want: dict[str, Any], have
     return [f"{said} put back{note}", *was], False
 
 
+def undeclared(caller: Caller, repo: str, have: dict[str, Any]) -> tuple[list[str], bool]:
+    """What an environment nobody declares lets through, so that a declaration can be written
+    from the report. It is left as it is."""
+    named = _named(have)
+    listed = set(_policies(caller, f"repos/{repo}/environments/{quote(str(have['name']), safe='')}")) if named else set()
+    rules = [d for d in _differs({}, have) if d != UNSAID]
+    if named:
+        rules.insert(0, f"it takes {_said(listed) or 'no ref'}")
+    if _reviewers(have) and have.get("can_admins_bypass"):
+        rules.append("an administrator may skip its reviewers")
+    return [f"{repo}: also has the environment {have['name']}, which its pubrules.json does not declare",
+            *(f"  {rule}" for rule in rules)], False
+
+
 def label(caller: Caller, repo: str, name: str, write: bool) -> tuple[list[str], bool]:
     """Make the label where it is missing; its colour and text stay as they are. A token
     without Issues write says so, and that fails nothing."""
@@ -322,14 +337,15 @@ def bring(caller: Caller, repo: str, config: dict[str, Any], write: bool,
             return [], False
         lines, bad = _attempt(read, repo)
     want = wanted(config, found)
-    if not want:
+    if not want and not config.get("deploy"):
         return lines, bad
+    keep = keep and bool(want)
     try:
         listed = gh_api(caller, "GET", f"repos/{repo}/environments?per_page=100") or {}
     except (GhRefused, Unavailable) as e:
         if isinstance(e, GhRefused) and e.status in (403, 404):
             return [*lines, f"{repo}: environments not readable; reading them needs Actions read"], bad or keep
-        return [*lines, _refusal(repo, e)], True
+        return [*lines, _refusal(repo, e)], bad or bool(want)
     have = {str(e.get("name")).casefold(): e for e in listed.get("environments") or []}
     steps = [lambda name=name: environment(caller, repo, name, want[name], have.get(name.casefold()), write)
              for name in want]
@@ -341,6 +357,6 @@ def bring(caller: Caller, repo: str, config: dict[str, Any], write: bool,
     if isinstance(protect, dict) and protect.get("tags") is False:
         lines += [f'{repo}: environment {name} takes release tags, which nobody keeps here ("tags": false)'
                   for name in want if want[name].get("tags")]
-    if other := sorted(str(have[name]["name"]) for name in set(have) - {name.casefold() for name in want}):
-        lines.append(f"{repo}: also has the environment {', '.join(other)}, which its pubrules.json does not declare")
+    for name in sorted(set(have) - {name.casefold() for name in want}):
+        lines += _attempt(lambda name=name: undeclared(caller, repo, have[name]), repo)[0]
     return lines, bad
