@@ -96,19 +96,21 @@ def locked_versions(path: Path) -> dict[str, set[str]]:
     return found
 
 
-def old_enough(root: Path, floors: list[dict], take: tuple[str, ...], kept: dict[str, str] | None = None) -> list[dict]:
+def old_enough(root: Path, floors: list[dict], take: tuple[str, ...], kept: dict[str, str] | None = None,
+               quiet: bool = False) -> list[dict]:
     """What pip resolves with every version that waits (age.py) left out: each
     new one it picks that waits is excluded with the package's others that do,
     and pip asked again, until it picks none. When pip then finds no set, that
     is said, with what was held back, and its error raised. `kept` is a constraint
-    line for each package that is to stay at the version it gives."""
+    line for each package that is to stay at the version it gives. `quiet` says
+    nothing where there is no set: the caller tries another."""
     had = locked_versions(root / LOCK)
     limits: dict[str, str] = {}
     while True:
         try:
-            items = resolved(root, {**(kept or {}), **limits})
+            items = resolved(root, {**(kept or {}), **limits}, quiet)
         except subprocess.CalledProcessError:
-            if limits:
+            if limits and not quiet:
                 print(f"pubrules: pip finds no set of versions without those that wait ({', '.join(limits)}); "
                       f"`pubrules lock --take NAME` takes one now", file=sys.stderr)
             raise
@@ -122,7 +124,8 @@ def old_enough(root: Path, floors: list[dict], take: tuple[str, ...], kept: dict
             if not age.waits("pypi", name, version, has, fixes):
                 continue
             if name in limits:  # held already, and picked all the same: the index and pip disagree
-                print(f"pubrules: {name} {version} waits, and pip takes no other version of it", file=sys.stderr)
+                if not quiet:
+                    print(f"pubrules: {name} {version} waits, and pip takes no other version of it", file=sys.stderr)
                 raise subprocess.CalledProcessError(1, "pip")
             age.note("pypi", name, version, fixes)
             held = age.young("pypi", name, has, fixes) | {version}
@@ -137,27 +140,34 @@ def old_enough(root: Path, floors: list[dict], take: tuple[str, ...], kept: dict
 def keeping(root: Path, floors: list[dict], new: dict[str, str]) -> list[dict]:
     """What pip resolves with `new` at exactly these versions, and every other package at the version
     the lock has, but for those pip finds no set with: each of them is tried by itself, so only what the
-    new versions need moves. That takes the newest version old enough, as ever."""
+    new versions need moves. Every try leaves out what waits (`old_enough`), so a package that moves, or is
+    new to the lock, is at the newest version old enough, as ever."""
     had = {name: max(versions, key=age.key) for name, versions in locked_versions(root / LOCK).items()}
     # What the requirements pubrules writes pin is pubrules' to move (pubdep's, for one).
     managed = root / "tests" / "requirements-pubrules.txt"
     fixed = locked_versions(managed) if managed.is_file() else {}
     new = {name: version for name, version in new.items() if name in had and fixed.get(name, {version}) == {version}}
     lines = {normal(name): f"{name}=={version}" for name, version in {**had, **new}.items()}
-    try:
-        return resolved(root, lines, quiet=True)
-    except subprocess.CalledProcessError:
-        pass
-    kept = {name: lines[name] for name in map(normal, new)}
-    free = {normal(i["metadata"]["name"]): i["metadata"]["version"] for i in old_enough(root, floors, (), kept)}
-    kept |= {name: lines[name] for name, version in had.items() if free.get(name) == version}
-    for name in sorted(had.keys() & free.keys() - kept.keys()):
+
+    def tried(kept: dict[str, str]) -> list[dict] | None:
         try:
-            resolved(root, {**kept, name: lines[name]}, quiet=True)
+            return old_enough(root, floors, (), kept, quiet=True)
         except subprocess.CalledProcessError:
-            continue
-        kept[name] = lines[name]
-    return old_enough(root, floors, (), kept)
+            return None
+
+    items = tried(lines)
+    if items is not None:
+        return items
+    kept = {name: lines[name] for name in map(normal, new)}
+    items = old_enough(root, floors, (), kept)
+    free = {normal(i["metadata"]["name"]): i["metadata"]["version"] for i in items}
+    kept |= {name: lines[name] for name, version in had.items() if free.get(name) == version}
+    # One that this set lacks is tried too: an old version that is held may still need it, as it was.
+    for name in sorted(had.keys() - kept.keys()):
+        found = tried({**kept, name: lines[name]})
+        if found is not None:
+            items, kept[name] = found, lines[name]
+    return items
 
 
 def lock(root: Path, take: tuple[str, ...] = (), floors: list[dict] | None = None,

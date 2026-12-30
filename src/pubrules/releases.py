@@ -172,6 +172,8 @@ def latest_release_like(repo: str, tag: str) -> str | None:
     prefix = tag_prefix(tag)
     if latest is None or prefix is None or tag_prefix(latest) in (None, prefix):
         return latest
+    if ONLY is not None:  # the version named is another package's
+        return None
     alike = [t for t in release_tags(repo) if tag_prefix(t) == prefix]
     return max(alike, key=lambda t: tuple(int(n) for n in t[len(prefix):].split(".")), default=None)
 

@@ -406,6 +406,8 @@ def wheels_by_release(root: Path, skip: set[str], changes: list[str]) -> list[Pa
         # name with it. A release that says nothing keeps the old file's name.
         file = release_wheel(slug, version) or m["file"].replace(m["version"], version, 1)
         digest = wheel_sha256(slug, version, file)
+        if digest is None and releases.ONLY is not None:
+            raise LookupError(f"no sha256 to be had of {file}, which {rel} would pin")
         if digest is None:
             print(f"pubrules: warning: no sha256 to be had of {file}, so {rel} stays at {slug} {m['version']}",
                   file=sys.stderr)
@@ -655,6 +657,8 @@ def recompile(root: Path, moved: list[Path], changes: list[str]) -> None:
         try:
             done = compiled(root, lock, argv)
         except FileNotFoundError:
+            if releases.ONLY is not None:
+                raise LookupError(f"{rel} can't be compiled again: no {argv[0]} installed") from None
             print(f"pubrules: warning: {rel} could not be compiled again: no {argv[0]} installed",
                   file=sys.stderr)
             continue
@@ -800,9 +804,11 @@ def move_pinned(root: Path, crate: str) -> dict | None:
             "why": "not covered by an audit; cargo vet recommends:\n" + recommended(said)}
 
 
-def pins(root: Path, pubrel: str, lock: bool = True, held: list[dict] | None = None) -> list[str]:
+def pins(root: Path, pubrel: str, lock: bool = True, held: list[dict] | None = None,
+         waived: list[str] | None = None) -> list[str]:
     """Move the pub* pins, and say what moved. The crates that stay, because
-    `cargo vet` does not cover their new version, go to `held` and stderr."""
+    `cargo vet` does not cover their new version, go to `held` and stderr. The
+    rules waived with a new pubrules go to `waived`, where given."""
     from .freshness import pinned, pinned_package  # noqa: PLC0415
 
     from .locking import LOCK, locked_versions  # noqa: PLC0415
@@ -841,7 +847,7 @@ def pins(root: Path, pubrel: str, lock: bool = True, held: list[dict] | None = N
         # A rule this pubrules brings that the repository fails is waived,
         # for a while, by the move that brings it.
         from .gherkin import grandfather  # noqa: PLC0415
-        changes += grandfather(root, package, before)
+        (changes if waived is None else waived).extend(grandfather(root, package, before))
     if before and before != __version__:
         changes.append(f"pubrules {before} -> {__version__}")
     released = bool(pubrel) and released_by_config(root, pubrel, changes)

@@ -1374,8 +1374,8 @@ names those versions by repository, such as `{"owner/name": "1.2.3"}`. It moves
 the pins `pubrules pins` moves, but only those of these repositories and only
 to these versions, however new the latest release is. Every other version a
 lock has stays, unless a new version of ours needs another one, which must be
-old enough as below. It prints what moved, and which packages of others moved
-with it, as JSON.
+old enough as below. It prints what moved, which packages of others moved
+with it and which rules a new pubrules had waived, as JSON.
 
 It exits 3 and commits nothing where that can't be done: no set of versions fits,
 another of our packages would move, GitHub doesn't say what a release carries, or this isn't the pubrules the repository
