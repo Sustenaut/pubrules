@@ -165,7 +165,8 @@ def _named(question: dict[str, Any]) -> set[str]:
 def _is_job(job: Any) -> bool:
     """Whether a hook's answer has the shape of a job."""
     question = job.get("question") if isinstance(job, dict) else None
-    return (isinstance(question, dict) and set(job) - OPTIONAL == KEYS and isinstance(job.get("beside", False), bool) and all(isinstance(job[k], str) for k in TEXTS)
+    return (isinstance(question, dict) and set(job) - OPTIONAL == KEYS and isinstance(job.get("beside", False), bool)
+            and all(isinstance(job[k], str) for k in TEXTS)
             and ID.fullmatch(job["id"]) is not None and job["care"] in CARES
             and WORKFLOW.fullmatch(job["workflow"]) is not None and _texts(job["words"])
             and not _input_problems(job["inputs"], PACKAGES) and set(question) == QUESTION and _texts(question["lines"])
