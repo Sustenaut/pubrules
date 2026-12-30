@@ -44,7 +44,7 @@
     "api": {
       "behaviour": null,
       "contract": null,
-      "implementation": "9aa847ae2c6ac11758a323aedf3a46d9ae7ce67e6ee57e05fdca4b8ee6c1836e",
+      "implementation": "fc8c3e7d84490bf50252bdc0d9c6d62faa222ff06028d49efa2c34e7e82d7d2b",
       "interface": "2bd07e83c99fb0ae45eac7bb7f805b987b32cec8bd9076cacf60c9890f3ff408",
       "source": "8460ae062988b14237ffa745923a219a947ad461b0270b3a2388eaf4dadd79ff",
       "tests": [],
@@ -293,7 +293,7 @@
     "cli": {
       "behaviour": "9c97fe21fbe05013a0ed89256a134a1c289be09a7547d029e39a4a814325952d",
       "contract": null,
-      "implementation": "8f9083855f0d6172f5d9f375e835d8ffdf4c4e3f65e751a38ab51968bc8efff5",
+      "implementation": "d1c02067af1890b2fa52a5abfd37e16979ec09eb935c1f5f295b30b1b46bed49",
       "interface": "861595dbaad5e30f2e003437f97cfe42f03e63802675930c4d7cf19fc8fcc74d",
       "rules": [
         "cli.moved-commands"
@@ -367,7 +367,7 @@
     "decisions": {
       "behaviour": "840edf60c1c248d4cb79f88eb7d179c568e7dbb1e53298d7d59e73e0e8819bbb",
       "contract": null,
-      "implementation": "691a9134e43edb84511d4f800cf75f7c1ac02dcea2e0916f7631ba12c4e98dac",
+      "implementation": "0b273e503c5e64c4795eeebb2289ebbfdcb3014e112d93e9a896c30b5c9c0845",
       "interface": "8b162526b6a271cb6b61fcaca95be42a233c8a5de5f3ce4b965793f254c70dfa",
       "rules": [
         "decisions.guard",
@@ -448,17 +448,17 @@
       "uses": []
     },
     "floors": {
-      "behaviour": "ee015aa98e67aec9d85106f5054026be5001cc1f436f2b34d510d0a740255b01",
+      "behaviour": "ead76621d2419caad53a029db4fac299c885bfda722c287def32d98f307855e5",
       "contract": null,
-      "implementation": "a2ab6dd0f56f49c71239d5116d018b45e39ac2093e4737443dc0fb7d7fa1861c",
-      "interface": "b617216c4ba698e681ead0588a5f3e0b05805e9f7d22221187e79606d6236316",
+      "implementation": "3f95e9e23110d87abdb15d1800b10f2d34adbd69b9a88d566b395d1835e5c055",
+      "interface": "dcaa1d0988fb1aac62f2f85525664866a7f75856f6a638a93c4110e64bc4b063",
       "rules": [
         "floors.applied",
         "floors.judged",
         "floors.raised",
         "floors.waits"
       ],
-      "source": "266aaff8d2e63db6584e801ef6d298fd6b12da8dfdf1ccde9e6eb7b07172e2d2",
+      "source": "05be30f9e4d499eb12217d4f492209d3a8b5be3369eb71e3f6c326957e522335",
       "tests": [],
       "third_party": [],
       "tier": 2,
@@ -629,7 +629,7 @@
     "new": {
       "behaviour": "2050f2233e0369ddb49cde26d83ce908c446559cc9c61c0de36dfe7cfb838fc7",
       "contract": null,
-      "implementation": "61241597f9f14f1b1f7ce0010d3318e23272319e673066b5e4cca588f8b99891",
+      "implementation": "7b56330d51beca33f470a5b6e5968e8d6fe6e6bb69db832c58d78b3ee79a5d26",
       "interface": "f2980bc1979f18ca6cf73e1edcc050e8364c05ae8b05a123cfe41f79cc83b6ca",
       "rules": [
         "new.conforming"
@@ -651,7 +651,7 @@
     "nightly": {
       "behaviour": "b6ca4a182b2384efa104f4de13d10d505610785cef5a2a8b3b3fa2c7d3c0db9e",
       "contract": null,
-      "implementation": "2f1024b8d4d399fb818af6a8462c199648e47ceb72c50e69b1f0c76eed74f537",
+      "implementation": "c3a704756a99317cd748e2fe67a468276ce3ab2f3831d7e84ca2e46ca0b96639",
       "interface": "12e98807307298a21994afbcba9e51565f1d8d6d4c726c870fa8904f8eb2140e",
       "rules": [
         "nightly.actions",
@@ -910,7 +910,7 @@
     "repository": {
       "behaviour": "0e38e9df207926f8112e37efbe2341f07d92eb019a7cf69300c3d976b57c42bd",
       "contract": null,
-      "implementation": "bfa4b61fec57d0d44d71fcc1c74dc7f18feaa5204bef217dfdfae6c8ea1335ed",
+      "implementation": "edd3d5a99666c27f3bc786c0854d923010cda87ef9ac8f4827d887a9cfd96cd5",
       "interface": "66e8642dd5b5696e336eeb8f0dcce12523f6ffc125bd626b07f1f469817c3f6b",
       "rules": [
         "repository.content",
