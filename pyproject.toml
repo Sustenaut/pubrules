@@ -55,6 +55,23 @@ output = "coverage/coverage.xml"
 [tool.pubdep]
 tier = 2
 
+# The programs a cublet starts where its code doesn't name them in the call. A release
+# of one of ours makes who starts it wait, by what changed in it (`pubdep facts`).
+[tool.pubdep.cublets]
+audit_package = {programs = ["pubrel"]}
+derived = {programs = ["pubdep"]}
+floors = {programs = ["cargo", "npm"]}
+integrations_file = {programs = ["integrations"]}
+locking = {programs = ["pip", "pubdep"]}
+new = {programs = ["pub", "pubrel"]}
+nightly = {programs = ["uv"]}
+pubdep_names = {programs = ["pubdep"]}
+release_cut = {programs = ["git", "make", "pubrel"]}
+# cache runs what a repository's own configuration gives it; tools asks the binary it
+# installed for its version. Neither reads what a release could change.
+cache = {programs = []}
+tools = {programs = []}
+
 # Committed, but made from the code: an edit to them alone runs no test.
 [tool.pubtest]
 derived = ["src/pubrules/cublets.json"]
