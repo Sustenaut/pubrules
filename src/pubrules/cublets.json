@@ -1215,6 +1215,25 @@
         "pubbase:paths"
       ]
     },
+    "wave_facts": {
+      "behaviour": "eefdd4d5eb38e4d499e0a9acdfa50eddf4947726fc81fc3dffc89ec3a14f5cf2",
+      "contract": null,
+      "implementation": "4c5cc2c96c4bf09a35cfe4c98f63621ba7ba9042f4ccdc8ff9c787df7c253c91",
+      "interface": "a2d0a458ba1d4f9f167992befd2ffb0f8d0daf3ddb42a3658639b7ecfab6a5fb",
+      "programs": [
+        "git"
+      ],
+      "rules": [
+        "wave_facts.never-costs-the-report",
+        "wave_facts.since"
+      ],
+      "source": "861a116a3f183243e4a127116b2d77f4f3afe73d75eee089bffed8639dccefe9",
+      "tests": [],
+      "third_party": [],
+      "tier": 2,
+      "unnamed_programs": true,
+      "uses": []
+    },
     "wheel": {
       "behaviour": "30cbda13f3f1829a7494bb1f7cba0cc9242c37f0dd719eba56a26c83befb6959",
       "contract": null,
