@@ -6,7 +6,10 @@
       "release / release",
       "integrations / scan"
     ],
-    "release_app": 5529889
+    "release_app": 5529889,
+    "environments": {
+      "release-pubrules": {"branches": ["main"], "tags": [], "reviewers": ["package-release-squad"], "admins_bypass": false}
+    }
   },
   "bitwarden": {
     "version": 1,
