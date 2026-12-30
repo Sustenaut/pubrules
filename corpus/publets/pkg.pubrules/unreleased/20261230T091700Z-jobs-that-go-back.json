@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "A job a package declares may take `ran`, a commit that part of the repository ran before, and `yes`, sent as true and never asked. With `beside` true it may start while its workflow has a run going. `pubrules jobs` gives each job's `beside`. pubdeploy's going back to an earlier version needs them"
+}

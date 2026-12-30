@@ -1507,6 +1507,11 @@ and the text of its workflows, so a console can offer the jobs of many.
   versions released already; nobody types one. `sync --check` fails on a block that is wrong,
   or whose workflow nobody can start with those inputs.
 
+A package's job may take two more kinds: `ran`, a commit this part of the repository ran
+before, by its deployment records, and `yes`, which is sent as true and never asked. With
+`"beside": true` it may start while its workflow has a run going, where the workflow itself
+decides which of the two stands. Going back to an earlier version needs all three.
+
 A job is offered only while its workflow is there, starts on `workflow_dispatch`, and requires
 no input that the job does not name. src/pubrules/jobs.py gives a job's whole shape.
 
