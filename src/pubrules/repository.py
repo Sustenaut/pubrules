@@ -10,7 +10,8 @@ import sys
 from importlib import resources
 from pathlib import Path
 
-import pubbase
+from pubbase.errors import Missing, Refused
+from pubbase.files import json_object
 
 from . import __version__
 from .freshness import pinned_package
@@ -235,10 +236,10 @@ def python_problems(root: Path) -> list[str]:
 
 def read_config(root: Path) -> dict[str, str]:
     try:
-        config = pubbase.json_object(root / CONFIG)
-    except pubbase.Missing:
+        config = json_object(root / CONFIG)
+    except Missing:
         sys.exit(f"pubrules: no {CONFIG} here; run `pubrules init --kind={'|'.join(KINDS)}` first")
-    except pubbase.Refused as error:
+    except Refused as error:
         sys.exit(f"pubrules: {error}")
     if config.get("kind") in RENAMED_KINDS:
         sys.exit(f"pubrules: the kind \"{config['kind']}\" is now \"{RENAMED_KINDS[config['kind']]}\" "
