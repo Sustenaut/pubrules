@@ -16,6 +16,26 @@ Feature: The stages of the whole-wave workflow and its tiers
     And the summary includes "| 2 | pubfleet | 0.13.0 | fix | Sustenaut/pubfleet | `5f3c5f3c5f3c` |"
     And the summary includes "approves the environment `release-wave` on this run, once"
 
+  Scenario: The processes whose merges the wave takes are shown too, with what each may touch
+    Given the wave takes version updates too
+    When the run shows the list
+    Then the stage ends with 0
+    And the summary includes "That covers this list and what is said below and nothing else"
+    And the summary includes "The approval covers version updates between the tiers too: a process that moves pins, once the checks pass."
+    And the summary includes "sustenaut-nightly[bot] merges it"
+    And the summary includes "- locks: `**/*.lock`"
+
+  Scenario Outline: Processes the run wasn't started with, or that can't be read, are not shown for approval
+    Given the wave takes version updates too, but <what>
+    When the run shows the list
+    Then the stage ends with 1
+    And the summary includes "<says>"
+
+    Examples:
+      | what                          | says                                                      |
+      | they may touch one file more  | The engine's list is not the one this run was started for |
+      | nobody says which App merges  | The engine's answer names processes that can't be read    |
+
   Scenario Outline: A list that isn't the run's, or can't be read, is not shown
     Given <engine>
     When the run shows the list
@@ -93,6 +113,22 @@ Feature: The stages of the whole-wave workflow and its tiers
     And the step outputs "go" as "yes" and "tier" as "2"
     And the step outputs "repos" as '["Sustenaut/pubfleet"]'
     And the packages it outputs are pubrel "released" and pubfleet "waiting"
+
+  Scenario: A tier waits while its packages move to the versions just released, and takes them as they are then
+    Given pubrel is "released"
+    And an update of pubfleet is under way for 3 questions, and moves it
+    When a tier begins
+    Then the stage ends with 0
+    And the engine was asked 4 times
+    And the packages it outputs have pubfleet at the commit the update made
+
+  Scenario: An update that never ends stops the tier
+    Given pubrel is "released"
+    And an update of pubfleet is under way for 1000 questions, and moves it
+    When a tier begins
+    Then the stage ends with 1
+    And the step outputs no "go"
+    And the tier waited between 90 and 95 minutes
 
   Scenario: With nothing left the wave is ended
     Given pubrel is "released"
