@@ -471,7 +471,7 @@ def copies_now(repo, name, a, b):
 @when("the floors are applied", target_fixture="applied")
 def floors_applied_for_real(repo):
     before = (repo / "package.json").read_text() if (repo / "package.json").is_file() else ""
-    return {"package.json": before, "left": floors.apply(repo, repo / "floors-in.json")[1]}
+    return {"package.json": before, "left": [x.why for x in floors.apply(repo, repo / "floors-in.json").left]}
 
 
 @then("package.json is as it was")

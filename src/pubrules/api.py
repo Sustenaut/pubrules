@@ -11,10 +11,19 @@ it fails the suite until the fixture is updated and the change recorded.
 
 from . import __version__ as version
 from .conform import run as conform
+from .floors import CAUSES as FLOOR_CAUSES
+from .floors import Below as CopyBelow
+from .floors import Copy as LockedCopy
+from .floors import Left as LeftCopy
+from .floors import Raised as RaisedFloors
+from .floors import apply as raise_floors
+from .floors import below as copies_below
+from .floors import change_npm
 from .floors import copies as locked_copies
 from .floors import fixes_waiting
 from .floors import inside as in_affected_range
 from .floors import key as version_key
+from .floors import newest_fix
 from .floors import problems as floors_problems
 from .freshness import PIN as PUBRULES_LOCK_PIN
 from .freshness import pinned as pinned_pubrules
@@ -62,5 +71,11 @@ __all__ = [
     # Advisory floors: a floors file's problems, a repository's locked copies, a
     # version's sort key, whether one lies in an advisory's affected ranges, and which
     # of an advisory's fixes are too new to take yet.
+    # What raises them: every copy an update alone can move, with the rest by cause; the
+    # copies still below; the newest version one may go to; and a change of an npm
+    # package's package.json, put back when it can't stay.
+    "raise_floors", "copies_below", "newest_fix", "change_npm",
+    # What those answer with, and every cause a copy can be left for.
+    "RaisedFloors", "LeftCopy", "CopyBelow", "LockedCopy", "FLOOR_CAUSES",
     "floors_problems", "locked_copies", "version_key", "in_affected_range", "fixes_waiting",
 ]
