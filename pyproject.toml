@@ -66,6 +66,7 @@ locking = {programs = ["pip", "pubdep"]}
 new = {programs = ["pub", "pubrel"]}
 nightly = {programs = ["uv"]}
 pubdep_names = {programs = ["pubdep"]}
+wave_facts = {programs = ["pubdep"]}
 release_cut = {programs = ["git", "make", "pubrel"]}
 # cache runs what a repository's own configuration gives it; tools asks the binary it
 # installed for its version. Neither reads what a release could change.
