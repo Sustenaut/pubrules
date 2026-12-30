@@ -32,7 +32,9 @@ import json
 import re
 from typing import Any, Callable
 
-import pubbase
+from pubbase.blocks import upgrade as _upgrade
+from pubbase.blocks import version_of as _version_of
+from pubbase.canonical import canonical as _canonical
 
 BLOCK = "variables"
 VERSION = 2
@@ -52,18 +54,18 @@ TRANSFORMS: dict[int, Callable[[dict], dict]] = {1: _v1_to_v2}
 
 def version_of(block: dict) -> Any:
     """A block's version: 1 when it names none."""
-    return pubbase.version_of(block)
+    return _version_of(block)
 
 
 def upgrade(block: dict) -> dict:
     """The block at VERSION, through each version's transformer in turn. A block of a
     version there is no step from comes back as it is, for block_problems to say."""
-    return pubbase.upgrade(block, TRANSFORMS)
+    return _upgrade(block, TRANSFORMS)
 
 
 def canonical(value: Any) -> str:
     """A JSON value as one string, however it was spaced or its keys ordered."""
-    return pubbase.canonical(value)
+    return _canonical(value)
 
 
 def defaults(block: dict) -> dict[str, Any]:

@@ -17,7 +17,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-import pubbase
+from pubbase.env import env_name as _env_name
 
 BLOCK = "github_app"
 OTHERS = "to_github"
@@ -123,7 +123,7 @@ def wrong_value(slot: str | None, value: str) -> str | None:
 
 def env_name(name: str) -> str:
     """The name with-secrets exports a secret under (pubbase's item `env`)."""
-    return pubbase.env_name(name)
+    return _env_name(name)
 
 
 SIGNING_KEYS = "signing_keys"

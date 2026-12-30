@@ -29,6 +29,8 @@ from pathlib import Path
 from . import age
 from .refs import OWNER
 
+# How `aged` begins the reason when npm itself stopped.
+FAILED = "npm failed"
 # Where a lock says a package comes from, when that is a git repository of ours.
 OUR_GIT = re.compile(rf"git\+(?:ssh|https)://(?:git@)?github\.com/{OWNER}/", re.I)
 
@@ -156,7 +158,7 @@ def aged(lock: Path, fixes: Callable[[str, set[str]], set[str]],
     why = ""
     if done.returncode:
         said = [line for line in str(done.stderr or "").splitlines() if line.strip()]
-        why = f"npm failed: {' '.join(said[:2]) or f'exit {done.returncode}'}"
+        why = f"{FAILED}: {' '.join(said[:2]) or f'exit {done.returncode}'}"
     taken = [f"{name} {v}" for name, found in sorted(versions(lock).items())
              for v in sorted(found) if age.waits("npm", name, v, **limits(name))]
     # Asked for by a range, any version of it that waits may be the one npm wanted.
