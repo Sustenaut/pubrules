@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "pubrules pins pubdep 0.4.1, whose record lists the programs each cublet starts, and whose `facts` and `order.waits` say which packages wait for which. A package with a cublets record moves to it at its next `pubrules bump` or nightly, and `pubrules lock` writes its record again. It needs pubint 0.29.4 or later. pubrules' own record names every program its code starts"
+}
