@@ -11,7 +11,8 @@ It moves the pins `pubrules pins` moves (nightly.py), in one commit, but only th
 repositories, and only to these versions. It is less than the nightly on purpose, since one approval
 covers it: no other package of ours moves, no action and no crate or npm package of others is updated,
 and the lock keeps every version it has, except where a new version of ours needs another one. That
-one, and any package new to the lock, waits until it is old enough, as ever (age.py).
+one, and any package new to the lock, waits until it is old enough, as ever (age.py). A version just uploaded
+that the package index doesn't list yet is waited for, for some minutes.
 
 pubrules itself is moved by the pubrules it moves to, and where it does not move, this must be the
 pubrules the repository runs: another one would write its own managed files.
@@ -37,17 +38,20 @@ import json
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from . import __version__, age, nightly, releases
 from .freshness import pinned
-from .locking import locked_versions, normal
+from .locking import LOCK, locked_versions, normal, pip
 from .paths import confined
 
 CANT = 3
 TITLE = "Move to the versions this release wave released"
 SLUG = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+")
 PUBRULES = "pubrules"
+# PyPI's index pages are cached for up to ten minutes, and this runs some two after an upload.
+LOOKS, PAUSE = 33, 15  # eight minutes
 ADDRESS = re.compile(r"^(?P<name>[A-Za-z0-9][A-Za-z0-9_.-]*)(?:\[[^\]\n]*\])?\s*@\s*(?P<url>\S+)", re.M)
 STEP = re.compile(r" (?P<was>\d+\.\d+\.\d+) -> (?P<to>\d+\.\d+\.\d+)$")
 
@@ -100,6 +104,24 @@ def moves(before: dict[tuple[str, str], set[str]], after: dict[tuple[str, str], 
                    for key in before.keys() | after.keys() if before.get(key) != after.get(key)})
 
 
+def listed(root: Path, names: dict[str, str]) -> None:
+    """Waits until pip finds each of these versions that the lock is to move to. PyPI's page of one
+    version is there at once, but the index pip reads may be an older copy for some minutes."""
+    had = locked_versions(root / LOCK)
+    for name, version in names.items():
+        if had.get(normal(name), {version}) == {version}:
+            continue
+        for look in range(LOOKS):
+            if look:
+                time.sleep(PAUSE)
+            asked = subprocess.run([*pip(), "install", "--dry-run", "--ignore-installed", "--no-deps", "--only-binary", ":all:",
+                                    "--quiet", f"{name}=={version}"], check=False, capture_output=True)
+            if asked.returncode == 0:
+                break
+        else:
+            raise Cannot(f"the package index did not list {name} {version} within {(LOOKS - 1) * PAUSE // 60} minutes")
+
+
 def move(root: Path, versions: dict[str, str]) -> dict[str, list[str]]:
     """The pins moved. What moved, the packages of others that moved with them, the rules waived with
     a new pubrules, and the releases that carry no wheel, whose pins by name can't be told."""
@@ -115,6 +137,7 @@ def move(root: Path, versions: dict[str, str]) -> dict[str, list[str]]:
     try:
         # What sync says it wrote goes to stderr: stdout is the JSON alone.
         with nightly.only(versions) as names, contextlib.redirect_stdout(sys.stderr):
+            listed(root, names)
             moved = nightly.pins(root, next((v for slug, v in versions.items() if slug.endswith("/pubrel")), ""), waived=waived)
     except LookupError as e:
         raise Cannot(str(e)) from None

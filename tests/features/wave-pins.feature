@@ -102,6 +102,24 @@ Feature: Between two tiers of a release wave, a repository moves to what the wav
     And stderr mentions "no set of versions was found"
     And nothing was committed
 
+  Scenario: A version the package index lists only after a while is waited for
+    Given PyPI has "pubtestrules" 0.9.1 of "2026-11-01" and 0.9.2 of "2026-12-27"
+    And the requirements "pubtestrules==0.9.1", locked as "pubtestrules==0.9.1"
+    And the package index lists "pubtestrules" 0.9.2 only after 2 pauses
+    When the wave released "o/pubtest" 0.9.2, whose wheel is "pubtestrules", and the pins move
+    Then it succeeds
+    And it moved "tests/requirements.txt: pubtestrules 0.9.1 -> 0.9.2" and nothing outside
+    And it paused 2 times
+
+  Scenario: A version the package index doesn't list in time can't be taken in this wave
+    Given PyPI has "pubtestrules" 0.9.1 of "2026-11-01" and 0.9.2 of "2026-12-27"
+    And the requirements "pubtestrules==0.9.1", locked as "pubtestrules==0.9.1"
+    And the package index lists "pubtestrules" 0.9.2 only after 100 pauses
+    When the wave released "o/pubtest" 0.9.2, whose wheel is "pubtestrules", and the pins move
+    Then the exit code is 3
+    And stderr mentions "the package index did not list pubtestrules 0.9.2 within 8 minutes"
+    And nothing was committed
+
   Scenario: A package new to the lock is the newest old enough, not the one released today
     Given PyPI has "newlib" 1.0 of "2026-11-01" and 1.1 of "2026-12-27"
     And PyPI has "pubtestrules" 0.9.1 of "2026-11-01"
