@@ -28,6 +28,13 @@ def are(declared, expected):
     assert declared == json.loads(expected)
 
 
+@when(parsers.parse("I read the deploy environments of a workflow '{workflow}'"), target_fixture="refused")
+def read_workflow(workflow):
+    with pytest.raises(ValueError) as error:
+        environments.deploy_environments(workflow)
+    return [str(error.value)]
+
+
 @when(parsers.parse("I read the protect block's environments '{block}'"), target_fixture="refused")
 def read_block(block):
     return environments.problems(json.loads(block), True)
@@ -47,6 +54,7 @@ def is_refused(refused, reason):
 
 @given(parsers.re(r'GitHub\'s environment "[^"]+" in "(?P<slug>[^"]+)" .*'))
 @given(parsers.re(r'a token that can\'t read "(?P<slug>[^"]+)"\'s environments$'))
+@given(parsers.re(r'"(?P<slug>[^"]+)"\'s deploy workflow .*'))
 @given(parsers.re(r'"(?P<slug>[^"]+)" (?:has (?:no environments|its release environment|the environments)|is protected),? (?!and GitHub fails).*'))
 def github_has(ctx, slug):
     """As the cassette's answers say."""
