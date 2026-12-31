@@ -38,7 +38,7 @@
     "api": {
       "behaviour": null,
       "contract": null,
-      "implementation": "094c9c0f6a346bbe1c896435013ba2f190e04cd6c36bf7c09c1c9744ad88fc5a",
+      "implementation": "b36d1deac563146f798137cde15cbb0b105d656e7f688d60060e24058c4e2f6c",
       "interface": "57bde0dd1f5c8eb7e223341a3db13e3352832e0e489d0ed9df72bfc3de2e17de",
       "source": "07e53e7ea9fbf9d82a66e8270763afa3d67d7b6d0de34592ccf8f45d225ee83c",
       "tests": [],
@@ -295,7 +295,7 @@
     "cli": {
       "behaviour": "9c97fe21fbe05013a0ed89256a134a1c289be09a7547d029e39a4a814325952d",
       "contract": null,
-      "implementation": "a973f280907507e29d8b119c61e215cb9f114c9940fa3f9aacf762781edb1de7",
+      "implementation": "abe4bd4677d3a7e4f8a24ae0e048edd5a062c25389c236cb666560f938e53d04",
       "interface": "861595dbaad5e30f2e003437f97cfe42f03e63802675930c4d7cf19fc8fcc74d",
       "rules": [
         "cli.moved-commands"
@@ -586,16 +586,16 @@
       ]
     },
     "jobs": {
-      "behaviour": "0e899986d6f75bf86340c44e6ec32d177afd2a8293108b599216f253d2370ee9",
+      "behaviour": "a824f46baaf90f4a4b9fbea64e9308fd4dac17fa87c61a6daf0d14cec3991937",
       "contract": null,
-      "implementation": "85266802835b4e251dcd3ce33e96dad72f64f5b77ca78bfc1153c669f5755c77",
-      "interface": "af91c99cb80a2e1d1afc2f3dfd3d98f079d16641539b76149ce8bddd4345cc99",
+      "implementation": "eaffb7cae176fdd7692175aca53dd152a377f885b044c4d5204016f4ab2a5784",
+      "interface": "f4d9c6ded16891003b922da8029093804fbee331f96928b479eb65cff9ba11dd",
       "rules": [
         "jobs.block",
         "jobs.hooks",
         "jobs.offered"
       ],
-      "source": "6510b6f890008842f583ff9f6d73d7c3745811e437e2b24d23327c87da126db7",
+      "source": "61c05402580e084652c290ea45a95bce5e4c6cd6731d0a35b3a7759d95815218",
       "tests": [],
       "third_party": [
         "pypi:PyYAML"
@@ -662,7 +662,7 @@
     "new": {
       "behaviour": "2050f2233e0369ddb49cde26d83ce908c446559cc9c61c0de36dfe7cfb838fc7",
       "contract": null,
-      "implementation": "aade26ae4f7c7d3a30344fc54bbeac4bb95582c92dce6612e0d0eb8b9e096d89",
+      "implementation": "26260e0487b16de6c880daf5cc1236df42760d29be57d8ed97cd88d27ec6deaf",
       "interface": "f2980bc1979f18ca6cf73e1edcc050e8364c05ae8b05a123cfe41f79cc83b6ca",
       "programs": [
         "git",
@@ -689,7 +689,7 @@
     "nightly": {
       "behaviour": "b6ca4a182b2384efa104f4de13d10d505610785cef5a2a8b3b3fa2c7d3c0db9e",
       "contract": null,
-      "implementation": "83942c6bfef1c28f2fa18f0dbe9a8df3eff6b3b378bf8421f0db1f12e1f45dd0",
+      "implementation": "9b4272ab9e4833fd24a5376e2729d0ab0053a368e2fad675c58e5edcf7e2cb92",
       "interface": "fcc3702f5d2b58c8ba7948e10943789f630bce52d031f704b0614795d2872d94",
       "programs": [
         "cargo",
@@ -964,7 +964,7 @@
     "repository": {
       "behaviour": "0e38e9df207926f8112e37efbe2341f07d92eb019a7cf69300c3d976b57c42bd",
       "contract": null,
-      "implementation": "4c9af2c8d06d6cf0530ba121577089ea0b58696b9f47c9ebc6de4d381c99792a",
+      "implementation": "94878e4d868d9ae07996af56df804379a2c3952cfbf990480154c00a315fab47",
       "interface": "66e8642dd5b5696e336eeb8f0dcce12523f6ffc125bd626b07f1f469817c3f6b",
       "programs": [
         "git"
@@ -1211,7 +1211,7 @@
     "wave_pins": {
       "behaviour": "c20f9ee66e00b4ecb4e8aeeccf911afc1730ab52490d78da02f2a5e0f303b780",
       "contract": null,
-      "implementation": "53c7e32e7b0caa628ee57af8cf8dc2f1f00e9eccad0eda67bebcfc0b904a490d",
+      "implementation": "9a03510fdba60b12aed2db8407b4864f25773d24e1a2205272af6b7c848de5ef",
       "interface": "13e6e01a764115179d7bf13a481695a5119e5b8c7279af6c982d4ef260898c68",
       "rules": [
         "wave_pins.goes-on-as-it-is",
