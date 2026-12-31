@@ -146,6 +146,24 @@ def npm_stands_in(repo, monkeypatch, state, where, version):
     stand_in(monkeypatch, state, act)
 
 
+@given(parsers.parse('the floors file has a second npm floor for "{name}"'))
+def second_npm(floors_path, name):
+    block = json.loads(floors_path.read_text())
+    block["floors"].append({**block["floors"][0], "package": name})
+    floors_path.write_text(json.dumps(block))
+
+
+@given(parsers.parse('npm stands in, moving what is overridden to its fix, but "{name}" to "{version}"'))
+def npm_moves_overridden(repo, monkeypatch, state, name, version):
+    def act(_cwd, _argv):
+        lock = npm_lock(repo)
+        for key in json.loads((repo / "package.json").read_text())["overrides"]:
+            package = key.split("@")[0]
+            lock["packages"][f"node_modules/{package}"] = {"version": version if package == name else "11.0.12"}
+        (repo / "package-lock.json").write_text(json.dumps(lock))
+    stand_in(monkeypatch, state, act)
+
+
 @given(parsers.parse('npm stands in, refusing with "{said}"'))
 def npm_refuses(monkeypatch, state, said):
     state["stderr"] = said

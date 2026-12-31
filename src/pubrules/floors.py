@@ -423,7 +423,8 @@ def raise_npm(root: Path, floors: list[dict], found: list[Below], out: list[str]
 
 def raise_npm_package(root: Path, lock: Path, floors: list[dict], found: list[Below],
                       packages: set[str], out: list[str], left: list[Left]) -> None:
-    """The overrides one npm package needs, in its package.json beside `lock`."""
+    """The overrides one npm package needs, in its package.json beside `lock`. What goes wrong
+    with them together is tried a package at a time, so that one doesn't keep the others."""
     package = root / lock.parent
     manifest = package / "package.json"
     if not manifest.is_file():
@@ -447,6 +448,9 @@ def raise_npm_package(root: Path, lock: Path, floors: list[dict], found: list[Be
     else:
         config.pop("overrides", None)
 
+    saved = {p: p.read_bytes() for p in (root / lock, manifest)}
+    before, had = [c for c in npm_copies(root) if c.lock == lock.as_posix()], served(root / lock)
+
     def install() -> subprocess.CompletedProcess:
         return npm_install(manifest, config, found)
 
@@ -456,7 +460,20 @@ def raise_npm_package(root: Path, lock: Path, floors: list[dict], found: list[Be
         left += [left_for(cause, b, f"its fix can't go in with what is {age.DAYS} days old ({why}): "
                           "take it by hand, or wait") for b in found if not across_major(b)]
         return
-    moved = {c.where: c.version for c in npm_copies(root) if c.lock == lock.as_posix()}
+    after = [c for c in npm_copies(root) if c.lock == lock.as_posix()]
+    held = {b.copy.package for b in found}
+    # What a raised copy brings along may come in a newer major; a held package may not.
+    if wrong := lowered(before, after, {c.package for c in before} - held) + crossed(had, served(root / lock)):
+        for p, data in saved.items():
+            p.write_bytes(data)
+        if len(held) > 1:
+            for name in sorted(held):
+                raise_npm_package(root, lock, floors, [b for b in found if b.copy.package == name], packages, out, left)
+            return
+        left += [left_for(NPM_FAILED, b, f"its override was put back ({'; '.join(wrong)})")
+                 for b in found if not across_major(b)]
+        return
+    moved = {c.where: c.version for c in after}
     for b in found:
         new = moved.get(b.copy.where)
         if new and new != b.copy.version:
@@ -631,13 +648,15 @@ def change_npm(root: Path, lock: str, floors: list[dict], edit: Callable[[dict],
 
 def npm_install(manifest: Path, config: dict, found: list[Below]) -> subprocess.CompletedProcess:
     """Write package.json, and have npm make the lock beside it again, running no script.
-    The copies in `found` leave the lock first, so that npm looks for them again: npm 10
-    keeps a locked copy whatever a new override says, when its name sorts before that of
-    the package that needs it. One whose fix is another major stays: no override moves it."""
+    The copies in `found` go to the lock's end first: npm 10 reads it in order, and gives
+    what a package asks for its override only when the copy comes after that package. npm
+    writes the lock in its own order again. One whose fix is another major stays where it
+    is, since no override moves it."""
     path = manifest.parent / "package-lock.json"
     lock = json.loads(path.read_text(encoding="utf-8"))
     for where in [b.copy.where for b in found if not across_major(b)]:
-        lock["packages"] = {k: v for k, v in lock["packages"].items() if not f"{k}/".startswith(f"{where}/")}
+        for place in [k for k in lock["packages"] if f"{k}/".startswith(f"{where}/")]:
+            lock["packages"][place] = lock["packages"].pop(place)
     path.write_text(json.dumps(lock, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     manifest.write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return run(manifest.parent, "npm", "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund")
