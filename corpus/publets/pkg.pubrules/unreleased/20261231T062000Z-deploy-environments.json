@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "`pubrules protect` keeps the environment a service deploys in (`server`, or the one its deploy workflow gives k8s-deploy.yml) to `main`, as it does for the environments packages are published from"
-}
