@@ -26,6 +26,7 @@ venv: ## Hash-locked environment, with this checkout installed editable
 	for attempt in 1 2 3; do .venv/bin/pip install --quiet --require-hashes -r tests/requirements.lock && break; \
 	  [ "$$attempt" = 3 ] && exit 1; sleep 15; done
 	.venv/bin/pip install --quiet --no-deps -e .
+	.venv/bin/pubrules derived --write --built  # cublets.json and standard.json: made here, never committed
 
 # Made on first use, so `make protect` needs nothing run before it.
 .venv/bin/pubrules:
