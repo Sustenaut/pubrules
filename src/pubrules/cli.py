@@ -18,6 +18,7 @@
     pubrules crates [--report FILE]
     pubrules record [--category CATEGORY] TEXT
     pubrules nightly --pubrel V --body FILE
+    pubrules wave-pins --versions FILE --body FILE
     pubrules floors check [FILE] | apply FILE
     pubrules protect [--check] [--repos FILE | --require CHECK...] [REPO...]
 
@@ -265,6 +266,10 @@ def main(argv: list[str] | None = None) -> int:
                             help="commit the pins, the actions, then the audited crate updates, and write the PR body")
     p.add_argument("--pubrel", required=True)
     p.add_argument("--body", required=True, type=Path)
+    p = commands.add_parser("wave-pins",
+                            help="commit the pins of what a release wave has just released, and nothing else")
+    p.add_argument("--versions", required=True, type=Path, help='those versions, as JSON: {"owner/name": "1.2.3"}')
+    p.add_argument("--body", required=True, type=Path, help="where to write the pull request's body")
     commands.add_parser("bump",
                         help="move this repository to this pubrules: managed files, lock, workflow pins")
     commands.add_parser("conform",
@@ -394,6 +399,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "nightly":
         from .nightly import nightly
         return nightly(root, args.pubrel, args.body)
+    if args.command == "wave-pins":
+        from .wave_pins import run as wave_pins  # noqa: PLC0415
+        return wave_pins(root, args.versions, args.body)
     if args.command == "bump":
         from .repository import bump
         return bump(root)
