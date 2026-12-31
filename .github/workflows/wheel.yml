@@ -77,9 +77,17 @@ jobs:
             [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && echo "upload=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          # The files builds make (pubrules derived), in the locked environment, so the
+          # wheel carries what the tag's code and pins give.
+          python -m venv .venv
+          tests/install-lock .venv/bin/pip
+          [ -x .venv/bin/pubrules ] || .venv/bin/pip install --quiet --no-deps -e .  # pubrules' own lock has no pubrules
+          .venv/bin/pubrules derived --write --built
           # The tag's commit, in the wheel (src/pubrules/release-commit).
           git rev-parse HEAD > src/pubrules/release-commit
           python -m pip wheel --quiet --no-deps . -w dist
+          unzip -l "dist/$wheel" pubrules/cublets.json >/dev/null || { echo "$wheel lacks pubrules/cublets.json: name it in the package's data"; exit 1; }
+          unzip -l "dist/$wheel" pubrules/standard.json >/dev/null || { echo "$wheel lacks pubrules/standard.json: name it in the package's data"; exit 1; }
           unzip -p "dist/$wheel" pubrules/release-commit | grep -qx "$(git rev-parse HEAD)"
           gh release upload "$TAG" "dist/$wheel"
           echo "upload=true" >> "$GITHUB_OUTPUT"

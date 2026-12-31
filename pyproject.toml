@@ -73,6 +73,6 @@ release_cut = {programs = ["git", "make", "pubrel"]}
 cache = {programs = []}
 tools = {programs = []}
 
-# Committed, but made from the code: an edit to them alone runs no test.
+# Made from the code by CI and the package build: a change to them alone runs no test.
 [tool.pubtest]
 derived = ["src/pubrules/cublets.json"]

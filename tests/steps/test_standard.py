@@ -112,7 +112,7 @@ def generated():
     return standard.generate(SOURCE)
 
 
-@then("it is the committed standard.json")
+@then("it is the standard.json pubrules ships")
 def committed(generated):
     assert generated == (SOURCE / standard.GENERATED).read_text(), "run `make standard`"
 

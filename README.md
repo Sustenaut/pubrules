@@ -1496,8 +1496,9 @@ own (pubdep's `cublets --check` does for the cublets record).
   commit carries one), `make venv` makes them (`derived --write --built`), and wheel.yml
   makes them in the locked environment before it builds the wheel and fails a wheel that
   lacks one under `src/`.
-- `"built": true` waits for pubrel to record each built file's SHA-256 in the release it
-  signs: until then a package whose dependents update on item hashes keeps its tracked copy.
+- pubrules' own two files are built. `"built": true` waits elsewhere for pubrel to record each
+  built file's SHA-256 in the release it signs: until then a package whose dependents update on
+  item hashes keeps its tracked copy.
 
 ## Jobs
 
