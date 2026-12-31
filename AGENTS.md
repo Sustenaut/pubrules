@@ -21,6 +21,8 @@ README. The standard behind these rules is pubrules' README:
   changes code carries the cublets record it makes: run `make cublets`
   (`pubdep cublets --write`) and commit cublets.json. The functional job's
   `pubdep cublets --check` fails a stale one.
+  Where git ignores cublets.json, CI and the package build make it: commit
+  nothing.
 
 ## Branches: tidy before the push
 
