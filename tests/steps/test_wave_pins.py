@@ -44,6 +44,26 @@ def requirements(repo, asked, locked):
     (repo / "tests/requirements.lock").write_text("".join(f"{word}\n" for word in words(locked)))
 
 
+@given(parsers.parse('the package index lists "{name}" {version} only after {count:d} pauses'), target_fixture="pauses")
+def listed_later(tmp_path, monkeypatch, name, version, count):
+    wheel = tmp_path / "links" / f"{name}-{version}-py3-none-any.whl"
+    aside, pauses = wheel.rename(tmp_path / wheel.name), []
+    monkeypatch.setattr(wave_pins, "PAUSES", 4)
+    monkeypatch.setattr(wave_pins, "PAUSE", 120)
+
+    def sleep(seconds):
+        pauses.append(seconds)
+        if len(pauses) == count:
+            aside.rename(wheel)
+    monkeypatch.setattr(wave_pins.time, "sleep", sleep)
+    return pauses
+
+
+@then(parsers.parse("it paused {count:d} times"))
+def paused(pauses, count):
+    assert len(pauses) == count
+
+
 @given(parsers.parse("a lock that pins pubrules {version}"))
 def lock_pins_pubrules(repo, version):
     (repo / "tests").mkdir(exist_ok=True)

@@ -14,9 +14,10 @@ The files pubrules knows (`files`):
 - each file pubrules.json's `derived` block names, `{"path": ..., "write": [...]}`, with an
   optional `"check": [...]` that also holds it to rules of its own.
 
-`"derived": {"built": true}` makes them built rather than committed. It stays off until
-pubrel records each built file's SHA-256 in the release it signs (the design's point 4):
-a package whose dependents update on item hashes may not drop its tracked copy before then.
+`"derived": {"built": true}` makes them built rather than committed, as pubrules' own two
+are. Elsewhere it waits for pubrel to record each built file's SHA-256 in the release it signs
+(the design's point 4): until then a package whose dependents update on item hashes keeps its
+tracked copy.
 
 `pubrules derived --write` makes every file (`--built`: only the built ones, as `make venv`
 and wheel.yml do); `--check` makes them, then fails where a committed one changed (its bytes before and after), a check

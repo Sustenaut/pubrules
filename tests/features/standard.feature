@@ -10,7 +10,7 @@ Feature: The required checks come from the standard
 
   Scenario: standard.json is current with the standard's tags
     When standard.json is generated from the standard
-    Then it is the committed standard.json
+    Then it is the standard.json pubrules ships
 
   Scenario: Every checked rule in the standard has an ID
     When I read the standard

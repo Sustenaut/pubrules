@@ -14,7 +14,7 @@ coverage==7.16.2
 # Tier 0: confined paths, canonical JSON and versioned blocks (pubrules depends on it).
 pubbase==0.3.0
 # The steps and plugin the suite runs with, as every suite gets them.
-pubtestrules==0.9.2
+pubtestrules==0.9.3
 # pubdep, which the functional job runs as `pubdep cublets --check` on pubrules'
 # own cublets record, as it does in every package with a [tool.pubdep] table
 # except pubdep itself.

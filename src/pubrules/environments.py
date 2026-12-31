@@ -9,9 +9,12 @@ repository needs follows from blocks it has:
     wheel.pypi: true         pypi, from main and the release tags
     ci.release.label: true   release-PACKAGE for each package of release.json, from main, once a
                              member of package-release-squad approves; and the label release-PACKAGE
+    deploy.workflow          server, from main, where that workflow calls pubdeploy's k8s-deploy.yml;
+                             another name where the call's `environment` gives one
 
 crates.yml and wheel.yml run on a release's tag, or on main by hand, where they build from the
-tag. The rest is in the protect block, and an entry there takes the place of the one derived:
+tag. A deploy block alone says nothing of an environment, so the workflow it names is read; one that
+can't be read is said, and then nothing is derived from it. The rest is in the protect block, and an entry there takes the place of the one derived:
 
     "environments": {"release-wave": {"branches": ["main"], "tags": [],
                                       "reviewers": ["package-release-squad"], "admins_bypass": false}}
@@ -34,12 +37,15 @@ from __future__ import annotations
 import base64
 import json
 import re
+from collections.abc import Callable, Sequence
 from typing import Any
 from urllib.parse import quote
 
 from integrations.calls import Caller, Unavailable
 from integrations.clients.gh import GhRefused, gh_api
 
+DEPLOYS = re.compile(r"/pubdeploy/\.github/workflows/k8s-deploy\.yml@")  # the call that deploys
+SERVER = "server"  # the environment it runs in, unless its caller names one
 SQUAD = "package-release-squad"  # the team that approves releases
 KEYS = {"branches", "tags", "reviewers", "admins_bypass"}
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
@@ -116,14 +122,17 @@ def labelled(config: dict[str, Any]) -> bool:
     return _on(config, "ci", "release", "label")
 
 
-def wanted(config: dict[str, Any], released: list[str]) -> dict[str, dict[str, Any]]:
+def wanted(config: dict[str, Any], released: list[str],
+           deploys: Sequence[str] = ()) -> dict[str, dict[str, Any]]:
     """Each environment a sound pubrules.json says the repository has, with the packages its
-    labels release (`released`)."""
+    labels release (`released`) and the environments its deploy workflow runs in (`deploys`)."""
     out: dict[str, dict[str, Any]] = {}
     if _on(config, "crates", "crates_io"):
         out["crates-io"] = UPLOADS
     if _on(config, "wheel", "pypi"):
         out["pypi"] = UPLOADS
+    for name in deploys:
+        out[name] = {"branches": ["main"], "tags": [], "reviewers": []}
     for package in released:
         out[RELEASE + package] = {"branches": ["main"], "tags": [], "reviewers": [SQUAD]}
     own = given(config.get("protect"))
@@ -140,6 +149,37 @@ def released(caller: Caller, repo: str) -> list[str]:
         return packages(json.loads(base64.b64decode(found["content"])))
     except (AttributeError, KeyError, TypeError, ValueError) as e:
         raise ValueError(f"its release.json can't be read ({e})") from e
+
+
+def deploy_environments(text: str) -> list[str]:
+    """The environments the calls of pubdeploy's k8s-deploy.yml in a workflow deploy in."""
+    import yaml  # noqa: PLC0415
+    try:
+        jobs = list(yaml.safe_load(text)["jobs"].values())
+        calls = [job for job in jobs if DEPLOYS.search(str(job.get("uses", "")))]
+        names = {str((job.get("with") or {}).get("environment") or SERVER) for job in calls}
+    except (AttributeError, KeyError, TypeError, yaml.YAMLError) as e:
+        raise ValueError(f"it is no workflow ({type(e).__name__})") from e
+    if unknown := sorted(name for name in names if "${{" in name):
+        raise ValueError(f"only its run knows the environment {', '.join(unknown)}")
+    return sorted(names)
+
+
+def deployed(caller: Caller, repo: str, config: dict[str, Any]) -> list[str]:
+    """The environments the workflow of `repo`'s deploy block, on its default branch, deploys in."""
+    block = config.get("deploy")
+    workflow = block.get("workflow") if isinstance(block, dict) else None
+    if not isinstance(workflow, str):
+        return []
+    try:
+        found = gh_api(caller, "GET", f"repos/{repo}/contents/.github/workflows/{quote(workflow, safe='')}",
+                       operation="repo-read") or {}
+        return deploy_environments(base64.b64decode(found["content"]).decode())
+    except GhRefused as e:
+        why: object = e.detail
+    except (KeyError, TypeError, ValueError) as e:
+        why = e
+    raise ValueError(f"the environment it deploys in is not known, as its {workflow} can't be read: {why}")
 
 
 def _refs(want: dict[str, Any]) -> set[Ref]:
@@ -331,12 +371,19 @@ def bring(caller: Caller, repo: str, config: dict[str, Any], write: bool,
     found: list[str] = []
     lines: list[str] = []
     bad = False
-    if labelled(config):
-        def read() -> tuple[list[str], bool]:
-            found.extend(released(caller, repo))
+    deploys: list[str] = []
+
+    def read(into: list[str], names: Callable[[], list[str]]) -> None:
+        nonlocal lines, bad
+        def step() -> tuple[list[str], bool]:
+            into.extend(names())
             return [], False
-        lines, bad = _attempt(read, repo)
-    want = wanted(config, found)
+        more, wrong = _attempt(step, repo)
+        lines, bad = lines + more, bad or wrong
+    if labelled(config):
+        read(found, lambda: released(caller, repo))
+    read(deploys, lambda: deployed(caller, repo, config))
+    want = wanted(config, found, deploys)
     if not want and not config.get("deploy"):
         return lines, bad
     keep = keep and bool(want)

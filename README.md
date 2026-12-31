@@ -1181,6 +1181,12 @@ Most follow from blocks `pubrules.json` has:
 | `"crates": {"crates_io": true}` | `crates-io` | branch `main`, tags `v*` | nobody | |
 | `"wheel": {"pypi": true}` | `pypi` | branch `main`, tags `v*` | nobody | |
 | `"ci": {"release": {"label": true}}` | `release-PACKAGE`, for each package of release.json | branch `main` | the team `package-release-squad` | `release-PACKAGE` |
+| `deploy`, where its `workflow` calls pubdeploy's k8s-deploy.yml | `server`, or the call's `environment` | branch `main` | nobody | |
+
+The deploy workflow is read on the default branch. One that can't be read, or whose environment
+only its run knows, is said and fails the report, and nothing is derived from it.
+GitHub then refuses a deploy started by hand from another branch, without saying that this rule
+is why; start it from `main`, or give `server` an entry of its own in the protect block.
 
 The protect block declares any other, and an entry there takes the place of the derived one:
 
@@ -1496,8 +1502,9 @@ own (pubdep's `cublets --check` does for the cublets record).
   commit carries one), `make venv` makes them (`derived --write --built`), and wheel.yml
   makes them in the locked environment before it builds the wheel and fails a wheel that
   lacks one under `src/`.
-- `"built": true` waits for pubrel to record each built file's SHA-256 in the release it
-  signs: until then a package whose dependents update on item hashes keeps its tracked copy.
+- pubrules' own two files are built. `"built": true` waits elsewhere for pubrel to record each
+  built file's SHA-256 in the release it signs: until then a package whose dependents update on
+  item hashes keeps its tracked copy.
 
 ## Jobs
 

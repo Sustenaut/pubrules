@@ -111,6 +111,7 @@ def render(given: dict[str, Any], built: list[str] | None = None) -> str:
                  "          # wheel carries what the tag's code and pins give.\n"
                  "          python -m venv .venv\n"
                  "          tests/install-lock .venv/bin/pip\n"
+                 "          [ -x .venv/bin/pubrules ] || .venv/bin/pip install --quiet --no-deps -e .  # pubrules' own lock has no pubrules\n"
                  "          .venv/bin/pubrules derived --write --built\n")
         verify = "".join(
             f"          unzip -l \"dist/$wheel\" {path.removeprefix('src/')} >/dev/null"

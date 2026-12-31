@@ -23,3 +23,7 @@ coverage/
 /models/node_modules/
 /models/.quint/
 _apalache-out/
+
+# Made by builds and CI (pubrules derived), never committed.
+/src/pubrules/cublets.json
+/src/pubrules/standard.json

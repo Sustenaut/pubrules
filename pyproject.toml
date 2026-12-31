@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pubrules"
-version = "0.83.0"
+version = "0.85.0"
 description = "The setup every package shares: managed files, reusable CI, the Rust crate standard and the Gherkin rule."
 readme = "README.md"
 license = "Apache-2.0"
@@ -73,6 +73,6 @@ release_cut = {programs = ["git", "make", "pubrel"]}
 cache = {programs = []}
 tools = {programs = []}
 
-# Committed, but made from the code: an edit to them alone runs no test.
+# Made from the code by CI and the package build: a change to them alone runs no test.
 [tool.pubtest]
 derived = ["src/pubrules/cublets.json"]
