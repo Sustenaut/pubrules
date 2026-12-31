@@ -1,4 +1,4 @@
-# Managed by pubrules 0.69.0: `pubrules sync` rewrites this file, and
+# Managed by pubrules 0.83.0: `pubrules sync` rewrites this file, and
 # `pubrules sync --check` fails when it differs. Include it from the Makefile,
 # and set the variables below there, before the include; targets of your own
 # go there too. It is the same in every Python package, so a rule set here
@@ -17,7 +17,7 @@ FUNCTIONAL_ENV ?=
 # What venv installs editable, with no dependencies: the checkout, or nothing.
 EDITABLE ?= .
 
-.PHONY: help venv functional lint fmt lock items sync-check wheel clean
+.PHONY: help venv functional links rules retest lint fmt lock cublets sync-check wheel clean
 
 help: ## Available targets
 	@grep -hE '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk -F':.*?## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -36,6 +36,22 @@ functional: ## The Gherkin suite on every core, with its coverage in coverage/co
 	COVERAGE_FILE=coverage/.coverage .venv/bin/coverage combine -q
 	COVERAGE_FILE=coverage/.coverage .venv/bin/coverage xml -q
 
+# Which tests run which code (pubtest's README, "Links"): the suite again, each
+# test noted by the line it runs. The core is the one that tells each test's
+# lines apart, on every Python. It needs pubtestrules 0.8.9,
+# and `rules`, for a package with a [tool.pubdep] table, a pubdep later than 0.1.0.
+links: ## Run the suite and link each function to the tests that ran it
+	$(MAKE) functional PYTEST_ARGS="$(PYTEST_ARGS) -p pubtest.trace" COVERAGE_CORE=ctrace
+	.venv/bin/pubtest links
+
+rules: links ## Fail unless each rule with an id (pubdep's README, "Rules") has scenarios that run its item
+	.venv/bin/pubdep rules --check
+
+retest: ## Run the tests of what changed since `make links`
+	.venv/bin/pubtest tests
+	.venv/bin/pubtest tests --args > coverage/tests.args
+	if [ -s coverage/tests.args ]; then cd tests && $(FUNCTIONAL_ENV) ../.venv/bin/python -m pytest -q $(PYTEST_ARGS) @../coverage/tests.args; fi
+
 # Ruff, with the rules of pubrules-ruff.toml, which pyproject.toml extends:
 # what the lint job runs where the ci block gives "lint": "make lint".
 lint: ## Ruff's lint and format checks, as CI runs them
@@ -49,11 +65,11 @@ fmt: ## Format the code, and apply Ruff's safe fixes
 lock: ## Pin tests/requirements.txt, with hashes, in tests/requirements.lock
 	./pubrules lock
 
-# Where pyproject.toml has a [tool.pubdep] table: the items record, which the
-# functional job checks with `pubdep items --check`. `pubrules lock` writes it
-# again too, since an item's id hashes the versions of what it imports.
-items: ## Write the items record again (pubdep), after a code change
-	.venv/bin/pubdep items --write
+# Where pyproject.toml has a [tool.pubdep] table: the cublets record, which the
+# functional job checks with `pubdep cublets --check`. `pubrules lock` writes it
+# again too, since a cublet's id hashes the versions of what it imports.
+cublets: ## Write the cublets record again (pubdep), after a code change
+	.venv/bin/pubdep cublets --write
 
 sync-check: ## Fail if pubrules' managed files differ from the pinned version's
 	./pubrules sync --check

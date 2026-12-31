@@ -88,8 +88,8 @@ jobs:
   release:
     needs: [ci, cache-action]
     if: ${{ !cancelled() && needs.ci.result == 'success' && needs.cache-action.result == 'success' }}
-    uses: Sustenaut/pubrel/.github/workflows/release.yml@5023fba27ac2488163261149493a19007d32ff36 # v0.11.3
-    with: { pubrel-version: v0.11.3 }
+    uses: Sustenaut/pubrel/.github/workflows/release.yml@b7f64fc24c1166784da03a035355ca91f12c64f7 # v0.11.4
+    with: { pubrel-version: v0.11.4 }
     # The release app's token tags the release: the tag ruleset lets only
     # it through.
     secrets: { RELEASE_APP_CLIENT_ID: '${{ secrets.RELEASE_APP_CLIENT_ID || vars.RELEASE_APP_CLIENT_ID }}', RELEASE_APP_KEY: '${{ secrets.RELEASE_APP_KEY }}' }
@@ -105,7 +105,7 @@ jobs:
   label-release:
     needs: [ci, release]
     if: ${{ !cancelled() && needs.ci.result == 'success' && needs.release.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-    uses: Sustenaut/pubrules/.github/workflows/release.yml@v0.79.0
+    uses: Sustenaut/pubrules/.github/workflows/release.yml@v0.83.0
     permissions:
       contents: read
       id-token: write
