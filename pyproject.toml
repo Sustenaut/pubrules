@@ -66,12 +66,17 @@ locking = {programs = ["pip", "pubdep"]}
 new = {programs = ["pub", "pubrel"]}
 nightly = {programs = ["uv"]}
 pubdep_names = {programs = ["pubdep"]}
-wave_facts = {programs = ["pubdep"]}
+wave_facts = {programs = ["pubdep"], data = ["src/pubrules/wave-facts.lock"]}
 release_cut = {programs = ["git", "make", "pubrel"]}
+# The files a cublet reads count as its code (`data`): a changed template changes what
+# `repository` writes. standard.json is built, so the standard it is made from counts.
+protect = {data = ["src/pubrules/ruleset.json", "src/pubrules/tag-ruleset.json"]}
+repository = {data = ["src/pubrules/templates/**/*"]}
+standard = {data = ["plugins/rust-crate-quality/rust-crate-standard.md"]}
 # cache runs what a repository's own configuration gives it; tools asks the binary it
 # installed for its version. Neither reads what a release could change.
 cache = {programs = []}
-tools = {programs = []}
+tools = {programs = [], data = ["src/pubrules/tools.json"]}
 
 # Made from the code by CI and the package build: a change to them alone runs no test.
 [tool.pubtest]

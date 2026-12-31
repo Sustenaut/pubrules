@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "`pubrules sync` pins pubdep 0.4.2 where a repository keeps a cublets record: it counts the data files a cublet reads. pubrules' own record now counts its templates, rulesets, tool pins and the crate standard, so a change in one is a change of the code that reads it"
+}
