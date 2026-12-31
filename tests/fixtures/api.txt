@@ -20,7 +20,7 @@ RELEASE_PIN: pattern '(?P<owner>[A-Za-z0-9][A-Za-z0-9-]*)/(?P<path>pubrel/\\.git
 RaisedFloors: class(object) __init__(self, moved: 'list[str]' = <factory>, left: 'list[Left]' = <factory>, floors: 'list[dict]' = <factory>, waiting: 'list[str]' = <factory>) -> None
 VARIABLES_BLOCK: constant 'variables'
 VERSION: constant '(?P<version>[0-9][^\\s\'\\"]*)'
-change_npm: function(root: 'Path', lock: 'str', floors: 'list[dict]', edit: 'Callable[[dict], None]') -> 'str'
+change_npm: function(root: 'Path', lock: 'str', floors: 'list[dict]', edit: 'Callable[[dict], None]', majors: 'Collection[str]' = ()) -> 'str'
 confined: function(path: 'Path | str', what: 'str', also: 'tuple[Path, ...]' = ()) -> 'Path'
 conform: function(root: 'Path', config: 'dict') -> 'tuple[list[str], list[str]]'
 copies_below: function(root: 'Path', floors: 'list[dict]') -> 'list[Below]'

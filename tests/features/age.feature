@@ -276,6 +276,20 @@ Feature: A third-party release waits before a repository takes it
       | 5 hours | left for later   | pypi      | 2026-12-27T07:00:00 |       |
       | 7 hours | copied in        | crates    | 2026-12-27T05:00:00 | demo  |
 
+  Scenario Outline: npm raises a locked copy that sorts <order> the package that needs it
+    Given an npm registry with "<needs>" 1.0.0 of "2026-11-01"
+    And every version of "<needs>" there needs "demo"
+    And an npm registry with "demo" 1.0.0 of "2026-11-01" and 1.1.0 of "2026-11-02"
+    And an npm lock of "<needs>" 1.0.0, "demo" 1.0.0
+    And a floors file whose advisory gives the "npm" package "demo" 1.1.0 as fixed
+    When the floors are applied
+    Then the npm lock has "demo" at 1.1.0 and "<needs>" at 1.0.0
+
+    Examples:
+      | order  | needs |
+      | after  | app   |
+      | before | zeta  |
+
   Scenario: A fix npm can't install without a version that waits is left for a person
     Given an npm registry with "app" 1.0.0 of "2026-11-01"
     And every version of "app" there needs "demo"

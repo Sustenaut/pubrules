@@ -289,6 +289,26 @@ Feature: Advisory floors
     When package.json's override of "minimatch@^3" is changed to "9.0.9"
     Then the change is put back: "glob would get minimatch 9.0.9, another major than 3.1.5"
 
+  Scenario: A newer version of the package that needs it may bring a new major, where the tool says so
+    Given the npm lock has "glob" "7.2.3" at "node_modules/glob", which needs "minimatch"
+    And the npm lock has "minimatch" "10.2.0" at "node_modules/minimatch"
+    And npm stands in, moving "node_modules/glob" to "7.3.0" and "node_modules/minimatch" to "11.0.12"
+    When package.json's "glob" is raised to "^7.3.0", which may bring a new major of "minimatch"
+    Then the change stays
+
+  Scenario Outline: A new major the tool allows is still put back when <case>
+    Given the npm lock has "glob" "7.2.3" at "node_modules/glob", which needs "minimatch"
+    And the npm lock has "minimatch" "10.2.0" at "node_modules/minimatch"
+    And npm stands in, moving "node_modules/glob" to "<glob>" and "node_modules/minimatch" to "<minimatch>"
+    When package.json's "glob" is raised to "^7.3.0", which may bring a new major of "<allowed>"
+    Then the change is put back: "<why>"
+
+    Examples:
+      | case                             | glob  | minimatch | allowed   | why                                                          |
+      | what needs it stays as it was    | 7.2.3 | 11.0.12   | minimatch | glob would get minimatch 11.0.12, another major than 10.2.0  |
+      | it is an older major             | 7.3.0 | 9.0.9     | minimatch | minimatch 9.0.9 is of a major the lock had no copy of        |
+      | it was allowed for another       | 7.3.0 | 11.0.12   | glob      | minimatch 11.0.12 is of a major the lock had no copy of      |
+
   Scenario: apply needs the floors file
     When I run pubrules "floors" "apply"
     Then it fails

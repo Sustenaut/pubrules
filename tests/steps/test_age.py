@@ -257,7 +257,8 @@ def lock_npm(repo, registry, copies):
     """A lock npm would make of these copies, of which package.json needs the first."""
     npm_locked(repo, *next(iter(copies.items())))
     lock = json.loads((repo / "package-lock.json").read_text())
-    for name, version in copies.items():
+    for name, version in sorted(copies.items()):
+        lock["packages"].pop(f"node_modules/{name}", None)  # in npm's order, which npm 10 minds
         said = {k: v for k, v in manifest_of(registry["packages"][name], name, version).items() if v and k != "name"}
         lock["packages"][f"node_modules/{name}"] = said
     (repo / "package-lock.json").write_text(json.dumps(lock))

@@ -45,7 +45,7 @@ import re
 import subprocess
 import sys
 import tomllib
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -448,7 +448,7 @@ def raise_npm_package(root: Path, lock: Path, floors: list[dict], found: list[Be
         config.pop("overrides", None)
 
     def install() -> subprocess.CompletedProcess:
-        return npm_install(manifest, config)
+        return npm_install(manifest, config, found)
 
     if why := aged(root / lock, lambda name, has: fixes(floors, "npm", name, has), install):
         # ETARGET: npm found no version, since the one it wanted waits.
@@ -577,9 +577,10 @@ def crossed(before: dict[tuple[str, str, str], str], after: dict[tuple[str, str,
                    and major_of(after[key_]) != major_of(was)})
 
 
-def lowered(before: list[Copy], after: list[Copy]) -> list[str]:
+def lowered(before: list[Copy], after: list[Copy], majors: Collection[str] = ()) -> list[str]:
     """What a change to an npm lock did that no repair may: a package moved lower,
-    or to a major the lock did not have of it. A package that is new is neither."""
+    or to a major the lock did not have of it, unless it is one of `majors` and the
+    major is a newer one. A package that is new is neither."""
     had: dict[str, set[str]] = {}
     for c in before:
         had.setdefault(c.package, set()).add(c.version)
@@ -588,7 +589,8 @@ def lowered(before: list[Copy], after: list[Copy]) -> list[str]:
     for c in after:
         same = [v for v in had.get(c.package, ()) if major_of(v) == major_of(c.version)]
         old = was.get(c.where)
-        if c.package in had and not same:
+        if c.package in had and not same \
+                and not (c.package in majors and key(c.version) > max(map(key, had[c.package]))):
             out.append(f"{c.package} {c.version} is of a major the lock had no copy of")
         elif same and c.version not in same and all(key(v) > key(c.version) for v in same):
             out.append(f"{c.package} {c.version} is lower than it was")
@@ -598,11 +600,14 @@ def lowered(before: list[Copy], after: list[Copy]) -> list[str]:
     return sorted(set(out))
 
 
-def change_npm(root: Path, lock: str, floors: list[dict], edit: Callable[[dict], None]) -> str:
+def change_npm(root: Path, lock: str, floors: list[dict], edit: Callable[[dict], None],
+               majors: Collection[str] = ()) -> str:
     """Let `edit` change the package.json beside `lock`, and have npm make the lock
     again from it, with no version that waits. Why it could not stay, with both
     files put back as they were; empty when it stays, which doesn't say that a copy
-    moved: `below` does."""
+    moved: `below` does. A package in `majors` may come in a newer major than the lock
+    had, as it does with a newer version of the package that needs it; one that needs it
+    and stays as it was still gets no other major."""
     path = root / lock
     manifest = path.parent / "package.json"
     saved = {p: p.read_bytes() for p in (path, manifest)}
@@ -610,20 +615,30 @@ def change_npm(root: Path, lock: str, floors: list[dict], edit: Callable[[dict],
     config = json.loads(saved[manifest])
     edit(config)
 
+    found = [b for b in below(root, floors) if b.copy.lock == lock]
+
     def install() -> subprocess.CompletedProcess:
-        return npm_install(manifest, config)
+        return npm_install(manifest, config, found)
 
     if why := aged(path, lambda name, has: fixes(floors, "npm", name, has), install):
         return why
-    if wrong := lowered(before, [c for c in npm_copies(root) if c.lock == lock]) + crossed(had, served(path)):
+    if wrong := lowered(before, [c for c in npm_copies(root) if c.lock == lock], majors) + crossed(had, served(path)):
         for p, data in saved.items():
             p.write_bytes(data)
         return "; ".join(wrong)
     return ""
 
 
-def npm_install(manifest: Path, config: dict) -> subprocess.CompletedProcess:
-    """Write package.json, and have npm make the lock beside it again, running no script."""
+def npm_install(manifest: Path, config: dict, found: list[Below]) -> subprocess.CompletedProcess:
+    """Write package.json, and have npm make the lock beside it again, running no script.
+    The copies in `found` leave the lock first, so that npm looks for them again: npm 10
+    keeps a locked copy whatever a new override says, when its name sorts before that of
+    the package that needs it. One whose fix is another major stays: no override moves it."""
+    path = manifest.parent / "package-lock.json"
+    lock = json.loads(path.read_text(encoding="utf-8"))
+    for where in [b.copy.where for b in found if not across_major(b)]:
+        lock["packages"] = {k: v for k, v in lock["packages"].items() if not f"{k}/".startswith(f"{where}/")}
+    path.write_text(json.dumps(lock, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     manifest.write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return run(manifest.parent, "npm", "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund")
 
