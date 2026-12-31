@@ -18,4 +18,4 @@ pubtestrules==0.9.3
 # pubdep, which the functional job runs as `pubdep cublets --check` on pubrules'
 # own cublets record, as it does in every package with a [tool.pubdep] table
 # except pubdep itself.
-pubdep==0.4.1
+pubdep==0.4.2
