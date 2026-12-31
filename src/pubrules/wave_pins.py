@@ -51,7 +51,7 @@ TITLE = "Move to the versions this release wave released"
 SLUG = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+")
 PUBRULES = "pubrules"
 # PyPI's index pages are cached for up to ten minutes, and this runs some two after an upload.
-LOOKS, PAUSE = 33, 15  # eight minutes
+PAUSES, PAUSE = 32, 15  # eight minutes, for all packages together
 ADDRESS = re.compile(r"^(?P<name>[A-Za-z0-9][A-Za-z0-9_.-]*)(?:\[[^\]\n]*\])?\s*@\s*(?P<url>\S+)", re.M)
 STEP = re.compile(r" (?P<was>\d+\.\d+\.\d+) -> (?P<to>\d+\.\d+\.\d+)$")
 
@@ -108,18 +108,18 @@ def listed(root: Path, names: dict[str, str]) -> None:
     """Waits until pip finds each of these versions that the lock is to move to. PyPI's page of one
     version is there at once, but the index pip reads may be an older copy for some minutes."""
     had = locked_versions(root / LOCK)
+    paused = 0
     for name, version in names.items():
         if had.get(normal(name), {version}) == {version}:
             continue
-        for look in range(LOOKS):
-            if look:
-                time.sleep(PAUSE)
-            asked = subprocess.run([*pip(), "install", "--dry-run", "--ignore-installed", "--no-deps", "--only-binary", ":all:",
-                                    "--quiet", f"{name}=={version}"], check=False, capture_output=True)
-            if asked.returncode == 0:
-                break
-        else:
-            raise Cannot(f"the package index did not list {name} {version} within {(LOOKS - 1) * PAUSE // 60} minutes")
+        while (asked := subprocess.run([*pip(), "install", "--dry-run", "--ignore-installed", "--no-deps", "--only-binary", ":all:",
+                                        "--quiet", f"{name}=={version}"], check=False, capture_output=True, text=True)).returncode:
+            if paused == PAUSES:
+                said = [line for line in asked.stderr.splitlines() if line.startswith("ERROR: ")]
+                raise Cannot(f"pip did not find {name} {version} within {PAUSES * PAUSE // 60} minutes"
+                             + (f": {said[-1].removeprefix('ERROR: ')}" if said else ""))
+            time.sleep(PAUSE)
+            paused += 1
 
 
 def move(root: Path, versions: dict[str, str]) -> dict[str, list[str]]:

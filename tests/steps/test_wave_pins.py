@@ -48,7 +48,7 @@ def requirements(repo, asked, locked):
 def listed_later(tmp_path, monkeypatch, name, version, count):
     wheel = tmp_path / "links" / f"{name}-{version}-py3-none-any.whl"
     aside, pauses = wheel.rename(tmp_path / wheel.name), []
-    monkeypatch.setattr(wave_pins, "LOOKS", 5)
+    monkeypatch.setattr(wave_pins, "PAUSES", 4)
     monkeypatch.setattr(wave_pins, "PAUSE", 120)
 
     def sleep(seconds):

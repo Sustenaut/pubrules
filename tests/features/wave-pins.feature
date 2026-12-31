@@ -111,13 +111,23 @@ Feature: Between two tiers of a release wave, a repository moves to what the wav
     And it moved "tests/requirements.txt: pubtestrules 0.9.1 -> 0.9.2" and nothing outside
     And it paused 2 times
 
+  Scenario: Several packages share one wait
+    Given PyPI has "pubtestrules" 0.9.1 of "2026-11-01" and 0.9.2 of "2026-12-27"
+    And PyPI has "pubint" 0.30.0 of "2026-11-01"
+    And the requirements "pubtestrules==0.9.1, pubint==0.30.0", locked as "pubtestrules==0.9.1, pubint==0.30.0"
+    And the package index lists "pubtestrules" 0.9.2 only after 3 pauses
+    When the wave released "o/pubtest" 0.9.2 as "pubtestrules" and "o/integrations" 0.31.0 as "pubint", and the pins move
+    Then the exit code is 3
+    And stderr mentions "pip did not find pubint 0.31.0 within 8 minutes"
+    And it paused 4 times
+
   Scenario: A version the package index doesn't list in time can't be taken in this wave
     Given PyPI has "pubtestrules" 0.9.1 of "2026-11-01" and 0.9.2 of "2026-12-27"
     And the requirements "pubtestrules==0.9.1", locked as "pubtestrules==0.9.1"
     And the package index lists "pubtestrules" 0.9.2 only after 100 pauses
     When the wave released "o/pubtest" 0.9.2, whose wheel is "pubtestrules", and the pins move
     Then the exit code is 3
-    And stderr mentions "the package index did not list pubtestrules 0.9.2 within 8 minutes"
+    And stderr mentions "pip did not find pubtestrules 0.9.2 within 8 minutes: No matching distribution found for pubtestrules==0.9.2"
     And nothing was committed
 
   Scenario: A package new to the lock is the newest old enough, not the one released today
