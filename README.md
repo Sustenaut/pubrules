@@ -1367,6 +1367,22 @@ Each commit regenerates `SUPPLY-CHAIN.md` where there is one and records an
 `internal` pubrel row for each package it changes. An open pull request is
 updated, never a second one opened, by pubfleet's loop.
 
+### Between two tiers of a release wave
+
+`pubrules wave-pins --versions FILE --body FILE` moves a repository's pins to
+what a release wave has just released, and nothing else, in one commit. FILE
+names those versions by repository, such as `{"owner/name": "1.2.3"}`. It moves
+the pins `pubrules pins` moves, but only those of these repositories and only
+to these versions, however new the latest release is. Every other version a
+lock has stays, unless a new version of ours needs another one, which must be
+old enough as below. It prints what moved, which packages of others moved
+with it and which rules a new pubrules had waived, as JSON.
+
+It exits 3 and commits nothing where that can't be done: no set of versions fits,
+another of our packages would move, GitHub doesn't say what a release carries, or this isn't the pubrules the repository
+runs (or moves to). It leaves `deploy.providers`, which pubdeploy's own bump
+moves, and npm packages `package.json` names by a git tag.
+
 ### A new release waits
 
 A malicious release is usually found and removed within hours, so nothing here
