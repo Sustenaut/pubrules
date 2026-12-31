@@ -164,6 +164,13 @@ def wheel_makes(repo, command):
     assert text.index("tests/install-lock") < text.index(command) < text.index("pip wheel"), text
 
 
+@then("it installs the checkout itself first where the lock has no pubrules, as in pubrules' own repository")
+def wheel_installs_itself(repo):
+    text = (repo / WHEEL).read_text()
+    own = "[ -x .venv/bin/pubrules ] || .venv/bin/pip install --quiet --no-deps -e ."
+    assert text.index("tests/install-lock") < text.index(own) < text.index("pubrules derived --write"), text
+
+
 @then(parsers.parse('wheel.yml fails a wheel that lacks "{inside}"'))
 def wheel_checks(repo, inside):
     text = (repo / WHEEL).read_text()

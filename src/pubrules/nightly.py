@@ -329,8 +329,11 @@ def provided(root: Path) -> set[str]:
 
 def others_by_release(text: str, name: str, skip: set[str], changes: list[str]) -> str:
     """`text` with each other repository's workflow pin (OTHER_PIN) moved to that
-    repository's latest release, by the commit of its tag; the moves said in
+    repository's latest release, by the commit of its tag, or by the tag where the
+    convergence engine takes tokens only so (ci.OTHERS_BY_TAG); the moves said in
     `changes`. One whose latest release cannot be read stays."""
+    from .ci import OTHERS_BY_TAG  # noqa: PLC0415
+
     def move(m: re.Match[str]) -> str:
         if m["repo"].lower() in skip:
             return m.group(0)
@@ -339,7 +342,8 @@ def others_by_release(text: str, name: str, skip: set[str], changes: list[str]) 
         if latest is None:
             return m.group(0)
         version = latest[1:]
-        commit = tagged(f"{os.environ.get('PUBRULES_GIT_BASE', 'https://github.com')}/{slug}", latest)
+        by_tag = m["path"].strip("/@") in OTHERS_BY_TAG
+        commit = None if by_tag else tagged(f"{os.environ.get('PUBRULES_GIT_BASE', 'https://github.com')}/{slug}", latest)
         if version == m["version"] and (commit is None or commit == m["commit"]):
             return m.group(0)
         changes.append(f"{name}: {slug} {m['version']} -> {version}" if version != m["version"]

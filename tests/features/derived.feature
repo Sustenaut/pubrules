@@ -145,5 +145,6 @@ Feature: Generated files, committed or built
     And pubrules.json's wheel block is '{"pypi": false}'
     When I run pubrules "sync"
     Then wheel.yml makes the built files with ".venv/bin/pubrules derived --write --built" before it builds the wheel
+    And it installs the checkout itself first where the lock has no pubrules, as in pubrules' own repository
     And wheel.yml fails a wheel that lacks "demo/items.json"
     And wheel.yml does not look for "gen.txt" in the wheel, which is outside src/

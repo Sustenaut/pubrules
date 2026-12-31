@@ -109,10 +109,12 @@ Feature: The nightly keeps every pub* repository current, through a pull request
   Scenario: pins moves another repository's workflow to its latest release, by its tag's commit
     Given "o/somefleet" releases "v0.2.0"
     And a file ".github/workflows/nightly.yml" holding "    uses: o/somefleet/.github/workflows/nightly.yml@1a49eb98c9647c1b60073d55b9ca0daf3eeee5c0 # v0.1.0"
+    And a file ".github/workflows/wave-update.yml" holding "    uses: o/somefleet/.github/workflows/wave-update.yml@v0.1.0"
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
     And it prints "nightly.yml: o/somefleet 0.1.0 -> 0.2.0"
     And ".github/workflows/nightly.yml" pins "o/somefleet" to the commit of "v0.2.0"
+    But the file ".github/workflows/wave-update.yml" includes "wave-update.yml@v0.2.0"
 
   Scenario: pins moves another repository's current pin by tag to the tag's commit
     Given "o/somefleet" releases "v0.2.0"

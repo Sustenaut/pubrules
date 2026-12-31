@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "pubrules' cublets.json and standard.json are made by CI and the package build, and no commit carries them, so they no longer conflict on a merge"
+}

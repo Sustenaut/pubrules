@@ -6,7 +6,9 @@
 # tier only for a job of that same run, in this file at the tag and commit of whole-wave.yml, and
 # only with packages of the list that was approved, at their approved commits.
 #
-# look: asks the engine whether another tier may be opened, and what is left of the list.
+# look: asks the engine whether another tier may be opened, and what is left of the list. The engine may
+#   first move the packages that waited to the versions just released (pubfleet's wave-update.yml, in a
+#   run of its own), and look waits for that, 95 minutes at most.
 # ready: one job per repository that still waits runs `pubrel ready --json` on its main, and adds
 #   what `pubdep facts` says of its code (src/pubrules/wave_facts.py).
 # plan: `pubfleet waves --next --wave` (the caller's locked pubfleet) finds which of them can go
@@ -48,7 +50,7 @@ jobs:
     name: look
     if: ${{ !cancelled() }}
     runs-on: ${{ inputs.runs-on }}
-    timeout-minutes: 20
+    timeout-minutes: 120  # 95 of them for an update
     permissions:
       contents: read
       id-token: write
