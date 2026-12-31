@@ -38,11 +38,14 @@ class Run(Stage):
         self.engine.routes[("GET", WHOLE)] = self.answer
         self.engine.routes[("POST", f"{WHOLE}/tiers")] = self.answer
         self.first: list[int | str] = []
-        self.wave = "w-1"
+        self.wave, self.sha = "w-1", LIST_SHA
+        self.updates = 0  # how many questions an update is under way for
         self.found: object = {"packages": [], "out": [], "held": []}
         real = self.engine.send
 
         def send(method, url, headers, data):
+            self.answer["updating"] = self.updates > 0
+            self.updates -= self.updates > 0
             answer = real(method, url, headers, data)
             if self.first and self.first[0] > 0:
                 self.first[0] -= 1
@@ -90,6 +93,58 @@ def refuses(stage, status, reason):
 @given(parsers.parse('the engine refuses the first {times:d} questions with {status:d} "{reason}"'))
 def refuses_first(stage, times, status, reason):
     stage.first = [times, status, reason]
+
+
+PROCESS = {"name": "version updates", "does": "moves pins", "workflow": "o/r/.github/workflows/w.yml",
+           "calls": "o/s/.github/workflows/w.yml", "app": "sustenaut-nightly", "locks": ["**/*.lock"]}
+# The engine's own SHA-256 of the list and this process (its whole_waves.list_sha256).
+BOTH_SHA = "a60130787d956dc90fd04b31e734de5427211e0b44cddc848b9c6a828b7ceaf8"
+
+
+@given("the wave takes version updates too")
+def takes_updates(stage):
+    stage.answer["processes"], stage.sha = [dict(PROCESS)], BOTH_SHA
+
+
+@given("the wave takes version updates too, but they may touch one file more")
+def touches_more(stage):
+    takes_updates(stage)
+    stage.answer["processes"][0]["locks"] = ["**/*.lock", "src/**/*.py"]
+
+
+@given("the wave takes version updates too, but nobody says which App merges")
+def no_app(stage):
+    takes_updates(stage)
+    del stage.answer["processes"][0]["app"]
+
+
+@given("the wave takes version updates too, but nobody says what it calls")
+def no_calls(stage):
+    takes_updates(stage)
+    del stage.answer["processes"][0]["calls"]
+
+
+@given("the wave takes version updates too, but it says more than is shown")
+def says_more(stage):
+    takes_updates(stage)
+    stage.answer["processes"][0]["also"] = "anything"
+
+
+@given(parsers.parse("an update of pubfleet is under way for {times:d} questions, and moves it"))
+def under_way(stage, times):
+    stage.updates = times
+    stage.row("pubfleet")["now"] = "7" * 40
+
+
+@then("the packages it outputs have pubfleet at the commit the update made")
+def at_update(stage):
+    found = {p["package"]: p["sha"] for p in json.loads(stage.outputs()["packages"])}
+    assert found == {"pubrel": SHA, "pubfleet": "7" * 40}
+
+
+@then("the tier waited between 90 and 95 minutes")
+def waited(stage):
+    assert 90 * 60 < stage.now <= 95 * 60
 
 
 @given("the engine does not answer")
@@ -181,7 +236,7 @@ def refuses_tier(stage, status, reason):
 
 @when("the run shows the list")
 def shows(stage):
-    stage.run("whole-list", "--sha256", LIST_SHA)
+    stage.run("whole-list", "--sha256", stage.sha)
 
 
 @when("the run posts the approval")

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pubrules"
-version = "0.82.0"
+version = "0.83.0"
 description = "The setup every package shares: managed files, reusable CI, the Rust crate standard and the Gherkin rule."
 readme = "README.md"
 license = "Apache-2.0"
@@ -66,6 +66,7 @@ locking = {programs = ["pip", "pubdep"]}
 new = {programs = ["pub", "pubrel"]}
 nightly = {programs = ["uv"]}
 pubdep_names = {programs = ["pubdep"]}
+wave_facts = {programs = ["pubdep"]}
 release_cut = {programs = ["git", "make", "pubrel"]}
 # cache runs what a repository's own configuration gives it; tools asks the binary it
 # installed for its version. Neither reads what a release could change.

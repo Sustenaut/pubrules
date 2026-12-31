@@ -1194,8 +1194,9 @@ to the release app. An environment names at least one of either, and one named `
 administrator may skip the reviewers. Without it, no administrator may skip them in an environment
 named `release-*`, derived or declared, and any other environment keeps the setting it has. A branch or tag an
 environment takes and should not is removed, and named in the report. No environment or label is
-ever deleted, no secret is touched, and an environment nobody declares is only named, where the
-repository declares another. Capitals make no difference in an environment's name. Reading
+ever deleted, and no secret is touched. An environment nobody declares is left as it is: the
+report names it and says what it takes and who may approve, where the repository declares another
+or has a deploy block. Capitals make no difference in an environment's name. Reading
 environments needs Actions read, changing them Administration write, and making a label Issues
 write. Environments that can't be read fail a run with `--environments`, as nobody would be keeping
 them, and are only said without it; a label that can't be read or made is a warning. An older
@@ -1366,6 +1367,22 @@ Each commit regenerates `SUPPLY-CHAIN.md` where there is one and records an
 `internal` pubrel row for each package it changes. An open pull request is
 updated, never a second one opened, by pubfleet's loop.
 
+### Between two tiers of a release wave
+
+`pubrules wave-pins --versions FILE --body FILE` moves a repository's pins to
+what a release wave has just released, and nothing else, in one commit. FILE
+names those versions by repository, such as `{"owner/name": "1.2.3"}`. It moves
+the pins `pubrules pins` moves, but only those of these repositories and only
+to these versions, however new the latest release is. Every other version a
+lock has stays, unless a new version of ours needs another one, which must be
+old enough as below. It prints what moved, which packages of others moved
+with it and which rules a new pubrules had waived, as JSON.
+
+It exits 3 and commits nothing where that can't be done: no set of versions fits,
+another of our packages would move, GitHub doesn't say what a release carries, or this isn't the pubrules the repository
+runs (or moves to). It leaves `deploy.providers`, which pubdeploy's own bump
+moves, and npm packages `package.json` names by a git tag.
+
 ### A new release waits
 
 A malicious release is usually found and removed within hours, so nothing here
@@ -1506,6 +1523,11 @@ and the text of its workflows, so a console can offer the jobs of many.
   `options`, the ones the workflow lists (true and false for a boolean), or `releases`, the
   versions released already; nobody types one. `sync --check` fails on a block that is wrong,
   or whose workflow nobody can start with those inputs.
+
+A package's job may take two more kinds: `ran`, a commit this part of the repository ran
+before, by its deployment records, and `yes`, which is sent as true and never asked. With
+`"beside": true` it may start while its workflow has a run going, where the workflow itself
+decides which of the two stands. Going back to an earlier version needs all three.
 
 A job is offered only while its workflow is there, starts on `workflow_dispatch`, and requires
 no input that the job does not name. src/pubrules/jobs.py gives a job's whole shape.

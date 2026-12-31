@@ -22,7 +22,10 @@ data:
 - `inputs`: what the person chooses. `values` is `releases` (the versions released already),
   `options` (the ones the workflow lists, or true and false for a boolean), or `main` (the
   commit main is at, shown and never sent). `words` may name an option: {"": "Every stage"}.
-  Nothing is free text.
+  Nothing is free text. A package's job may also take `ran` (a commit this part of the
+  repository ran before, by its deployment records) and `yes` (sent as true, never asked).
+- `beside`: true where the job may start while its workflow has a run going, since the
+  workflow itself sorts out which of the two stands. Left out, it is false.
 - `question`: its texts may name {repository}, {about} and the job's own inputs, such as
   {version}, and nothing else in braces.
 
@@ -53,10 +56,13 @@ WORKFLOW = re.compile(r"\.github/workflows/[A-Za-z0-9_.-]+\.ya?ml")
 ID = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
 CARES = ("reads", "changes")
 VALUES = ("releases", "options", "main")
+SENT = {"releases": "string", "ran": "string", "yes": "boolean"}  # the type of the input each is sent as
+PACKAGES = (*VALUES, "ran", "yes")  # what a package's job may take
 TEXTS = ("id", "title", "help", "area", "permission", "care", "workflow", "about")
 KEYS = {*TEXTS, "words", "inputs", "question"}
 OWN = {"title", "help", "words", "care", "workflow", "inputs", "confirm"}  # an entry of the jobs block
 NEEDED = ("title", "help", "care", "workflow")
+OPTIONAL = {"beside"}
 INPUT = {"values", "label", "help", "words"}
 QUESTION = {"title", "lines", "note", "confirm"}
 
@@ -106,7 +112,7 @@ def _texts(given: Any) -> bool:
     return isinstance(given, list) and all(isinstance(t, str) for t in given)
 
 
-def _input_problems(given: Any) -> list[str]:
+def _input_problems(given: Any, kinds: tuple[str, ...] = VALUES) -> list[str]:
     if not isinstance(given, dict):
         return ['its inputs is an object, such as {"version": {"values": "releases", "label": "Version"}}']
     out = []
@@ -114,8 +120,8 @@ def _input_problems(given: Any) -> list[str]:
         if not isinstance(asked, dict) or set(asked) - INPUT:
             out.append(f"its input {name} is an object of {', '.join(sorted(INPUT))}")
             continue
-        if asked.get("values") not in VALUES:
-            out.append(f"its input {name}'s values is one of {', '.join(VALUES)}")
+        if asked.get("values") not in kinds:
+            out.append(f"its input {name}'s values is one of {', '.join(kinds)}")
         if not (isinstance(asked.get("label"), str) and asked["label"]):
             out.append(f"its input {name} has a label")
         words = asked.get("words", {})
@@ -159,10 +165,11 @@ def _named(question: dict[str, Any]) -> set[str]:
 def _is_job(job: Any) -> bool:
     """Whether a hook's answer has the shape of a job."""
     question = job.get("question") if isinstance(job, dict) else None
-    return (isinstance(question, dict) and set(job) == KEYS and all(isinstance(job[k], str) for k in TEXTS)
+    return (isinstance(question, dict) and set(job) - OPTIONAL == KEYS and isinstance(job.get("beside", False), bool)
+            and all(isinstance(job[k], str) for k in TEXTS)
             and ID.fullmatch(job["id"]) is not None and job["care"] in CARES
             and WORKFLOW.fullmatch(job["workflow"]) is not None and _texts(job["words"])
-            and not _input_problems(job["inputs"]) and set(question) == QUESTION and _texts(question["lines"])
+            and not _input_problems(job["inputs"], PACKAGES) and set(question) == QUESTION and _texts(question["lines"])
             and all(isinstance(question[k], str) for k in QUESTION - {"lines"})
             and _named(question) <= {"repository", "about", *job["inputs"]})
 
@@ -212,7 +219,7 @@ def _asked(job: dict[str, Any], workflow: str | None) -> list[dict[str, Any]] | 
         options = _options(taken[name]) if asked["values"] == "options" else []
         if asked["values"] == "options" and not options:
             return None
-        if asked["values"] == "releases" and taken[name].get("type", "string") != "string":
+        if asked["values"] in SENT and taken[name].get("type", "string") != SENT[asked["values"]]:
             return None
         words = asked.get("words", {})
         out.append({"name": name, "label": asked["label"], "help": asked.get("help", ""), "values": asked["values"],
@@ -243,7 +250,7 @@ def offered(config: dict[str, Any], workflows: dict[str, str],
                 said.append(f"the {JOBS} hook {point.name} gave {job['id']}, which another job has")
                 continue
             if (asked := _asked(job, workflows.get(job["workflow"]))) is not None:
-                out[key] = {**job, "inputs": asked}
+                out[key] = {**job, "beside": job.get("beside", False), "inputs": asked}
     return [out[key] for key in sorted(out)], said
 
 

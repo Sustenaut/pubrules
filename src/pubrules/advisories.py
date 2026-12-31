@@ -11,7 +11,7 @@ import sys
 from collections.abc import Iterable
 from pathlib import Path
 
-import pubbase
+from pubbase.blocks import upgrade
 
 VERSION = 1
 ECOSYSTEMS = ("crates", "npm", "pypi")
@@ -56,7 +56,7 @@ def inside(version: str, ranges: list[dict]) -> bool:
 
 
 def upgraded(block: object) -> object:
-    return pubbase.upgrade(block, {})
+    return upgrade(block, {})
 
 
 def problems(block: object) -> list[str]:

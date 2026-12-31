@@ -1086,6 +1086,8 @@ LABEL_RELEASE = ".github/workflows/release.yml"
 # The workflows the engine takes tokens from only at a release tag, so every caller pins them
 # by tag: the label-release caller, and release-controlplane's release-wave and whole-wave callers.
 BY_TAG = frozenset({LABEL_RELEASE, ".github/workflows/release-wave.yml", ".github/workflows/whole-wave.yml"})
+# The same, of a workflow another repository ships: the one that updates packages between a wave's tiers.
+OTHERS_BY_TAG = frozenset({".github/workflows/wave-update.yml"})
 
 
 def label_release_job(ci: dict[str, Any]) -> str:

@@ -72,6 +72,31 @@ Feature: The jobs a person can start for a repository
     And the jobs are "deploy-again of app, deploy-again of worker, publish-wheel"
     And "deploy-again of app" asks for "commit of main"
 
+  Scenario Outline: A version that ran before is sent as text, and a yes as a boolean
+    Given its workflow "deploy.yml" takes a commit as <commit>, and end_hold as <end>
+    And the package "ships" declares "go-back" of "deploy.yml" to a commit that ran, and "go-on" with a yes for end_hold
+    When I call pubrules with "jobs"
+    Then it succeeds
+    And the jobs are "<jobs>"
+
+    Examples:
+      | commit | end     | jobs           |
+      | string | boolean | go-back, go-on |
+      | string | string  | go-back        |
+      | number | boolean | go-on          |
+
+  Scenario Outline: A job says whether it may start beside a run of its workflow
+    Given its workflow "deploy.yml" takes a commit as string, and end_hold as boolean
+    And the package "ships" declares "<job>" of "deploy.yml", <saying>
+    When I call pubrules with "jobs"
+    Then it succeeds
+    And "<job>" may start beside a run: <may>
+
+    Examples:
+      | job     | saying                              | may |
+      | go-back | that may start beside a running one | yes |
+      | go-back | saying nothing of a running one     | no  |
+
   Scenario: A hook that fails is said by its error's type alone
     Given its workflow "wheel.yml" is the one pubrules writes
     And the secret "canary-51c2"
@@ -94,6 +119,7 @@ Feature: The jobs a person can start for a repository
       | in another shape                 |
       | with no question                 |
       | whose question names "{secret}"  |
+      | whose beside is a text           |
 
   Scenario: A job another package has already is left out and said
     Given its workflow "wheel.yml" is the one pubrules writes
@@ -126,6 +152,7 @@ Feature: The jobs a person can start for a repository
       | {"a": {"workflow": ".github/workflows/a.yml", "title": "a", "help": "b", "care": "reads", "inputs": []}} | the jobs block's a: its inputs is an object |
       | {"a": {"workflow": ".github/workflows/a.yml", "title": "a", "help": "b", "care": "reads", "inputs": {"n": "x"}}} | its input n is an object of help, label, values, words |
       | {"a": {"workflow": ".github/workflows/a.yml", "title": "a", "help": "b", "care": "reads", "inputs": {"n": {"values": "text"}}}} | its input n's values is one of releases, options, main |
+      | {"a": {"workflow": ".github/workflows/a.yml", "title": "a", "help": "b", "care": "reads", "inputs": {"n": {"values": "ran", "label": "N"}}}} | its input n's values is one of releases, options, main |
       | {"a": {"workflow": ".github/workflows/a.yml", "title": "a", "help": "b", "care": "reads", "inputs": {"n": {"values": "options"}}}} | its input n has a label |
       | {"a": {"workflow": ".github/workflows/a.yml", "title": "a", "help": "b", "care": "reads", "inputs": {"n": {"values": "options", "label": "N", "words": 1}}}} | its input n's help is a text, and its words name options |
 

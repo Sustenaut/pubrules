@@ -57,9 +57,10 @@ import re
 import subprocess
 import sys
 import tomllib
+from collections.abc import Iterator
 from pathlib import Path
 
-from . import __version__, age
+from . import __version__, age, releases
 from .advisories import fixes, standing
 from .floors import cargo_copies, settle
 from .nightly_settings import (  # noqa: F401
@@ -274,6 +275,8 @@ def tools_by_config(root: Path, changes: list[str]) -> bool:
     for tool in listed:
         m = GITHUB_REPO.fullmatch(tool["git"])
         latest = latest_release_like(m["repo"], tool["tag"]) if m else None
+        if not latest and releases.ONLY is not None:
+            continue
         if not latest or not TOOL_TAG.fullmatch(latest):
             print(f"pubrules: warning: no latest release of {tool['git']} to read, "
                   f"so {tool['crate']} stays at {tool['tag']}", file=sys.stderr)
@@ -307,8 +310,9 @@ def latest_tag(slug: str) -> str | None:
     tag = latest_release(slug)
     if tag and RELEASE_TAG.fullmatch(tag):
         return tag
-    print(f"pubrules: warning: no latest release of {slug} to read, so its workflows and actions "
-          "stay where they are pinned", file=sys.stderr)
+    if releases.ONLY is None:
+        print(f"pubrules: warning: no latest release of {slug} to read, so its workflows and actions "
+              "stay where they are pinned", file=sys.stderr)
     return None
 
 
@@ -325,8 +329,11 @@ def provided(root: Path) -> set[str]:
 
 def others_by_release(text: str, name: str, skip: set[str], changes: list[str]) -> str:
     """`text` with each other repository's workflow pin (OTHER_PIN) moved to that
-    repository's latest release, by the commit of its tag; the moves said in
+    repository's latest release, by the commit of its tag, or by the tag where the
+    convergence engine takes tokens only so (ci.OTHERS_BY_TAG); the moves said in
     `changes`. One whose latest release cannot be read stays."""
+    from .ci import OTHERS_BY_TAG  # noqa: PLC0415
+
     def move(m: re.Match[str]) -> str:
         if m["repo"].lower() in skip:
             return m.group(0)
@@ -335,7 +342,8 @@ def others_by_release(text: str, name: str, skip: set[str], changes: list[str]) 
         if latest is None:
             return m.group(0)
         version = latest[1:]
-        commit = tagged(f"{os.environ.get('PUBRULES_GIT_BASE', 'https://github.com')}/{slug}", latest)
+        by_tag = m["path"].strip("/@") in OTHERS_BY_TAG
+        commit = None if by_tag else tagged(f"{os.environ.get('PUBRULES_GIT_BASE', 'https://github.com')}/{slug}", latest)
         if version == m["version"] and (commit is None or commit == m["commit"]):
             return m.group(0)
         changes.append(f"{name}: {slug} {m['version']} -> {version}" if version != m["version"]
@@ -378,7 +386,7 @@ def wheels_by_release(root: Path, skip: set[str], changes: list[str]) -> list[Pa
 
     def pinned_by_sha256(m: re.Match[str], rel: str) -> str:
         """The pin as it stands, with its wheel's sha256 added where it has none."""
-        if m["sha256"]:
+        if m["sha256"] or releases.ONLY is not None:
             return m.group(0)
         slug = f"{m['owner']}/{m['repo']}"
         digest = wheel_sha256(slug, m["version"], m["file"])
@@ -402,6 +410,8 @@ def wheels_by_release(root: Path, skip: set[str], changes: list[str]) -> list[Pa
         # name with it. A release that says nothing keeps the old file's name.
         file = release_wheel(slug, version) or m["file"].replace(m["version"], version, 1)
         digest = wheel_sha256(slug, version, file)
+        if digest is None and releases.ONLY is not None:
+            raise LookupError(f"no sha256 to be had of {file}, which {rel} would pin")
         if digest is None:
             print(f"pubrules: warning: no sha256 to be had of {file}, so {rel} stays at {slug} {m['version']}",
                   file=sys.stderr)
@@ -433,6 +443,16 @@ def wheels_by_release(root: Path, skip: set[str], changes: list[str]) -> list[Pa
 PUBLISHED = ("pubrules", "pubdeploy", "pubsec", "pubfleet", "pubhost", "pubtestrules", "pubdocrules", "pubint")
 NAME_PIN = re.compile(r"^(?P<name>" + "|".join(PUBLISHED) + r")==(?P<version>[0-9]+\.[0-9]+\.[0-9]+)"
                       r"(?=[ \t]*(?:#|;|\\|$))", re.M)
+
+
+def name_pins() -> re.Pattern[str]:
+    """NAME_PIN; within `only`, the pins of what that names, with extras too (`name[extra]==X`)."""
+    if releases.ONLY is None:
+        return NAME_PIN
+    return re.compile(r"^(?P<name>(?:" + ("|".join(re.escape(n).replace(r"\-", "[-_.]+") for n in releases.ONLY_NAMES) or r"(?!)")
+                      + r")(?:\[[^\]\n]*\])?)==(?P<version>[0-9]+\.[0-9]+\.[0-9]+)(?=[ \t]*(?:#|;|\\|$))", re.M | re.I)
+
+
 def read_url(url: str) -> str:
     """The body of an https GET of `url`."""
     import urllib.request  # noqa: PLC0415
@@ -447,12 +467,14 @@ def pypi_latest(name: str, mirror: str = "") -> str | None:
     mirror (mirror.pypi) where one is set; None, with a warning, when neither says.
     PyPI comes first because a mirror may hold only what locks already pin, and so
     never a release no lock has moved to yet."""
+    if releases.ONLY is not None:
+        return releases.ONLY_NAMES.get(re.sub(r"[-_.]+", "-", name.split("[", 1)[0]).lower())
     from .locking import INDEX_JSON  # noqa: PLC0415
     index = os.environ.get("PUBRULES_INDEX_JSON", INDEX_JSON).rstrip("/")
     found: list[str] = []
     try:
-        releases = json.loads(read_url(f"{index}/{name}/json")).get("releases", {})
-        found = [v for v, files in releases.items()
+        listed = json.loads(read_url(f"{index}/{name}/json")).get("releases", {})
+        found = [v for v, files in listed.items()
                  if RELEASE_TAG.fullmatch(f"v{v}") and any(not f.get("yanked") for f in files)]
     except (OSError, ValueError):
         if mirror:
@@ -468,6 +490,28 @@ def pypi_latest(name: str, mirror: str = "") -> str | None:
     return max(found, key=release_key)
 
 
+@contextlib.contextmanager
+def only(versions: dict[str, str]) -> Iterator[dict[str, str]]:
+    """Within it, each repository of `versions` has that version as its latest release, and no other
+    has any, which is not warned of (wave_pins.py). Gives the versions by package name; LookupError
+    where GitHub does not say what a release carries, since a guess could leave its pins behind."""
+    names = {}
+    for slug, version in versions.items():
+        name = releases.wheel_name(slug, version)
+        if name is None:
+            raise LookupError(f"GitHub does not say what release v{version} of {slug} carries")
+        names[name] = version
+    latest_tag.cache_clear()
+    pypi_latest.cache_clear()
+    releases.ONLY, releases.ONLY_NAMES = {slug.lower(): version for slug, version in versions.items()}, names
+    try:
+        yield names
+    finally:
+        releases.ONLY, releases.ONLY_NAMES = None, {}
+        latest_tag.cache_clear()
+        pypi_latest.cache_clear()
+
+
 def names_by_release(root: Path, changes: list[str]) -> list[Path]:
     """Each pub* package a requirements file pins by name (NAME_PIN) moved to
     its newest release on PyPI, when that is newer; pubrules itself to this
@@ -480,7 +524,7 @@ def names_by_release(root: Path, changes: list[str]) -> list[Path]:
     moved_files = []
 
     def move(m: re.Match[str], rel: str) -> str:
-        latest = (__version__ if m["name"] == "pubrules"
+        latest = (__version__ if m["name"] == "pubrules" and releases.ONLY is None
                   else pypi_latest(m["name"], mirror if isinstance(mirror, str) else ""))
         if latest is None or release_key(latest) <= release_key(m["version"]):
             return m.group(0)
@@ -492,7 +536,7 @@ def names_by_release(root: Path, changes: list[str]) -> list[Path]:
             continue
         text = path.read_text(encoding="utf-8")
         rel = path.relative_to(root).as_posix()
-        new = NAME_PIN.sub(lambda m, rel=rel: move(m, rel), text)
+        new = name_pins().sub(lambda m, rel=rel: move(m, rel), text)
         if new != text:
             path.write_text(new, encoding="utf-8")
             moved_files.append(path)
@@ -545,8 +589,10 @@ def relocked(root: Path) -> None:
         return
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            lock_requirements(root)
+            lock_requirements(root, keep=None if releases.ONLY is None else releases.ONLY_NAMES)
     except subprocess.CalledProcessError:
+        if releases.ONLY is not None:  # half moved is of no use to a wave (wave_pins.py)
+            raise
         # pip has said why, above.
         print(f"pubrules: warning: {REQUIREMENTS.as_posix()} could not be locked again, so "
               "tests/requirements.lock stays as it was", file=sys.stderr)
@@ -615,9 +661,13 @@ def recompile(root: Path, moved: list[Path], changes: list[str]) -> None:
         try:
             done = compiled(root, lock, argv)
         except FileNotFoundError:
+            if releases.ONLY is not None:
+                raise LookupError(f"{rel} can't be compiled again: no {argv[0]} installed") from None
             print(f"pubrules: warning: {rel} could not be compiled again: no {argv[0]} installed",
                   file=sys.stderr)
             continue
+        if done.returncode != 0 and releases.ONLY is not None:
+            raise subprocess.CalledProcessError(done.returncode, argv, done.stdout, done.stderr)
         if done.returncode != 0:
             print(f"pubrules: warning: {rel} could not be compiled again: "
                   f"{(done.stderr.strip().splitlines() or ['uv failed'])[-1]}", file=sys.stderr)
@@ -734,7 +784,8 @@ def move_pinned(root: Path, crate: str) -> dict | None:
     move is returned as `crates` reports one it skips."""
     saved, old = snapshot(root), locked(root)
     had = set(cargo_copies(root))
-    cargo(root, "update", "--quiet", "-p", crate)
+    only = releases.ONLY_NAMES.get(crate)
+    cargo(root, "update", "--quiet", "-p", crate, *(["--precise", only] if only else []))
     stuck = settle(root, had, pin_crates(root), cargo)
     new = locked(root)
     if stuck:
@@ -757,10 +808,14 @@ def move_pinned(root: Path, crate: str) -> dict | None:
             "why": "not covered by an audit; cargo vet recommends:\n" + recommended(said)}
 
 
-def pins(root: Path, pubrel: str, lock: bool = True, held: list[dict] | None = None) -> list[str]:
+def pins(root: Path, pubrel: str, lock: bool = True, held: list[dict] | None = None,
+         waived: list[str] | None = None) -> list[str]:
     """Move the pub* pins, and say what moved. The crates that stay, because
-    `cargo vet` does not cover their new version, go to `held` and stderr."""
+    `cargo vet` does not cover their new version, go to `held` and stderr. The
+    rules waived with a new pubrules go to `waived`, where given."""
     from .freshness import pinned, pinned_package  # noqa: PLC0415
+
+    from .locking import LOCK, locked_versions  # noqa: PLC0415
 
     changes = []
     # What installed packages move, as `pubrules bump` has them do: pubdeploy's
@@ -769,7 +824,7 @@ def pins(root: Path, pubrel: str, lock: bool = True, held: list[dict] | None = N
     # requirements from them. A failing hook is said, and moves nothing.
     from .hooks import bump as bump_hooks  # noqa: PLC0415
     moved = []
-    for line in bump_hooks(root):
+    for line in bump_hooks(root) if releases.ONLY is None else []:
         if line.startswith("updated"):
             moved.append(line.removeprefix("updated").strip())
         else:
@@ -796,7 +851,7 @@ def pins(root: Path, pubrel: str, lock: bool = True, held: list[dict] | None = N
         # A rule this pubrules brings that the repository fails is waived,
         # for a while, by the move that brings it.
         from .gherkin import grandfather  # noqa: PLC0415
-        changes += grandfather(root, package, before)
+        (changes if waived is None else waived).extend(grandfather(root, package, before))
     if before and before != __version__:
         changes.append(f"pubrules {before} -> {__version__}")
     released = bool(pubrel) and released_by_config(root, pubrel, changes)
@@ -819,6 +874,8 @@ def pins(root: Path, pubrel: str, lock: bool = True, held: list[dict] | None = N
                                        (RELEASE_PIN, pubrel, "pubrel release workflow"),
                                        (PUBREL_VERSION, pubrel, "pubrel-version")):
             if not version or not pattern.search(new):
+                continue
+            if pattern is PUBRULES_PIN and releases.ONLY is not None and "pubrules" not in releases.ONLY_NAMES:
                 continue
             if pattern is PUBREL_VERSION:
                 commit = None
@@ -862,13 +919,16 @@ def pins(root: Path, pubrel: str, lock: bool = True, held: list[dict] | None = N
     # the providers entry its package's hook moved. pubrules' are sync's to write.
     wheels = wheels_by_release(root, {"pubrules"}, changes)
     wheels += [p for p in names_by_release(root, changes) if p not in wheels]
-    if (wheels or relock) and lock:
+    # A package only the lock has moves too, when a wave released it.
+    has = locked_versions(root / LOCK)
+    behind = any(has.get(name, {version}) != {version} for name, version in releases.ONLY_NAMES.items())
+    if (wheels or relock or behind) and lock:
         relocked(root)
         recompile(root, wheels, changes)
     old = locked(root)
     moving = pin_crates(root)
     for crate in moving:
-        if crate in old:
+        if crate in old and (releases.ONLY is None or crate in releases.ONLY_NAMES):
             stays = move_pinned(root, crate)
             if stays:
                 print(f"pubrules: warning: {crate} stays at {stays['from']}: {stays['to']} is "

@@ -11,17 +11,15 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-import pubbase
-from pubbase import Outside
-
-# pubbase's: the working directory, the temporary directory and RUNNER_TEMP, resolved.
-bases = pubbase.bases
+from pubbase.errors import Outside
+from pubbase.paths import bases as bases  # the working directory, the temporary directory and RUNNER_TEMP, resolved
+from pubbase.paths import confined as _confined
 
 
 def confined(path: Path | str, what: str, also: tuple[Path, ...] = ()) -> Path:
     """`path`, resolved, when it lies in the working directory, a temporary
     directory, or one of `also`; otherwise pubrules stops, naming `what`."""
     try:
-        return pubbase.confined(path, what, also)
+        return _confined(path, what, also)
     except Outside as refusal:
         sys.exit(f"pubrules: {refusal}")
