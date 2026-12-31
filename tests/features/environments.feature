@@ -168,6 +168,56 @@ Feature: A repository's GitHub environments and release labels are what its pubr
     And the report says "o/site: the team ghosts has no access to the repository, so it can't approve"
     And the report says "o/site: environment pypi created"
 
+  @rule:environments.deploys
+  Rule: The environment a service deploys in takes only main, and its deploy workflow says which it is
+
+  Scenario: A service's deploy environment, opened by hand, takes only main again
+    Given "o/site"'s deploy workflow calls k8s-deploy.yml, and GitHub's environment "server" takes any branch or tag
+    When I bring "o/site" to '{"deploy": {"workflow": "deploy.yml"}}'
+    Then every environment and label is as declared
+    And the report says "o/site: environment server put back"
+    And the report says "was: it takes any branch or tag"
+    And the environment was sent with only named refs and the reviewers ""
+
+  Scenario: The deploy workflow may name another environment
+    Given "o/site"'s deploy workflow calls k8s-deploy.yml with the environment "production"
+    When I report how "o/site" differs from '{"deploy": {"workflow": "deploy.yml"}}'
+    Then an environment or a label is not as declared
+    And the report says "o/site: environment production is not there"
+    And the report does not say "environment server"
+    And GitHub was sent nothing
+
+  Scenario: The protect block's own entry comes over the deploy workflow's
+    Given "o/site"'s deploy workflow calls k8s-deploy.yml, and GitHub's environment "server" takes "branch main, branch hotfix"
+    When I bring "o/site" to '{"deploy": {"workflow": "deploy.yml"}, "protect": {"environments": {"server": {"branches": ["main", "hotfix"]}}}}'
+    Then every environment and label is as declared
+    And the report says "o/site: environment server up to date"
+    And GitHub was sent nothing
+
+  Scenario: A deploy workflow that uses no such environment gets none
+    Given "o/site"'s deploy workflow deploys by itself
+    When I bring "o/site" to '{"deploy": {"workflow": "deploy.yml"}}'
+    Then every environment and label is as declared
+    And the report does not say "environment server"
+    And GitHub was sent nothing
+
+  Scenario: A deploy workflow that can't be read changes nothing, and the other environments are still put back
+    Given "o/site"'s deploy workflow is not there, and its environment "server" takes any branch or tag
+    When I bring "o/site" to '{"deploy": {"workflow": "deploy.yml"}, "wheel": {"pypi": true}}'
+    Then an environment or a label is not as declared
+    And the report says "o/site: the environment it deploys in is not known, as its deploy.yml can't be read"
+    And the report says "o/site: environment pypi created"
+    And the report does not say "environment server put back"
+
+  Scenario Outline: A deploy workflow that doesn't say its environment is refused
+    When I read the deploy environments of a workflow '<workflow>'
+    Then they are refused because "<reason>"
+
+    Examples:
+      | workflow | reason |
+      | {"jobs": {"d": {"uses": "o/pubdeploy/.github/workflows/k8s-deploy.yml@v1", "with": {"environment": "${{ inputs.where }}"}}}} | only its run knows the environment ${{ inputs.where }} |
+      | [] | it is no workflow |
+
   @rule:environments.labels
   Rule: Each package a label releases has its label, where the token may make one
 
@@ -250,7 +300,7 @@ Feature: A repository's GitHub environments and release labels are what its pubr
       | does not answer in time   | {"ci": {"release": {"label": true}}} | o/site: GitHub could not be asked              |
 
   Scenario: A repository that deploys and declares none has its environments' rules said
-    When I bring "o/site" to '{"deploy": {"workflow": "deploy.yml"}}'
+    When I bring "o/site" to '{"deploy": {"version": 1}}'
     Then every environment and label is as declared
     And the report says "also has the environment live, which its pubrules.json does not declare"
     And the report says "  it takes any branch or tag"
@@ -263,7 +313,7 @@ Feature: A repository's GitHub environments and release labels are what its pubr
     And GitHub was sent nothing
 
   Scenario: Environments nobody declares that can't be read fail nothing
-    When I bring "o/site" to '{"deploy": {"workflow": "deploy.yml"}}'
+    When I bring "o/site" to '{"deploy": {"version": 1}}'
     Then every environment and label is as declared
     And the report says "o/site: environments not readable; reading them needs Actions read"
 

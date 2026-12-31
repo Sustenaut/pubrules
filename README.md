@@ -1181,6 +1181,10 @@ Most follow from blocks `pubrules.json` has:
 | `"crates": {"crates_io": true}` | `crates-io` | branch `main`, tags `v*` | nobody | |
 | `"wheel": {"pypi": true}` | `pypi` | branch `main`, tags `v*` | nobody | |
 | `"ci": {"release": {"label": true}}` | `release-PACKAGE`, for each package of release.json | branch `main` | the team `package-release-squad` | `release-PACKAGE` |
+| `deploy`, where its `workflow` calls pubdeploy's k8s-deploy.yml | `server`, or the call's `environment` | branch `main` | nobody | |
+
+The deploy workflow is read on the default branch. One that can't be read, or whose environment
+only its run knows, is said and fails the report, and nothing is derived from it.
 
 The protect block declares any other, and an entry there takes the place of the derived one:
 
