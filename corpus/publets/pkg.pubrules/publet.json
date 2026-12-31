@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.83.0 is released as v0.83.0 from commit 40524d6d965a61b9429755ad6c0b2dca51c73ce9.",
+      "content": "pubrules 0.84.0 is released as v0.84.0 from commit b418b512679909fe911805cb2acc4d7018c92c97.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.83.0",
+            "0.84.0",
             "pubrules --version",
-            "pubrules 0.83.0",
-            "v0.83.0",
-            "40524d6d965a61b9429755ad6c0b2dca51c73ce9"
+            "pubrules 0.84.0",
+            "v0.84.0",
+            "b418b512679909fe911805cb2acc4d7018c92c97"
           ]
         ]
       },
-      "scope": "the published release v0.83.0 of pubrules",
+      "scope": "the published release v0.84.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "40524d6d965a61b9429755ad6c0b2dca51c73ce9"
+          "revision": "b418b512679909fe911805cb2acc4d7018c92c97"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.83.0 was released on 2026-12-30 from commit 40524d6d965a61b9429755ad6c0b2dca51c73ce9 with these changes.",
+      "content": "pubrules 0.84.0 was released on 2026-12-31 from commit b418b512679909fe911805cb2acc4d7018c92c97 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,41 +57,37 @@
         ],
         "rows": [
           [
-            "fixed",
-            "`pubrules floors apply`: an exact npm override (`\"NAME\": \"VERSION\"`) that holds a copy below a floor is raised within its major, instead of the copy being left for a person"
+            "added",
+            "A job a package declares may take `ran`, a commit that part of the repository ran before, and `yes`, sent as true and never asked. With `beside` true it may start while its workflow has a run going. `pubrules jobs` gives each job's `beside`. pubdeploy's going back to an earlier version needs them"
+          ],
+          [
+            "added",
+            "`pubrules wave-pins --versions FILE --body FILE` (src/pubrules/wave_pins.py): moves a repository's pins to the versions FILE names by repository, and nothing else, in one commit, for the updates a release wave makes between its tiers. Every other version a lock has stays, unless a new version of ours needs another one that is old enough; it exits 3 and commits nothing where another of our packages would move, no set of versions fits, or GitHub does not say what a release carries. `locking.lock` takes `keep`, versions by package"
+          ],
+          [
+            "added",
+            "A tier of a whole wave waits while its packages move to the versions the wave has just released, and the approval shows the automated processes it covers"
           ],
           [
             "changed",
-            "pubrules pins pubdep 0.4.1, whose record lists the programs each cublet starts, and whose `facts` and `order.waits` say which packages wait for which. A package with a cublets record moves to it at its next `pubrules bump` or nightly, and `pubrules lock` writes its record again. It needs pubint 0.29.4 or later. pubrules' own record names every program its code starts"
-          ],
-          [
-            "internal",
-            "The five modules that use pubbase import what they use from its own module, so pubrules' cublets record names only the pubbase cublets each one uses (#499)"
-          ],
-          [
-            "added",
-            "`pubrules.api` for a tool that repairs what an update alone can't raise: `raise_floors` (what moved, and what was left with its cause by name), `copies_below`, `newest_fix`, and `change_npm`, which changes a package.json and its lock and puts both back when a package would go lower, cross a major or not be old enough"
-          ],
-          [
-            "added",
-            "release-wave.yml and release-tier.yml: each ready job adds what `pubdep facts` says of the repository's code since its last release tag to its report (src/pubrules/wave_facts.py, from the workflow's own commit), with pubdep in an environment of its own pinned by sha256 (wave-facts.lock); a failure leaves the report without facts, and the plan job's summary lists the order's edges a person should look at. release-wave.yml gains a `self` job, the only one with an OIDC token before the plan"
+            "`pubrules protect` says what each GitHub environment nobody declares takes and who may approve in it, and says so too for a repository that has a deploy block and declares none"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.83.0 of pubrules",
+      "scope": "the published release v0.84.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "40524d6d965a61b9429755ad6c0b2dca51c73ce9"
+          "revision": "b418b512679909fe911805cb2acc4d7018c92c97"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrules 0.83.0 passed these security checks before release on 2026-12-30.",
+      "content": "pubrules 0.84.0 passed these security checks before release on 2026-12-31.",
       "data": {
         "columns": [
           {
@@ -123,44 +119,44 @@
             "approval",
             "",
             "",
-            "https://github.com/Sustenaut/release-controlplane/actions/runs/52719849619"
+            "https://github.com/Sustenaut/pubrules/actions/runs/52915610869"
           ],
           [
             "approval",
             "approved_plan",
             "",
             "",
-            "3eb90211507f9922f3c47f6c84ca061508974978f418e5c7db7c3e5bcbfe549b"
+            "2c1be4f2fa610abd6e8488bcfac3311cac3e041f616f53591883fd67e89951f3"
           ],
           [
             "approval",
             "approved_sha",
             "",
             "",
-            "40524d6d965a61b9429755ad6c0b2dca51c73ce9"
+            "b418b512679909fe911805cb2acc4d7018c92c97"
           ],
           [
             "approval",
             "cut_sha",
             "",
             "",
-            "40524d6d965a61b9429755ad6c0b2dca51c73ce9"
+            "b418b512679909fe911805cb2acc4d7018c92c97"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.83.0 of pubrules",
+      "scope": "the published release v0.84.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "40524d6d965a61b9429755ad6c0b2dca51c73ce9"
+          "revision": "b418b512679909fe911805cb2acc4d7018c92c97"
         }
       ]
     }
   },
-  "created": "2026-12-30T00:00:00Z",
+  "created": "2026-12-31T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
