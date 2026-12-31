@@ -27,9 +27,9 @@ and `pypi` (tests/requirements.lock).
 - npm: an `overrides` entry scoped to the affected copies only,
   `"NAME@<affected range>": ">=MIN <NEXT-MAJOR>"`, then the lock refreshed
   without install scripts. Overrides of that shape are pubrules' own. A
-  person's `"NAME": "VERSION"` holds every copy at that one version, whatever
-  a scoped override says, so where that version is the copy below the floor,
-  it is raised instead, within its major. Any other override is left alone.
+  person's are left alone. So a copy that `"NAME": "VERSION"` holds is left as
+  still below: raising that one is a repair, which pubfleet's healing rules
+  allow or don't (`pubfleet heal floors`), through newest_fix and change_npm.
 - pypi: `tests/constraints.txt`, `NAME>=MIN` for every pypi floor, which
   `pubrules lock` passes to pip, then the lock is made again.
 
@@ -319,12 +319,6 @@ def target(b: Below) -> str | None:
                         for v in age.releases(c.ecosystem, c.package)) else None
 
 
-def raised_pin(b: Below, overrides: dict) -> str | None:
-    """What a person's exact override of an npm copy's package becomes, when it is
-    what holds the copy below its floor. None when no such override holds it."""
-    return newest_fix(b) if overrides.get(b.copy.package) == b.copy.version else None
-
-
 def newest_fix(b: Below) -> str | None:
     """The newest version an npm copy below its floor can go to: at or above the
     floor, of the copy's own major, and not one that waits. None when there is none."""
@@ -446,9 +440,6 @@ def raise_npm_package(root: Path, lock: Path, floors: list[dict], found: list[Be
             if not (ours(k, packages) and k not in wanted and k not in in_force)}
     kept.update({k: in_force[k] for k in kept if k in in_force})
     kept.update(wanted)
-    # An exact override of the package beats the scoped one, so it is raised in its place.
-    pins = {b.copy.package: v for b in found if (v := raised_pin(b, overrides))}
-    kept = {k: v for k, v in kept.items() if not ours(k, set(pins))} | pins
     if kept == overrides:
         return
     if kept:
