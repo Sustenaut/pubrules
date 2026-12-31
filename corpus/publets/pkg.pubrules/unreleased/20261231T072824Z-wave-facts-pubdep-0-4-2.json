@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "release waves read a package's code facts with pubdep 0.4.2, which can compare with a commit that carries no record, as pubrules' own commits do now"
+}
