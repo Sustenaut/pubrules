@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "`pubrules floors apply` leaves a person's exact npm override alone again, and says the copy it holds is still below its floor: `pubfleet heal floors` raises it, where a healing rule allows that"
-}
