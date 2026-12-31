@@ -125,6 +125,41 @@ def declares(hooks, name, job, workflow, one, other):
                         "inputs": {"commit": {"values": "main", "label": "Commit"}}} for about in (one, other)]))
 
 
+@given(parsers.parse('its workflow "{name}" takes a commit as {commit}, and end_hold as {end}'))
+def takes_a_commit(repo, name, commit, end):
+    _workflow(repo, name, f"on: {{ workflow_dispatch: {{ inputs: {{ commit: {{ type: {commit} }}, "
+                          f"end_hold: {{ type: {end} }} }} }} }}\njobs: {{}}\n")
+
+
+def _deploy(job, workflow, inputs, **more):
+    return jobs.RECORDS | {"id": job, "workflow": f".github/workflows/{workflow}", "inputs": inputs} | more
+
+
+RAN = {"commit": {"values": "ran", "label": "Version"}}
+
+
+@given(parsers.parse('the package "{name}" declares "{back}" of "{workflow}" to a commit that ran, '
+                     'and "{on}" with a yes for end_hold'))
+def goes_back_and_on(hooks, name, back, on, workflow):
+    hooks.append(Hook(name, lambda config, workflows: [
+        _deploy(back, workflow, RAN), _deploy(on, workflow, {"end_hold": {"values": "yes", "label": "End the hold"}})]))
+
+
+@given(parsers.parse('the package "{name}" declares "{job}" of "{workflow}", that may start beside a running one'))
+def may_start_beside(hooks, name, job, workflow):
+    hooks.append(Hook(name, lambda config, workflows: [_deploy(job, workflow, RAN, beside=True)]))
+
+
+@given(parsers.parse('the package "{name}" declares "{job}" of "{workflow}", saying nothing of a running one'))
+def says_nothing(hooks, name, job, workflow):
+    hooks.append(Hook(name, lambda config, workflows: [_deploy(job, workflow, RAN)]))
+
+
+@given(parsers.parse('the package "{name}" declares a job whose beside is a text'))
+def beside_a_text(hooks, name):
+    hooks.append(Hook(name, lambda config, workflows: [jobs.WHEEL | {"beside": "yes"}]))
+
+
 @given(parsers.parse('the package "{name}" fails with ValueError "{message}"'))
 def fails(hooks, name, message):
     def broken(config, workflows):
@@ -184,6 +219,11 @@ def offers(asked, name, labels, field, start):
     given_input = next(i for i in job["inputs"] if i["name"] == field)
     assert ", ".join(o["label"] for o in given_input["options"]) == labels
     assert given_input["start"] == start
+
+
+@then(parsers.re(r'"(?P<name>[^"]+)" may start beside a run: (?P<may>yes|no)'))
+def may_beside(asked, name, may):
+    assert next(j for j in asked[0] if _name(j) == name)["beside"] is (may == "yes")
 
 
 @then(parsers.parse('it is told "{line}"'))
