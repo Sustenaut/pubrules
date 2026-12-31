@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.82.0 is released as v0.82.0 from commit 785571fc9f38518fa2743920fa928c1aefbf4df1.",
+      "content": "pubrules 0.83.0 is released as v0.83.0 from commit 40524d6d965a61b9429755ad6c0b2dca51c73ce9.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.82.0",
+            "0.83.0",
             "pubrules --version",
-            "pubrules 0.82.0",
-            "v0.82.0",
-            "785571fc9f38518fa2743920fa928c1aefbf4df1"
+            "pubrules 0.83.0",
+            "v0.83.0",
+            "40524d6d965a61b9429755ad6c0b2dca51c73ce9"
           ]
         ]
       },
-      "scope": "the published release v0.82.0 of pubrules",
+      "scope": "the published release v0.83.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "785571fc9f38518fa2743920fa928c1aefbf4df1"
+          "revision": "40524d6d965a61b9429755ad6c0b2dca51c73ce9"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.82.0 was released on 2026-12-30 from commit 785571fc9f38518fa2743920fa928c1aefbf4df1 with these changes.",
+      "content": "pubrules 0.83.0 was released on 2026-12-30 from commit 40524d6d965a61b9429755ad6c0b2dca51c73ce9 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,37 +57,41 @@
         ],
         "rows": [
           [
+            "fixed",
+            "`pubrules floors apply`: an exact npm override (`\"NAME\": \"VERSION\"`) that holds a copy below a floor is raised within its major, instead of the copy being left for a person"
+          ],
+          [
             "changed",
-            "In an environment named `release-*`, derived or declared, `pubrules protect --environments` no longer lets an administrator skip the reviewers, unless the protect block says `\"admins_bypass\": true`"
+            "pubrules pins pubdep 0.4.1, whose record lists the programs each cublet starts, and whose `facts` and `order.waits` say which packages wait for which. A package with a cublets record moves to it at its next `pubrules bump` or nightly, and `pubrules lock` writes its record again. It needs pubint 0.29.4 or later. pubrules' own record names every program its code starts"
+          ],
+          [
+            "internal",
+            "The five modules that use pubbase import what they use from its own module, so pubrules' cublets record names only the pubbase cublets each one uses (#499)"
           ],
           [
             "added",
-            "`whole-wave.yml` releases every package that is due, tier after tier, on one approval, with the convergence engine; `release-tier.yml` is one tier of it"
+            "`pubrules.api` for a tool that repairs what an update alone can't raise: `raise_floors` (what moved, and what was left with its cause by name), `copies_below`, `newest_fix`, and `change_npm`, which changes a package.json and its lock and puts both back when a package would go lower, cross a major or not be old enough"
           ],
           [
-            "changed",
-            "A release wave's done job no longer waits for a release that failed"
-          ],
-          [
-            "fixed",
-            "`release-wave.yml`: one failed `ready` job no longer skips the approval and the cuts of the other packages"
+            "added",
+            "release-wave.yml and release-tier.yml: each ready job adds what `pubdep facts` says of the repository's code since its last release tag to its report (src/pubrules/wave_facts.py, from the workflow's own commit), with pubdep in an environment of its own pinned by sha256 (wave-facts.lock); a failure leaves the report without facts, and the plan job's summary lists the order's edges a person should look at. release-wave.yml gains a `self` job, the only one with an OIDC token before the plan"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.82.0 of pubrules",
+      "scope": "the published release v0.83.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "785571fc9f38518fa2743920fa928c1aefbf4df1"
+          "revision": "40524d6d965a61b9429755ad6c0b2dca51c73ce9"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrules 0.82.0 passed these security checks before release on 2026-12-30.",
+      "content": "pubrules 0.83.0 passed these security checks before release on 2026-12-30.",
       "data": {
         "columns": [
           {
@@ -119,39 +123,39 @@
             "approval",
             "",
             "",
-            "https://github.com/Sustenaut/release-controlplane/actions/runs/52702083431"
+            "https://github.com/Sustenaut/release-controlplane/actions/runs/52719849619"
           ],
           [
             "approval",
             "approved_plan",
             "",
             "",
-            "cf6b9ca706d26d398a3aadd39ecdd74bacf370e705c2a66e2837c60f7a2b142d"
+            "3eb90211507f9922f3c47f6c84ca061508974978f418e5c7db7c3e5bcbfe549b"
           ],
           [
             "approval",
             "approved_sha",
             "",
             "",
-            "785571fc9f38518fa2743920fa928c1aefbf4df1"
+            "40524d6d965a61b9429755ad6c0b2dca51c73ce9"
           ],
           [
             "approval",
             "cut_sha",
             "",
             "",
-            "785571fc9f38518fa2743920fa928c1aefbf4df1"
+            "40524d6d965a61b9429755ad6c0b2dca51c73ce9"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.82.0 of pubrules",
+      "scope": "the published release v0.83.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "785571fc9f38518fa2743920fa928c1aefbf4df1"
+          "revision": "40524d6d965a61b9429755ad6c0b2dca51c73ce9"
         }
       ]
     }

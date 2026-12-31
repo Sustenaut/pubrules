@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "`pubrules.api` for a tool that repairs what an update alone can't raise: `raise_floors` (what moved, and what was left with its cause by name), `copies_below`, `newest_fix`, and `change_npm`, which changes a package.json and its lock and puts both back when a package would go lower, cross a major or not be old enough"
-}

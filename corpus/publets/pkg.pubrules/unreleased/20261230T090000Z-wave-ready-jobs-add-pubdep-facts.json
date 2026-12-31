@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "release-wave.yml and release-tier.yml: each ready job adds what `pubdep facts` says of the repository's code since its last release tag to its report (src/pubrules/wave_facts.py, from the workflow's own commit), with pubdep in an environment of its own pinned by sha256 (wave-facts.lock); a failure leaves the report without facts, and the plan job's summary lists the order's edges a person should look at. release-wave.yml gains a `self` job, the only one with an OIDC token before the plan"
-}

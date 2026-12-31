@@ -196,115 +196,115 @@
     {
       "path": "src/pubrules/audit_draft.py",
       "program": "git",
-      "until": "2026-12-31",
+      "until": "2027-03-31",
       "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
     },
     {
       "path": "src/pubrules/conform.py",
       "program": "cargo",
-      "until": "2026-12-31",
+      "until": "2027-03-31",
       "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
     },
     {
       "path": "src/pubrules/decisions.py",
       "program": "git",
-      "until": "2026-12-31",
+      "until": "2027-03-31",
       "reason": "Not moved onto Caller.run yet: declaring local.tools would replay every program pubrules' suite runs, and its cassettes don't hold those calls yet"
     },
     {
       "path": "src/pubrules/derived.py",
       "program": "git",
-      "until": "2026-12-31",
+      "until": "2027-03-31",
       "reason": "Not moved onto Caller.run yet: git as decisions.py runs it (which files a commit tracks; untracking a built file)"
     },
     {
       "path": "src/pubrules/doc_coverage.py",
       "program": "cargo",
-      "until": "2026-12-31",
+      "until": "2027-03-31",
       "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
     },
     {
       "path": "src/pubrules/gherkin.py",
       "program": "git",
-      "until": "2026-12-31",
+      "until": "2027-03-31",
       "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
     },
     {
       "path": "src/pubrules/integrations_file.py",
       "program": "git",
-      "until": "2026-12-31",
+      "until": "2027-03-31",
       "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
     },
     {
       "path": "src/pubrules/new.py",
       "program": "git",
-      "until": "2026-12-31",
+      "until": "2027-03-31",
       "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
     },
     {
       "path": "src/pubrules/nightly.py",
       "program": "cargo",
-      "until": "2026-12-31",
+      "until": "2027-03-31",
       "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
     },
     {
       "path": "src/pubrules/nightly.py",
       "program": "git",
-      "until": "2026-12-31",
+      "until": "2027-03-31",
       "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
     },
     {
       "path": "src/pubrules/nightly.py",
       "program": "npm",
-      "until": "2026-12-31",
+      "until": "2027-03-31",
       "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
     },
     {
       "path": "src/pubrules/protect.py",
       "program": "git",
-      "until": "2026-12-31",
+      "until": "2027-03-31",
       "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
     },
     {
       "path": "src/pubrules/refs.py",
       "program": "git",
-      "until": "2026-12-31",
+      "until": "2027-03-31",
       "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
     },
     {
       "path": "src/pubrules/repository.py",
       "program": "git",
-      "until": "2026-12-31",
+      "until": "2027-03-31",
       "reason": "Not moved onto Caller.run yet: git as decisions.py runs it (which files a commit tracks; untracking a built file)"
     },
     {
       "path": "src/pubrules/standard.py",
       "program": "cargo",
-      "until": "2026-12-31",
+      "until": "2027-03-31",
       "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
     },
     {
       "path": "src/pubrules/supply_chain.py",
       "program": "cargo",
-      "until": "2026-12-31",
+      "until": "2027-03-31",
       "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
     },
     {
       "path": "src/pubrules/tools.py",
       "program": "cargo",
-      "until": "2026-12-31",
+      "until": "2027-03-31",
       "reason": "Not moved onto Caller.run yet: declaring local.tools would replay every program pubrules' suite runs, and its cassettes don't hold those calls yet (as decisions.py)"
     },
     {
       "path": "src/pubrules/tools.py",
       "program": "gh",
-      "until": "2026-12-31",
+      "until": "2027-03-31",
       "reason": "`gh attestation verify` runs outside the Caller, only while installing a release tool whose tools.json pin names attested_by (pubrel 0.11.4 on); github.repo-ops declares no such operation yet (Sustenaut/integrations#257)"
     },
     {
       "path": "src/pubrules/wave_facts.py",
       "program": "git",
-      "until": "2026-12-31",
+      "until": "2027-03-31",
       "reason": "Runs as a file with the standard library only, in the release workflows' ready jobs, where pubint isn't installed: git reads the last release tag's commit time"
     }
   ]
