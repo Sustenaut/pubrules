@@ -19,7 +19,7 @@ import zipfile
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from pubrules import age, floors, nightly, npm_age, releases
+from pubrules import age, floors, nightly, npm_age, npm_parents, releases
 
 scenarios("age.feature")
 
@@ -171,7 +171,8 @@ def uv_asked(tmp_path, until, own):
 def manifest_of(found, name, version):
     """What a version's package.json says: `needs` of any version, `same` and `optional` of its own."""
     return {"name": name, "version": version,
-            "dependencies": {**{n: "*" for n in found["needs"]}, **{n: version for n in found["same"]}},
+            "dependencies": {**{n: "*" for n in found["needs"]}, **{n: version for n in found["same"]},
+                             **found.get("asks", {}).get(version, {})},
             "optionalDependencies": {n: version for n in found["optional"]}}
 
 
@@ -241,6 +242,29 @@ def npm_needs(registry, name, needs):
 @given(parsers.re(r'each version of "(?P<name>\w+)" there (?P<how>needs|has) the (?:optional )?"(?P<other>\w+)" of the same version'))
 def npm_same(registry, name, how, other):
     registry["packages"][name]["same" if how == "needs" else "optional"].append(other)
+
+
+@given(parsers.parse('"{name}" {version} there asks for "{other}" {wanted}'))
+def npm_asks(registry, name, version, other, wanted):
+    registry["packages"][name].setdefault("asks", {}).setdefault(version, {})[other] = wanted
+
+
+@when(parsers.parse('the packages that bring "{name}" are read'), target_fixture="parents")
+def parents_read(repo, name):
+    found = floors.below(repo, floors.read(repo / "floors-in.json"))
+    return npm_parents.newest_parents(repo, next(b for b in found if b.copy.package == name))
+
+
+@then(parsers.parse("raising {them} brings the fix"))
+def parents_are(parents, them):
+    assert parents == ({} if them == "none" else dict(re.findall(r'"([^"]+)" to ([\d.]+)', them)))
+
+
+@when(parsers.parse('package.json asks for them, and "{name}" may come in a newer major'))
+def parents_raised(repo, parents, name):
+    why = floors.change_npm(repo, "package-lock.json", floors.read(repo / "floors-in.json"),
+                            lambda config: config["dependencies"].update(parents), {name})
+    assert why == ""
 
 
 @given(parsers.parse('an npm lock with "{name}" and its "{other}" at {version}'))

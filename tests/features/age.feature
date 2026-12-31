@@ -290,6 +290,62 @@ Feature: A third-party release waits before a repository takes it
       | after  | app   |
       | before | zeta  |
 
+  Scenario: A newer version of the package that brings a copy brings the fix in a newer major
+    Given an npm registry with "app" 1.0.0 of "2026-11-01", 1.1.0 of "2026-11-02", 1.2.0 of "2026-12-27T09:00:00" and 2.0.0 of "2026-11-03"
+    And "app" 1.0.0 there asks for "demo" ^1.0.0
+    And "app" 1.1.0 there asks for "demo" ^2.0.0
+    And an npm registry with "demo" 1.0.0 of "2026-11-01" and 2.0.1 of "2026-11-02"
+    And an npm lock of "app" 1.0.0, "demo" 1.0.0
+    And a floors file whose advisory gives the "npm" package "demo" 2.0.1 as fixed
+    When the packages that bring "demo" are read
+    Then raising "app" to 1.1.0 brings the fix
+    When package.json asks for them, and "demo" may come in a newer major
+    Then the npm lock has "app" at 1.1.0 and "demo" at 2.0.1
+
+  Scenario Outline: Whether a newer version of a package brings the fix, where it asks for "<asked>"
+    Given an npm registry with "app" 1.0.0 of "2026-11-01" and 1.1.0 of "2026-11-02"
+    And "app" 1.0.0 there asks for "demo" ^1.0.0
+    And "app" 1.1.0 there asks for "demo" <asked>
+    And an npm registry with "demo" 1.0.0 of "2026-11-01" and 2.3.1 of "2026-11-02"
+    And an npm lock of "app" 1.0.0, "demo" 1.0.0
+    And a floors file whose advisory gives the "npm" package "demo" 2.3.1 as fixed
+    When the packages that bring "demo" are read
+    Then raising <them> brings the fix
+
+    Examples:
+      | asked    | them           |
+      | ^1.5.0   | none           |
+      | ^2.0.0   | "app" to 1.1.0 |
+      | 2        | "app" to 1.1.0 |
+      | ^3       | "app" to 1.1.0 |
+      | ~2.3.0   | "app" to 1.1.0 |
+      | ~2.2.0   | none           |
+      | 2.2.x    | none           |
+      | 2.3.1    | "app" to 1.1.0 |
+      | 2.3.0    | none           |
+      | >1 <2    | none           |
+
+  Scenario: A newer version that needs the package no more is a fix too
+    Given an npm registry with "app" 1.0.0 of "2026-11-01" and 1.1.0 of "2026-11-02"
+    And "app" 1.0.0 there asks for "demo" ^1.0.0
+    And an npm registry with "demo" 1.0.0 of "2026-11-01" and 2.0.1 of "2026-11-02"
+    And an npm lock of "app" 1.0.0, "demo" 1.0.0
+    And a floors file whose advisory gives the "npm" package "demo" 2.0.1 as fixed
+    When the packages that bring "demo" are read
+    Then raising "app" to 1.1.0 brings the fix
+
+  Scenario: A copy that a package brings which package.json does not name is left for a person
+    Given an npm registry with "app" 1.0.0 of "2026-11-01"
+    And "app" 1.0.0 there asks for "helper" ^1.0.0
+    And an npm registry with "helper" 1.0.0 of "2026-11-01" and 1.1.0 of "2026-11-02"
+    And "helper" 1.0.0 there asks for "demo" ^1.0.0
+    And "helper" 1.1.0 there asks for "demo" ^2.0.0
+    And an npm registry with "demo" 1.0.0 of "2026-11-01" and 2.0.1 of "2026-11-02"
+    And an npm lock of "app" 1.0.0, "helper" 1.0.0 and "demo" 1.0.0
+    And a floors file whose advisory gives the "npm" package "demo" 2.0.1 as fixed
+    When the packages that bring "demo" are read
+    Then raising none brings the fix
+
   Scenario: A fix npm can't install without a version that waits is left for a person
     Given an npm registry with "app" 1.0.0 of "2026-11-01"
     And every version of "app" there needs "demo"

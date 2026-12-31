@@ -32,6 +32,7 @@ from .hosting import dnskey
 from .hosting import settings as hosting_settings
 from .jobs import offered as repository_jobs
 from .nightly import PUBREL_VERSION as PUBREL_VERSION_INPUT
+from .npm_parents import newest_parents
 from .paths import confined
 from .protect import github_caller, on_default_branch, on_release_tags, remote_config, ruleset, tag_ruleset
 from .protect import differences as ruleset_differences
@@ -72,9 +73,10 @@ __all__ = [
     # version's sort key, whether one lies in an advisory's affected ranges, and which
     # of an advisory's fixes are too new to take yet.
     # What raises them: every copy an update alone can move, with the rest by cause; the
-    # copies still below; the newest version one may go to; and a change of an npm
+    # copies still below; the newest version one may go to; the packages that would bring
+    # a fix in a newer major, each with the version that does; and a change of an npm
     # package's package.json, put back when it can't stay.
-    "raise_floors", "copies_below", "newest_fix", "change_npm",
+    "raise_floors", "copies_below", "newest_fix", "newest_parents", "change_npm",
     # What those answer with, and every cause a copy can be left for.
     "RaisedFloors", "LeftCopy", "CopyBelow", "LockedCopy", "FLOOR_CAUSES",
     "floors_problems", "locked_copies", "version_key", "in_affected_range", "fixes_waiting",
