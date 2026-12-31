@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "`pubrules wave-pins --versions FILE --body FILE` (src/pubrules/wave_pins.py): moves a repository's pins to the versions FILE names by repository, and nothing else, in one commit, for the updates a release wave makes between its tiers. Every other version a lock has stays, unless a new version of ours needs another one that is old enough; it exits 3 and commits nothing where another of our packages would move, no set of versions fits, or GitHub does not say what a release carries. `locking.lock` takes `keep`, versions by package"
-}

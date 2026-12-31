@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "`pubrules protect` says what each GitHub environment nobody declares takes and who may approve in it, and says so too for a repository that has a deploy block and declares none"
-}
