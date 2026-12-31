@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "`pubrules wave-pins` waits up to eight minutes until the package index lists the versions a release wave has just uploaded, instead of giving the update up"
-}
