@@ -38,7 +38,7 @@ from .service_needs import Http, Refused, Unanswered, clean, retried
 REPOSITORY = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+")
 APPROVED = ("repository", "package", "sha", "size")  # what the approval is of, in the list's SHA-256
 UPDATE_MINUTES = 95.0  # the engine gives an update up after 90
-PROCESS = ("name", "does", "workflow", "app")  # what is said of a process, beside the files it may touch
+PROCESS = ("name", "does", "workflow", "calls", "app")  # what is said of a process, beside the files it may touch
 WHY = 300  # of a reason, as the engine keeps it: pubfleet joins every one `pubrel ready` gave
 TOP = "### Release wave"
 Answer = tuple[int, dict[str, str], str]  # the exit code, the step's outputs, the summary
@@ -48,9 +48,11 @@ def _path(wave_id: str, rest: str = "") -> str:
     return f"/whole-waves/{urllib.parse.quote(wave_id)}{rest}"
 
 
-def _asked(http: Http, minutes: float, what: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+def _asked(http: Http, minutes: float, what: Callable[[], dict[str, Any]],
+           late: str = "the engine did not answer, or does not know this run as the wave's") -> dict[str, Any]:
     """`what`, asked again for `minutes` while the engine doesn't answer, or doesn't know this run as the
-    wave's yet: GitHub may list a run later than it starts its first job. Refused says why it has no answer."""
+    wave's yet: GitHub may list a run later than it starts its first job. Refused says why it has no answer:
+    `late` when the time is up."""
     def patient() -> dict[str, Any]:
         try:
             return what()
@@ -60,7 +62,7 @@ def _asked(http: Http, minutes: float, what: Callable[[], dict[str, Any]]) -> di
             raise
     answer = retried(http, http.clock() + minutes * 60, patient)
     if answer is None:
-        raise Refused("the engine did not answer, or does not know this run as the wave's")
+        raise Refused(late)
     return answer
 
 
@@ -82,10 +84,13 @@ def _no(title: str, why: object) -> str:
 
 
 def _processes(answer: dict[str, Any]) -> list[dict[str, Any]]:
-    """The automated processes whose merges the wave takes too, each with what it may touch."""
+    """The automated processes whose merges the wave takes too, each with what it may touch. One with a
+    field _covered wouldn't show is refused: the approval would cover what nobody was shown."""
     found = answer.get("processes") or []
     if not isinstance(found, list) or not all(
-            isinstance(p, dict) and all(isinstance(p.get(k), str) and p[k] for k in PROCESS) for p in found):
+            isinstance(p, dict) and all(isinstance(p.get(k), str) and p[k] for k in PROCESS)
+            and all(isinstance(v, list) and v and all(isinstance(path, str) for path in v) for k, v in p.items() if k not in PROCESS)
+            for p in found):
         raise Refused("the engine's answer names processes that can't be read")
     return found
 
@@ -94,8 +99,8 @@ def _covered(process: dict[str, Any]) -> str:
     may = "".join(f"- {clean(key)}: {', '.join(f'`{clean(path)}`' for path in paths)}\n"
                   for key, paths in process.items() if isinstance(paths, list))
     return (f"\nThe approval covers {clean(process['name'])} between the tiers too: a process that {clean(process['does'])}, once "
-            f"the checks pass. `{clean(process['workflow'])}` does it, {clean(process['app'])}[bot] merges it, and the engine "
-            f"checks that it touches nothing but this:\n\n{may}")
+            f"the checks pass. `{clean(process['workflow'])}` does it with `{clean(process['calls'])}`, "
+            f"{clean(process['app'])}[bot] merges it, and the engine checks that it touches nothing but this:\n\n{may}")
 
 
 def list_sha256(rows: list[dict[str, str]], processes: list[dict[str, Any]]) -> str:
@@ -156,7 +161,9 @@ def look(http: Http, engine: str, wave_id: str, minutes: float) -> Answer:
     try:
         answer = _asked(http, minutes, lambda: call(http, engine, "GET", _path(wave_id)))
         if answer.get("updating") is True:
-            answer = _asked(http, UPDATE_MINUTES, lambda: _updated(call(http, engine, "GET", _path(wave_id))))
+            answer = _asked(http, UPDATE_MINUTES, lambda: _updated(call(http, engine, "GET", _path(wave_id))),
+                            f"its packages were still moving to the versions just released after {UPDATE_MINUTES:.0f} minutes, "
+                            "or the engine stopped answering")
         rows, tier = _rows(answer), answer.get("tier")
         if type(tier) is not int:
             raise Refused("the engine's answer names no tier")

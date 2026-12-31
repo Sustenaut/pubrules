@@ -22,7 +22,7 @@ Feature: The stages of the whole-wave workflow and its tiers
     Then the stage ends with 0
     And the summary includes "That covers this list and what is said below and nothing else"
     And the summary includes "The approval covers version updates between the tiers too: a process that moves pins, once the checks pass."
-    And the summary includes "sustenaut-nightly[bot] merges it"
+    And the summary includes "`o/r/.github/workflows/w.yml` does it with `o/s/.github/workflows/w.yml`, sustenaut-nightly[bot] merges it"
     And the summary includes "- locks: `**/*.lock`"
 
   Scenario Outline: Processes the run wasn't started with, or that can't be read, are not shown for approval
@@ -35,6 +35,8 @@ Feature: The stages of the whole-wave workflow and its tiers
       | what                          | says                                                      |
       | they may touch one file more  | The engine's list is not the one this run was started for |
       | nobody says which App merges  | The engine's answer names processes that can't be read    |
+      | nobody says what it calls     | The engine's answer names processes that can't be read    |
+      | it says more than is shown    | The engine's answer names processes that can't be read    |
 
   Scenario Outline: A list that isn't the run's, or can't be read, is not shown
     Given <engine>
@@ -129,6 +131,7 @@ Feature: The stages of the whole-wave workflow and its tiers
     Then the stage ends with 1
     And the step outputs no "go"
     And the tier waited between 90 and 95 minutes
+    And the summary includes "Its packages were still moving to the versions just released after 95 minutes, or the engine stopped answering"
 
   Scenario: With nothing left the wave is ended
     Given pubrel is "released"

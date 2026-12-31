@@ -95,10 +95,10 @@ def refuses_first(stage, times, status, reason):
     stage.first = [times, status, reason]
 
 
-PROCESS = {"name": "version updates", "does": "moves pins", "workflow": "o/r/.github/workflows/w.yml", "app": "sustenaut-nightly",
-           "locks": ["**/*.lock"]}
+PROCESS = {"name": "version updates", "does": "moves pins", "workflow": "o/r/.github/workflows/w.yml",
+           "calls": "o/s/.github/workflows/w.yml", "app": "sustenaut-nightly", "locks": ["**/*.lock"]}
 # The engine's own SHA-256 of the list and this process (its whole_waves.list_sha256).
-BOTH_SHA = "a6848a42f2f251f512ce4bc86f4fcbe6624d3049adab7dc018568f80f7c53e25"
+BOTH_SHA = "a60130787d956dc90fd04b31e734de5427211e0b44cddc848b9c6a828b7ceaf8"
 
 
 @given("the wave takes version updates too")
@@ -116,6 +116,18 @@ def touches_more(stage):
 def no_app(stage):
     takes_updates(stage)
     del stage.answer["processes"][0]["app"]
+
+
+@given("the wave takes version updates too, but nobody says what it calls")
+def no_calls(stage):
+    takes_updates(stage)
+    del stage.answer["processes"][0]["calls"]
+
+
+@given("the wave takes version updates too, but it says more than is shown")
+def says_more(stage):
+    takes_updates(stage)
+    stage.answer["processes"][0]["also"] = "anything"
 
 
 @given(parsers.parse("an update of pubfleet is under way for {times:d} questions, and moves it"))
