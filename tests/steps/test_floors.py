@@ -141,7 +141,25 @@ def stand_in(monkeypatch, state, act):
 def npm_stands_in(repo, monkeypatch, state, where, version):
     def act(cwd, argv):
         lock = npm_lock(repo)
-        lock["packages"][where]["version"] = version
+        lock["packages"].setdefault(where, {})["version"] = version
+        (repo / "package-lock.json").write_text(json.dumps(lock))
+    stand_in(monkeypatch, state, act)
+
+
+@given(parsers.parse('the floors file has a second npm floor for "{name}"'))
+def second_npm(floors_path, name):
+    block = json.loads(floors_path.read_text())
+    block["floors"].append({**block["floors"][0], "package": name})
+    floors_path.write_text(json.dumps(block))
+
+
+@given(parsers.parse('npm stands in, moving what is overridden to its fix, but "{name}" to "{version}"'))
+def npm_moves_overridden(repo, monkeypatch, state, name, version):
+    def act(_cwd, _argv):
+        lock = npm_lock(repo)
+        for key in json.loads((repo / "package.json").read_text())["overrides"]:
+            package = key.split("@")[0]
+            lock["packages"][f"node_modules/{package}"] = {"version": version if package == name else "11.0.12"}
         (repo / "package-lock.json").write_text(json.dumps(lock))
     stand_in(monkeypatch, state, act)
 
@@ -295,6 +313,23 @@ def changed_npm(repo, floors_path, state, name, version):
                                      lambda config: config.setdefault("overrides", {}).update({name: version}))
 
 
+@when(parsers.parse('package.json\'s "{parent}" is raised to "{version}", which may bring a new major of "{name}"'))
+def raised_parent(repo, floors_path, state, parent, version, name):
+    state["files"] = {p: (repo / p).read_bytes() for p in ("package.json", "package-lock.json")}
+    state["why"] = floors.change_npm(repo, "package-lock.json", floors.read(floors_path),
+                                     lambda config: config.update(dependencies={parent: version}), {name})
+
+
+@given(parsers.parse('npm stands in, moving "{where}" to "{version}" and "{other}" to "{at}"'))
+def npm_moves_two(repo, monkeypatch, state, where, version, other, at):
+    def act(_cwd, _argv):
+        lock = npm_lock(repo)
+        for place, v in ((where, version), (other, at)):
+            lock["packages"].setdefault(place, {})["version"] = v
+        (repo / "package-lock.json").write_text(json.dumps(lock))
+    stand_in(monkeypatch, state, act)
+
+
 @then("the change stays")
 def change_stays(state):
     assert state["why"] == ""
@@ -352,7 +387,7 @@ def package_npm_stands_in(repo, monkeypatch, state, package, where, version):
     def act(cwd, argv):
         state["cwd"] = cwd
         lock = json.loads((repo / package / "package-lock.json").read_text())
-        lock["packages"][where]["version"] = version
+        lock["packages"].setdefault(where, {})["version"] = version
         (repo / package / "package-lock.json").write_text(json.dumps(lock))
     stand_in(monkeypatch, state, act)
 

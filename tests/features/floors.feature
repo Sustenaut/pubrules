@@ -122,6 +122,32 @@ Feature: Advisory floors
     Then package.json overrides "minimatch" with "10.2.0"
     And package.json overrides "minimatch@>=11.0.0 <11.0.10" with ">=11.0.10 <12.0.0"
 
+  Scenario: A copy npm takes to another major is put back, and the others are raised all the same
+    Given the npm lock has "minimatch" "11.0.3" at "node_modules/minimatch"
+    And the npm lock has "brace" "11.0.1" at "node_modules/brace"
+    And the floors file has a second npm floor for "brace"
+    And npm stands in, moving what is overridden to its fix, but "brace" to "12.0.0"
+    When pubrules applies the floors
+    Then the floors moved "minimatch 11.0.3 -> 11.0.12 at node_modules/minimatch (GHSA-minimatch)"
+    And package.json's only override is "minimatch@>=11.0.0 <11.0.10" with ">=11.0.10 <12.0.0"
+    And the floors left "brace" for the cause "npm-failed"
+    And the floors left "brace 11.0.1 at node_modules/brace: its override was put back (brace 12.0.0 is of a major the lock had no copy of)"
+
+  Scenario: A raised copy may bring something else in a newer major
+    Given the npm lock has "minimatch" "11.0.3" at "node_modules/minimatch"
+    And the npm lock has "brace" "1.0.0" at "node_modules/brace"
+    And npm stands in, moving "node_modules/minimatch" to "11.0.12" and "node_modules/brace" to "2.0.0"
+    When pubrules applies the floors
+    Then the floors moved "minimatch 11.0.3 -> 11.0.12 at node_modules/minimatch (GHSA-minimatch)"
+
+  Scenario: A raise that would give a package that stays another major is put back
+    Given the npm lock has "minimatch" "11.0.3" at "node_modules/minimatch"
+    And the npm lock has "glob" "7.2.3" at "node_modules/glob", which needs "brace"
+    And the npm lock has "brace" "1.0.0" at "node_modules/brace"
+    And npm stands in, moving "node_modules/minimatch" to "11.0.12" and "node_modules/brace" to "2.0.0"
+    When pubrules applies the floors
+    Then the floors left "minimatch 11.0.3 at node_modules/minimatch: its override was put back (glob would get brace 2.0.0, another major than 1.0.0)"
+
   Scenario: A copy something else holds below the floor is left as still below
     Given a package.json with the override "minimatch@^11": "11.0.3"
     And the npm lock has "minimatch" "11.0.3" at "node_modules/minimatch"
@@ -288,6 +314,26 @@ Feature: Advisory floors
     And npm stands in, dropping "node_modules/glob/node_modules/minimatch"
     When package.json's override of "minimatch@^3" is changed to "9.0.9"
     Then the change is put back: "glob would get minimatch 9.0.9, another major than 3.1.5"
+
+  Scenario: A newer version of the package that needs it may bring a new major, where the tool says so
+    Given the npm lock has "glob" "7.2.3" at "node_modules/glob", which needs "minimatch"
+    And the npm lock has "minimatch" "10.2.0" at "node_modules/minimatch"
+    And npm stands in, moving "node_modules/glob" to "7.3.0" and "node_modules/minimatch" to "11.0.12"
+    When package.json's "glob" is raised to "^7.3.0", which may bring a new major of "minimatch"
+    Then the change stays
+
+  Scenario Outline: A new major the tool allows is still put back when <case>
+    Given the npm lock has "glob" "7.2.3" at "node_modules/glob", which needs "minimatch"
+    And the npm lock has "minimatch" "10.2.0" at "node_modules/minimatch"
+    And npm stands in, moving "node_modules/glob" to "<glob>" and "node_modules/minimatch" to "<minimatch>"
+    When package.json's "glob" is raised to "^7.3.0", which may bring a new major of "<allowed>"
+    Then the change is put back: "<why>"
+
+    Examples:
+      | case                             | glob  | minimatch | allowed   | why                                                          |
+      | what needs it stays as it was    | 7.2.3 | 11.0.12   | minimatch | glob would get minimatch 11.0.12, another major than 10.2.0  |
+      | it is an older major             | 7.3.0 | 9.0.9     | minimatch | minimatch 9.0.9 is of a major the lock had no copy of        |
+      | it was allowed for another       | 7.3.0 | 11.0.12   | glob      | minimatch 11.0.12 is of a major the lock had no copy of      |
 
   Scenario: apply needs the floors file
     When I run pubrules "floors" "apply"

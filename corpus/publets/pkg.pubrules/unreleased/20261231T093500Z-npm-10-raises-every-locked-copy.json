@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "`pubrules floors apply` raises an npm copy whose name sorts before that of the package that needs it, which npm 10 left where it was. For a fix that is only in a newer major, `api.newest_parents` names the packages in package.json that bring it when raised, and `api.change_npm` takes `majors`: the packages that may come in a newer major that way"
+}
