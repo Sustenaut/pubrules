@@ -41,7 +41,9 @@ its latest release, as it moves any other pin. Only where a repository has
 no pin yet (`pubrules new`, `pubrules init`, a launcher written for the
 first time) is one read: from the release-state file `PUBRULES_RELEASES`
 names, when its `releases` block lists the package, otherwise from the
-package's latest GitHub release.
+package's latest GitHub release. The file's `latest` block, such as
+`{"OWNER/REPO": {"version": "1.2.3", "commit": "..."}}`, answers for
+GitHub when `pubrules pins` moves the pin of another repository's workflow.
 
 pubdep is the exception: pubrules holds its version, and
 `tests/requirements-pubrules.txt` pins it where pyproject.toml has a
@@ -534,6 +536,18 @@ nothing, so the build fetches and makes everything anew; pubactions'
 [pubhost](https://github.com/Sustenaut/pubhost)'s, and its `deploy-static` runs
 it before every deploy. Their exceptions are declared in `pubrules.json`'s
 `exceptions`, beside the Rust standard's, which `pubrules conform` reads alone.
+
+## What a third-party update can newly do
+
+Every repository has `.github/workflows/third-party.yml`, which calls pubfleet's report on
+the third-party versions a pull request brings
+([pubfleet's README](https://github.com/Sustenaut/pubfleet#third-party-updates)).
+`pubrules sync` writes it, all but the pin: it keeps the pin the file has, when that is
+pubfleet's own workflow at a release's commit, and the nightly moves it to pubfleet's latest
+release. The report blocks nothing. Don't make it a required check. The nightly leaves it out
+of what a merge waits for by the workflow's name, `third-party`, so `sync --check` fails when
+that, or anything else but the pin, is changed. In pubfleet itself the file is
+`outside-packages.yml`.
 
 ## The supply-chain report
 

@@ -89,6 +89,10 @@ def conforming(repo, env):
     for path in managed("rust"):
         (repo / path).parent.mkdir(parents=True, exist_ok=True)
         (repo / path).write_text(render(every[path], values({"kind": "rust"})))
+    from pubrules.updates_report import caller  # noqa: PLC0415
+    at, text = caller(repo, "Sustenaut")
+    (repo / at).parent.mkdir(parents=True, exist_ok=True)
+    (repo / at).write_text(text)
     env["PUBRULES_TODAY"] = "2026-10-12"
 
 

@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "`pubrules sync` writes `.github/workflows/third-party.yml`, pubfleet's report on what a pull request's new third-party versions can newly do, in every repository. It keeps the pin the file has, which the nightly moves, and `sync --check` fails while the file is missing or differs in anything else"
+}

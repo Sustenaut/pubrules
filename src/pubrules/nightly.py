@@ -332,19 +332,28 @@ def others_by_release(text: str, name: str, skip: set[str], changes: list[str]) 
     """`text` with each other repository's workflow pin (OTHER_PIN) moved to that
     repository's latest release, by the commit of its tag, or by the tag where the
     convergence engine takes tokens only so (ci.OTHERS_BY_TAG); the moves said in
-    `changes`. One whose latest release cannot be read stays."""
+    `changes`. One whose latest release cannot be read stays, and so
+    does a pin by commit when the commit of the new tag cannot be."""
     from .ci import OTHERS_BY_TAG  # noqa: PLC0415
 
     def move(m: re.Match[str]) -> str:
         if m["repo"].lower() in skip:
             return m.group(0)
         slug = f"{m['owner']}/{m['repo']}"
-        latest = latest_tag(slug)
+        by_tag = m["path"].strip("/@") in OTHERS_BY_TAG
+        latest, commit = releases.stated_latest(slug)
         if latest is None:
+            latest = latest_tag(slug)
+            if latest is None:
+                return m.group(0)
+            commit = None if by_tag else tagged(
+                f"{os.environ.get('PUBRULES_GIT_BASE', 'https://github.com')}/{slug}", latest)
+        if by_tag:
+            commit = None
+        elif commit is None and m["commit"]:  # a pin by commit never becomes one by tag
+            print(f"pubrules: warning: {name}: {slug} stays at {m['version']}, pinned by commit", file=sys.stderr)
             return m.group(0)
         version = latest[1:]
-        by_tag = m["path"].strip("/@") in OTHERS_BY_TAG
-        commit = None if by_tag else tagged(f"{os.environ.get('PUBRULES_GIT_BASE', 'https://github.com')}/{slug}", latest)
         if version == m["version"] and (commit is None or commit == m["commit"]):
             return m.group(0)
         changes.append(f"{name}: {slug} {m['version']} -> {version}" if version != m["version"]
