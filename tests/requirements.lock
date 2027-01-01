@@ -548,8 +548,8 @@ pubdep==0.4.2 \
     --hash=sha256:3466b98f468fa20ac6b0cdf7c43d72b24371298d3f4ae2137f77a750f5017b99
 pubint==0.30.0 \
     --hash=sha256:7fdcff0bda91a0fbcb436dda55517f8cddf51ec85701d1f95cd2836709421435
-pubtestrules==0.9.3 \
-    --hash=sha256:5eb35f5b92e2e7a89797ed445cda19a715ccca0bad798ab521eec4b158a4e537
+pubtestrules==0.9.4 \
+    --hash=sha256:47a486ebb65d4b6fea5da181241a95d8c29231d7fed3cc51b2b9928bd512a3ad
 pycparser==3.12 \
     --hash=sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e \
     --hash=sha256:f03387877eab82ce01bbdfd0ba7252ee55a90b1c708d5129e2ce915475cf1db6
