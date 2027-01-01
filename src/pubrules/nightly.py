@@ -974,7 +974,8 @@ def pins(root: Path, pubrel: str, lock: bool = True, held: list[dict] | None = N
         sync(root, check=False)
     changes += follow(root, scans)
     modules_by_release(root, skip, changes)
-    scripts_by_release(root, skip, changes)
+    # A provider's script moves too: its package's hook moves the providers entry alone.
+    scripts_by_release(root, {"pubrules"}, changes)
     # deploy.providers' wheels too: a hand-written requirement of one keeps up with
     # the providers entry its package's hook moved. pubrules' are sync's to write.
     wheels = wheels_by_release(root, {"pubrules"}, changes)

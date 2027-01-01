@@ -1439,6 +1439,15 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
       | a call given no runs-on    | uses: o/r/.github/workflows/x.yml@v1\n    with: { other: x } | deploy.yml:3 job deploy calls o/r/.github/workflows/x.yml with no runs-on |
       | a call given nothing       | uses: o/r/.github/workflows/x.yml@v1                  | deploy.yml:3 job deploy calls o/r/.github/workflows/x.yml with no runs-on |
 
+  Scenario: A workflow that is no YAML is passed over by the check for calls
+    Given a Node repository whose ci block is '{"runs-on": "my-runners"}'
+    And the repository's own workflow "deploy.yml" has the job "deploy" whose runs-on is written as:
+      """
+      uses: [o/r/.github/workflows/x.yml@v1
+      """
+    When I look for the runners its workflows name literally
+    Then none is found
+
   Scenario: Without a default, as public repositories have none, GitHub's runners and calls pass
     Given a Node repository whose ci block is '{}'
     And the repository's own workflow "deploy.yml" has the job "deploy" whose runs-on is written as:

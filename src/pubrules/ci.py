@@ -769,7 +769,10 @@ def _calls_without_runner(text: str) -> list[tuple[int, str, str]]:
     gives it no runs-on: its line, its name and what it calls. `# pinned` on the job's first
     line or its uses line keeps one as it is. A workflow of this repository's own is read itself."""
     import yaml  # noqa: PLC0415
-    top = yaml.compose(text, Loader=yaml.SafeLoader)
+    try:
+        top = yaml.compose(text, Loader=yaml.SafeLoader)
+    except yaml.YAMLError:
+        return []  # no workflow GitHub would run
 
     def entries(node: Any) -> list[tuple[Any, Any]]:
         return node.value if isinstance(node, yaml.MappingNode) else []

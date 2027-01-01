@@ -709,6 +709,14 @@ def latest_release_is(monkeypatch, slug, tag):
     monkeypatch.setattr(nightly, "latest_tag", lambda s: tag if s == slug else None)
 
 
+@given(parsers.parse('pubrules.json\'s deploy.providers has the wheel of "{slug}" {version}'))
+def provider_wheel(repo, slug, version):
+    name = slug.split("/")[1]
+    wheel = f"https://github.com/{slug}/releases/download/v{version}/{name}-{version}-py3-none-any.whl"
+    (repo / "pubrules.json").write_text(json.dumps({"deploy": {"providers": [{"wheel": wheel, "sha256": "0" * 64}]}}))
+    assert nightly.provided(repo) == {name}
+
+
 @when("the nightly moves the pins alone", target_fixture="moves")
 def moves_pins(repo):
     return nightly.pins(repo, "", lock=False)

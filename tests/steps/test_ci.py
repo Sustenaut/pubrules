@@ -1553,3 +1553,14 @@ def ci_grants(repo, permissions):
 def entry_grants(repo, parsed_entry, job, permissions):
     granted = the_entry(repo, parsed_entry)["jobs"][job]["permissions"]
     assert granted == dict(p.split(": ") for p in permissions.split(", ")), granted
+
+
+@when("I look for the runners its workflows name literally", target_fixture="literal")
+def look_for_literal(repo):
+    from pubrules.ci import literal_runners  # noqa: PLC0415
+    return literal_runners(repo, json.loads((repo / "pubrules.json").read_text()), set())
+
+
+@then("none is found")
+def none_found(literal):
+    assert literal == []

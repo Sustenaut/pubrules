@@ -161,6 +161,13 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     Then it says "backups/sometool: o/sometool 0.4.3 -> 0.5.2"
     And the file "backups/sometool" includes "version=0.5.2"
 
+  Scenario: The nightly moves a copied script's version where the tool is a deploy provider too
+    Given the latest release of "o/sometool" is "v0.5.2"
+    And the committed script "backups/sometool" runs "o/sometool" at "version=0.4.3"
+    And pubrules.json's deploy.providers has the wheel of "o/sometool" 0.4.3
+    When the nightly moves the pins alone
+    Then it says "backups/sometool: o/sometool 0.4.3 -> 0.5.2"
+
   Scenario Outline: The nightly leaves a copied script's version where it <why>
     Given the latest release of "o/sometool" is "v0.5.2"
     And the committed script "backups/sometool" runs "o/sometool" at "<line>"
