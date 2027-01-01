@@ -3,7 +3,9 @@ reads `pages`, and GitHub's releases come from `gh_api`, as in test_age.py."""
 
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
+import http.client
 import json
 import re
 import subprocess
@@ -32,6 +34,8 @@ def world(monkeypatch):
         if url not in found["pages"]:
             raise OSError(f"no answer from {url}")
         headers, body = found["pages"][url]
+        if body is None:
+            raise http.client.IncompleteRead(b"half")
         return headers, b"" if method == "HEAD" else body.encode()
 
     def api(_caller, _method, path, operation):
@@ -62,21 +66,37 @@ def serves(world, url, day, body):
     world["pages"][url] = ({"last-modified": format_datetime(age.moment(f"{day}T00:00:00Z"), usegmt=True)} if day else {}, body)
 
 
-def registry_answers(world, registry, image, headers):
+@given(parsers.parse('"{url}" is cut off'))
+def cut_off(world, url):
+    world["pages"][url] = ({}, None)
+
+
+@given(parsers.parse('Google\'s channel gives gcloud "{version}"'))
+def gcloud_channel(world, version):
+    page = {"components": [{"id": "gcloud", "version": {"build_number": 0, "version_string": "1.0"}}], "version": version}
+    world["pages"]["https://dl.google.com/dl/cloudsdk/channels/rapid/components-2.json"] = ({}, json.dumps(page, indent=2))
+
+
+def registry_answers(world, registry, image, digest, day):
     name, tag = image.rsplit(":", 1)
-    path = "token" if registry == "ghcr.io" else "v2/auth"
-    world["pages"][f"https://{registry}/{path}?service={registry}&scope=repository:{name}:pull"] = ({}, '{"token": "t"}')
-    world["pages"][f"https://{registry}/v2/{name}/manifests/{tag}"] = (headers, "")
+    if registry == "quay.io":
+        pushed = int(dt.datetime.fromisoformat(f"{day}T00:00:00+00:00").timestamp())
+        tags = [{"name": tag, "manifest_digest": digest, "start_ts": pushed}] if digest else []
+        world["pages"][f"https://quay.io/api/v1/repository/{name}/tag/?onlyActiveTags=true&specificTag={tag}"] = (
+            {}, json.dumps({"tags": tags}))
+        return
+    world["pages"][f"https://ghcr.io/token?service=ghcr.io&scope=repository:{name}:pull"] = ({}, '{"token": "t"}')
+    world["pages"][f"https://ghcr.io/v2/{name}/manifests/{tag}"] = ({"docker-content-digest": digest} if digest else {}, "")
 
 
-@given(parsers.parse('"{registry}" has "{image}" at the digest of "{content}"'))
-def registry_has(world, registry, image, content):
-    registry_answers(world, registry, image, {"docker-content-digest": f"sha256:{sha(content)}"})
+@given(parsers.re(r'"(?P<registry>[^"]+)" has "(?P<image>[^"]+)" at the digest of "(?P<content>[^"]+)"(?:, pushed on "(?P<day>[^"]+)")?'))
+def registry_has(world, registry, image, content, day):
+    registry_answers(world, registry, image, f"sha256:{sha(content)}", day or "2026-12-10")
 
 
 @given(parsers.parse('"{registry}" answers "{image}" without a digest'))
 def registry_without(world, registry, image):
-    registry_answers(world, registry, image, {})
+    registry_answers(world, registry, image, "", "2026-12-10")
 
 
 @given(parsers.parse('Docker Hub has "{name}" with "{rest}" as:'))
@@ -175,6 +195,11 @@ def tool_repository(repo, world):
 @given("its pubrules.json turns the images on")
 def images_on(repo):
     (repo / "pubrules.json").write_text('{"kind": "utility", "update": {"images": true}}')
+
+
+@given(parsers.parse("its pubrules.json is '{config}'"))
+def config_is(repo, config):
+    (repo / "pubrules.json").write_text(config)
 
 
 @when("the nightly runs on it", target_fixture="ran")

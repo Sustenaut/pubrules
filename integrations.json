@@ -192,6 +192,10 @@
     {
       "host": "dl.google.com",
       "reason": "The Google Cloud CLI's public downloads and newest version, which `pubrules images` reads, with no account or key"
+    },
+    {
+      "host": "quay.io",
+      "reason": "Quay's public list of an image's tags, which `pubrules images` reads, with no account or key"
     }
   ],
   "other_secrets": [

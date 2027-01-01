@@ -30,9 +30,10 @@ SECURITY = ("fuzz", "dependabot", "sonar")
 
 def by_language(name: str, given: object, defaults: dict[str, bool]) -> dict[str, bool]:
     """A per-language switch: an object naming some languages, or one
-    boolean for all of them, over the defaults."""
+    boolean for all of them, over the defaults. `true` turns on no more than
+    the defaults do: what is off by default (`images`) is turned on by name."""
     if isinstance(given, bool):
-        return dict.fromkeys(defaults, given)
+        return dict(defaults) if given else dict.fromkeys(defaults, False)
     if not isinstance(given, dict):
         sys.exit(f"pubrules: pubrules.json's {name} must be an object, such as "
                  '{"rust": true, "python": false}, or true or false for every language')

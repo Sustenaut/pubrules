@@ -1411,11 +1411,14 @@ moves, and npm packages `package.json` names by a git tag.
   `COPY --from=` too, from ghcr.io, quay.io or Docker Hub. It comes out with its digest.
   A Docker Hub image built again under the same version, on a patched base, is taken too.
 
-Each stays within its major version, and kubectl within its minor one. A newer major is said on
-stderr, for a person to take. What it leaves alone: our own images, an image at a moving
+Each stays within its major version, and kubectl, Python and Terraform within their minor
+one. A newer one beyond that is said on stderr, for a person to take. gcloud alone has no
+such limit, since its first number counts its releases, one every week or two. The
+3 days count from when Docker Hub or quay.io says the tag was pushed. ghcr.io doesn't say,
+so there they count from the GitHub release. What it leaves alone: our own images, an image at a moving
 tag (`python:3.14-slim`), and one pinned by a variable or by a digest alone, so write
 `app:v1.2.3@sha256:...` rather than `app@sha256:...`. It is off until `pubrules.json`
-sets `"update": { "images": true }`, because where merging deploys, it restarts the service.
+sets `"update": { "images": true }` (`"update": true` leaves it off), because where merging deploys, it restarts the service.
 
 ### A new release waits
 

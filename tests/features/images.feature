@@ -31,6 +31,38 @@ Feature: The nightly moves the tools a Dockerfile pins and the images a reposito
     When the images are moved
     Then the Dockerfile pins "KUBECTL" at "v1.37.4" with the hash of "the new kubectl"
 
+  Scenario: rustup stays within its major version
+    Given "https://static.rust-lang.org/rustup/release-stable.toml" serves "version = '2.0.0'"
+    And a Dockerfile pins "RUSTUP" at "1.29.3" from "https://static.rust-lang.org/rustup/archive/${RUSTUP}/rustup-init"
+    When the images are moved
+    Then nothing moves
+    And stderr says "rustup 2.0.0 is a new major version"
+
+  Scenario: gcloud moves whatever its first number, which counts its releases
+    Given Google's channel gives gcloud "598.0.0"
+    And "https://dl.google.com/dl/cloudsdk/cli-598.0.0.tar.gz" of "2026-12-10" serves "the new gcloud"
+    And a Dockerfile pins "GCLOUD" at "593.0.0" from "https://dl.google.com/dl/cloudsdk/cli-${GCLOUD}.tar.gz"
+    When the images are moved
+    Then the Dockerfile pins "GCLOUD" at "598.0.0" with the hash of "the new gcloud"
+
+  Scenario: A download that is cut off leaves that pin, and the others move
+    Given "https://dl.k8s.io/release/stable-1.37.txt" is cut off
+    And a Dockerfile pins "KUBECTL" at "v1.37.2" from "https://dl.k8s.io/release/${KUBECTL}/bin/kubectl"
+    And GitHub's releases of "o/proxy" are "v7.15.5" of "2026-10-10"
+    And "ghcr.io" has "o/proxy:v7.15.5" at the digest of "the proxy"
+    And a manifest runs "ghcr.io/o/proxy:v7.15.5"
+    When the images are moved
+    Then it says only "k8s/app.yaml: ghcr.io/o/proxy v7.15.5, pinned by digest"
+    And stderr says "Dockerfile: KUBECTL stays at v1.37.2"
+
+  Scenario: An image whose registry cuts off its answer stays
+    Given GitHub's releases of "o/proxy" are "v7.15.5" of "2026-10-10"
+    And "https://ghcr.io/token?service=ghcr.io&scope=repository:o/proxy:pull" is cut off
+    And a manifest runs "ghcr.io/o/proxy:v7.15.5"
+    When the images are moved
+    Then nothing moves
+    And stderr says "ghcr.io/o/proxy stays at v7.15.5"
+
   Scenario: A channel's version whose file is a day old waits
     Given "https://dl.k8s.io/release/stable-1.37.txt" serves "v1.37.4"
     And "https://dl.k8s.io/release/v1.37.4/bin/kubectl" of "2026-12-26" serves "the new kubectl"
@@ -48,6 +80,7 @@ Feature: The nightly moves the tools a Dockerfile pins and the images a reposito
     Examples:
       | why                         | url                                                            |
       | no source we know           | https://example.com/tool-${TOOL}.tgz                           |
+      | GitHub lists no release     | https://github.com/o/r/releases/download/v${TOOL}/tool         |
       | its release has another tag | https://github.com/o/r/releases/download/latest/tool-${TOOL}   |
       | the file names no address   | none                                                           |
       | its channel can't be read   | https://dl.k8s.io/release/${TOOL}/bin/kubectl                  |
@@ -88,6 +121,29 @@ Feature: The nightly moves the tools a Dockerfile pins and the images a reposito
     Then it says only "Dockerfile: node 22.22.1 -> 22.24.0"
     And the Dockerfile builds from "node:22.24.0-slim" at the digest of "node 22"
     And what waits includes "node 22.24.1-slim, until 2026-12-29"
+
+  Scenario Outline: An image whose minor versions break things stays within its minor: <image>
+    Given Docker Hub has "<name>" with "-slim" as:
+      | tag         | pushed     | image  |
+      | 3.15.0-slim | 2026-12-01 | beyond |
+      | 3.14.3-slim | 2026-12-01 | next   |
+    And a Dockerfile builds from "<image>:3.14.2-slim"
+    When the images are moved
+    Then the Dockerfile builds from "<image>:3.14.3-slim" at the digest of "next"
+    And stderr says "<image> 3.15.0 is a new minor version"
+
+    Examples:
+      | image               | name                |
+      | python              | library/python      |
+      | hashicorp/terraform | hashicorp/terraform |
+
+  Scenario: An image quay.io says was pushed yesterday waits, however old its release
+    Given GitHub's releases of "o/proxy" are "v7.16.0" of "2026-12-10"
+    And "quay.io" has "o/proxy:v7.16.0" at the digest of "pushed again", pushed on "2026-12-26"
+    And a manifest runs "quay.io/o/proxy:v7.15.5"
+    When the images are moved
+    Then nothing moves
+    And what waits includes "o/proxy v7.16.0, until 2026-12-29"
 
   Scenario: A Docker Hub image built again on a new base is taken, since that patches it
     Given Docker Hub has "library/node" with "-slim" as:
@@ -137,7 +193,13 @@ Feature: The nightly moves the tools a Dockerfile pins and the images a reposito
     When the nightly runs on it
     Then its commits are "images" and the body lists "Dockerfile: gh 2.103.3 -> 2.105.0"
 
-  Scenario: The nightly leaves them alone until the repository asks
+  Scenario Outline: The nightly leaves them alone until the repository asks by name
     Given a git repository whose Dockerfile pins a tool that has a newer release
+    And its pubrules.json is '<config>'
     When the nightly runs on it
     Then it made no commit for them
+
+    Examples:
+      | config                              |
+      | {"kind": "utility"}                 |
+      | {"kind": "utility", "update": true} |
