@@ -1229,8 +1229,10 @@ pull request, so no force push moves a reviewer's view. A conflict is
 resolved only when the resolution is clear; otherwise the push waits and
 says what conflicts. A folder that only follows main fast-forwards. It
 runs when the branch gets new code, never on a timer, so a pull request
-arrives as up to date as the ruleset requires. The managed `AGENTS.md`
-carries this rule too.
+arrives as up to date as the ruleset requires. The one exception is the
+fleet's nightly (pubfleet): once it has moved main's versions, it merges main
+into each open pull request's branch, so whoever works on one fetches it
+before a push. The managed `AGENTS.md` carries this rule too.
 
 ### Branches: tidy before the push
 

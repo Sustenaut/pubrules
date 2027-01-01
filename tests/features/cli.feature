@@ -20,6 +20,7 @@ Feature: Keeping a repository's shared files in step
     And it prints "managed  AGENTS.md"
     And the file "AGENTS.md" includes "Mark it **draft** only when something else must happen first"
     And the file "AGENTS.md" includes "Before each push, `git fetch origin main`"
+    And the file "AGENTS.md" includes "nightly does merge main into an open pull request's branch"
     And the file "AGENTS.md" includes "Managed by pubrules"
 
   Scenario: An edited AGENTS.md fails the check, and sync restores it

@@ -49,3 +49,6 @@ README. The standard behind these rules is pubrules' README:
   push nothing half-done, and say what conflicts.
 - A folder that only follows main fast-forwards to `origin/main`. Never
   sync on a timer: the rule runs when the branch gets new code.
+- The fleet's nightly does merge main into an open pull request's branch, once
+  it has moved main's versions. So fetch your own branch too before a push,
+  and merge what it has: `git pull --no-rebase`, never a force push over it.
