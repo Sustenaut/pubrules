@@ -20,10 +20,11 @@ from .age import INDEX_JSON
 from .pubdep_names import names
 
 LOCK = Path("tests/requirements.lock")
-# What pip says when no set of versions meets every requirement. It says the second of an
-# index it can't reach too, after the words of its tries.
+# What pip says when no set of versions meets every requirement. It says the same when the
+# index failed, and only its log tells which page it gave up on, and why: a 404 is an index
+# that hasn't the package, anything else one that gave no answer.
 NO_SET = ("ResolutionImpossible", "No matching distribution found")
-UNREACHED = "Retrying (Retry("
+GAVE_UP = re.compile(r"Could not fetch URL (?!.*\b404 Client Error\b)")
 
 
 REQUIREMENTS = Path("tests/requirements.txt")
@@ -85,13 +86,13 @@ def resolved(root: Path, limits: dict[str, str], quiet: bool = False) -> list[di
     Wheels only: pip runs a source release's own code to learn what it needs,
     which would be before its age is looked at."""
     with tempfile.TemporaryDirectory() as tmp:
-        report, held = Path(tmp) / "report.json", Path(tmp) / "held.txt"
+        report, held, log = Path(tmp) / "report.json", Path(tmp) / "held.txt", Path(tmp) / "pip.log"
         held.write_text("".join(f"{line}\n" for line in limits.values()), encoding="utf-8")
         # The advisory floors' constraints, where the nightly wrote them (floors.py).
         constraints = root / "tests" / "constraints.txt"
         done = subprocess.run(
             [*pip(), "install", "--dry-run", "--ignore-installed",
-             "--only-binary", ":all:", "--quiet", "--report", str(report), "-r", str(root / REQUIREMENTS),
+             "--only-binary", ":all:", "--quiet", "--log", str(log), "--report", str(report), "-r", str(root / REQUIREMENTS),
              *(["-c", str(constraints)] if constraints.is_file() else []),
              *(["-c", str(held)] if limits else [])],
             check=False, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
@@ -99,7 +100,8 @@ def resolved(root: Path, limits: dict[str, str], quiet: bool = False) -> list[di
         if not quiet:
             print(done.stderr, end="", file=sys.stderr)
         if done.returncode:
-            none = UNREACHED not in done.stderr and any(words in done.stderr for words in NO_SET)
+            tried = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
+            none = any(words in done.stderr for words in NO_SET) and not GAVE_UP.search(tried)
             raise (NoVersions if none else subprocess.CalledProcessError)(done.returncode, done.args, stderr=done.stderr)
         return json.loads(report.read_text(encoding="utf-8"))["install"]
 

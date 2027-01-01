@@ -586,8 +586,9 @@ def launchers_by_release(root: Path, changes: list[str]) -> bool:
 
 # The files no set of versions was found for, as this run of the nightly found them.
 NO_VERSIONS: set[str] = set()
-# What uv says of one.
+# What uv says of one, and its hint where the index refused a page instead.
 UV_NO_SET = "No solution found when resolving dependencies"
+UV_REFUSED = re.compile(r"An index \([^)]*\) returned a \d")
 
 
 def relocked(root: Path) -> None:
@@ -682,7 +683,7 @@ def recompile(root: Path, moved: list[Path], changes: list[str]) -> None:
         if done.returncode != 0 and releases.ONLY is not None:
             raise subprocess.CalledProcessError(done.returncode, argv, done.stdout, done.stderr)
         if done.returncode != 0:
-            if UV_NO_SET in done.stderr:
+            if UV_NO_SET in done.stderr and not UV_REFUSED.search(" ".join(done.stderr.split())):
                 NO_VERSIONS.add(rel)
             print(f"pubrules: warning: {rel} could not be compiled again: "
                   f"{(done.stderr.strip().splitlines() or ['uv failed'])[-1]}", file=sys.stderr)

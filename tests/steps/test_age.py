@@ -140,6 +140,73 @@ def unreached(tmp_path, env):
                NO_PROXY="127.0.0.1", no_proxy="127.0.0.1", PUBRULES_INDEX_JSON=(tmp_path / "index").as_uri())
 
 
+@pytest.fixture
+def simple_index(tmp_path, env):
+    """A simple index on this machine: `start(status, drop)` serves demo 1.0, or only `status`,
+    after dropping `drop` connections."""
+    servers = []
+
+    def start(status=200, drop=0):
+        dropped = []
+
+        class Pages(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.close_connection = True
+                if len(dropped) < drop:
+                    dropped.append(self.path)
+                    return
+                found = status == 200 and self.path == "/demo/"
+                body = b'<a href="demo-1.0-py3-none-any.whl">demo-1.0-py3-none-any.whl</a>' if found else b""
+                self.send_response(status if status != 200 or found else 404)
+                self.send_header("Content-Type", "text/html")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *_):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Pages)
+        servers.append(server)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        env.update(PIP_INDEX_URL=f"http://127.0.0.1:{server.server_address[1]}", PIP_RETRIES="1",
+                   PIP_CONFIG_FILE="/dev/null", NO_PROXY="127.0.0.1", no_proxy="127.0.0.1",
+                   PUBRULES_INDEX_JSON=(tmp_path / "index").as_uri())
+
+    yield start
+    for server in servers:
+        server.shutdown()
+        server.server_close()
+
+
+@given(parsers.parse("PyPI answers {status:d} to every request"))
+def pypi_answers(simple_index, status):
+    simple_index(status)
+
+
+@given(parsers.re(r'PyPI has only "demo" 1.0, and (?P<how>drops one connection first|has no page for the package)'))
+def pypi_has_only(simple_index, how):
+    simple_index(drop=1 if how.startswith("drops") else 0)
+
+
+@given(parsers.parse('uv can\'t compile a moved lock, and says "{words}"'))
+def uv_says(repo, monkeypatch, words):
+    (repo / "requirements.in").write_text("demo>=3\n")
+    (repo / "requirements.lock").write_text("#    uv pip compile requirements.in -o requirements.lock\ndemo==1.0\n")
+    monkeypatch.setattr(nightly, "compiled", lambda *_: subprocess.CompletedProcess([], 1, "", words))
+    monkeypatch.setattr(nightly, "NO_VERSIONS", set())
+
+
+@when("the nightly compiles the moved lock again")
+def compiles_again(repo):
+    nightly.recompile(repo, [repo / "requirements.in"], [])
+
+
+@then(parsers.re(r'the files without versions are "(?P<files>[^"]*)"'))
+def files_without(files):
+    assert nightly.NO_VERSIONS == set(files.split())
+
+
 @when(parsers.parse('the nightly runs with "--result {result}"'), target_fixture="nightly_code")
 def nightly_with_result(repo, env, monkeypatch, result):
     for name in ("PIP_NO_INDEX", "PIP_FIND_LINKS", "PIP_INDEX_URL", "PIP_RETRIES", "PIP_CONFIG_FILE", "NO_PROXY",
