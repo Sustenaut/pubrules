@@ -27,6 +27,34 @@ Feature: A third-party release waits before a repository takes it
     Then it succeeds
     And "tests/requirements.lock" pins "helper==2.0"
 
+  Scenario: The nightly says as data which file no set of versions meets
+    Given a git repository
+    And PyPI has "demo" 1.0 of "2026-11-01", which needs "helper>=3"
+    And PyPI has "helper" 2.0 of "2026-11-01"
+    And a file "tests/requirements.txt" holding "demo"
+    And a file "tests/requirements.lock" holding "demo==1.0"
+    When the nightly runs with "--result result.json"
+    Then the nightly succeeds
+    And the file "result.json" includes "{"version": 1, "no_versions": ["tests/requirements.txt"]}"
+
+  Scenario: The nightly names no file where every requirement is met
+    Given a git repository
+    And PyPI has "demo" 1.0 of "2026-11-01"
+    And a file "tests/requirements.txt" holding "demo"
+    And a file "tests/requirements.lock" holding "demo==1.0"
+    When the nightly runs with "--result result.json"
+    Then the nightly succeeds
+    And the file "result.json" includes ""no_versions": []"
+
+  Scenario: An index that can't be reached is not a file without versions
+    Given a git repository
+    And PyPI can't be reached
+    And a file "tests/requirements.txt" holding "demo"
+    And a file "tests/requirements.lock" holding "demo==1.0"
+    When the nightly runs with "--result result.json"
+    Then the nightly succeeds
+    And the file "result.json" includes ""no_versions": []"
+
   Scenario: A source release that waits runs none of its own code
     Given PyPI has "demo" 1.0 of "2026-11-01"
     And PyPI has a source release of "demo", 1.1 of "2026-12-27", that leaves a mark when built

@@ -43,7 +43,7 @@ from pathlib import Path
 
 from . import __version__, age, nightly, releases
 from .freshness import pinned
-from .locking import LOCK, locked_versions, normal, pip
+from .locking import LOCK, NoVersions, locked_versions, normal, pip
 from .paths import confined
 
 CANT = 3
@@ -142,7 +142,7 @@ def move(root: Path, versions: dict[str, str]) -> dict[str, list[str]]:
     except LookupError as e:
         raise Cannot(str(e)) from None
     except subprocess.CalledProcessError as e:
-        said = (e.stderr or "").strip().splitlines()
+        said = [] if isinstance(e, NoVersions) else (e.stderr or "").strip().splitlines()
         raise Cannot("the pins could not be moved to what the wave released: "
                      + (said[-1] if said else "no set of versions was found")) from None
     for line in moved:

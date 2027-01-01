@@ -15,6 +15,7 @@ import tarfile
 import threading
 import urllib.parse
 import zipfile
+from pathlib import Path
 
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
@@ -131,6 +132,29 @@ def floor(ecosystem, name, fixed):
 @given(parsers.re(r'a floors\.json whose advisory gives (?P<npm>the npm package )?"(?P<name>[^"]+)" (?P<fixed>\S+) as fixed'))
 def floors_json(repo, npm, name, fixed):
     (repo / "floors.json").write_text(json.dumps(floor("npm" if npm else "pypi", name, fixed)))
+
+
+@given("PyPI can't be reached")
+def unreached(tmp_path, env):
+    env.update(PIP_INDEX_URL="http://127.0.0.1:9/simple", PIP_RETRIES="1", PIP_CONFIG_FILE="/dev/null",
+               NO_PROXY="127.0.0.1", no_proxy="127.0.0.1", PUBRULES_INDEX_JSON=(tmp_path / "index").as_uri())
+
+
+@when(parsers.parse('the nightly runs with "--result {result}"'), target_fixture="nightly_code")
+def nightly_with_result(repo, env, monkeypatch, result):
+    for name in ("PIP_NO_INDEX", "PIP_FIND_LINKS", "PIP_INDEX_URL", "PIP_RETRIES", "PIP_CONFIG_FILE", "NO_PROXY",
+                 "no_proxy", "PUBRULES_INDEX_JSON"):
+        if name in env:
+            monkeypatch.setenv(name, env[name])
+    monkeypatch.setattr(nightly, "pins", lambda root, *_, **__: nightly.relocked(root) or [])
+    monkeypatch.setattr(nightly, "record", lambda *_, **__: [])
+    monkeypatch.chdir(repo)
+    return nightly.nightly(repo, "0.5.4", Path("body.md"), Path(result))
+
+
+@then("the nightly succeeds")
+def nightly_succeeds(nightly_code):
+    assert nightly_code == 0
 
 
 # --- What a registry lists, for pubrules run in this process -----------------------

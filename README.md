@@ -1313,7 +1313,7 @@ refuses a block of the wrong shape.
 
 ## The nightly
 
-`pubrules nightly --pubrel V --body FILE`, run in one repository's checkout,
+`pubrules nightly --pubrel V --body FILE [--result FILE]`, run in one repository's checkout,
 moves it and its dependencies on to this pubrules, in up to five commits on the
 current branch, and writes the pull request's body. pubfleet's `nightly.yml`
 runs it in each repository a control plane governs, and keeps one pull
@@ -1372,6 +1372,14 @@ request per repository on its `pubrules-nightly` branch. The commits:
 Each commit regenerates `SUPPLY-CHAIN.md` where there is one and records an
 `internal` pubrel row for each package it changes. An open pull request is
 updated, never a second one opened, by pubfleet's loop.
+
+Where no set of versions meets every requirement, the lock stays as it was, with a
+warning, and the run goes on. `--result FILE` gets that as data:
+`{"version": 1, "no_versions": ["tests/requirements.txt"]}` names each such file, or
+none. An index that can't be reached is not counted as one.
+
+pubrules reads a registry or a download again when the connection drops or the server
+answers 5xx, after 2 seconds and after 10 more. Any other answer stands.
 
 ### Between two tiers of a release wave
 

@@ -20,6 +20,8 @@ from .floors import Below, across_major, key, next_major
 
 NAMED = ("dependencies", "devDependencies", "optionalDependencies")
 KINDS = (*NAMED, "peerDependencies")
+# What installing a package from the registry brings: its devDependencies are its authors' own.
+BROUGHT = tuple(kind for kind in KINDS if kind != "devDependencies")
 # A range as packages write most of them. Any other is not guessed at.
 RANGE = re.compile(r"([~^]?)(\d+)(?:\.(\d+|x|\*))?(?:\.(\d+|x|\*))?")
 
@@ -61,7 +63,7 @@ def newest_with(parent: str, version: str, package: str, least: str) -> str | No
     try:
         page = json.loads(age.read(f"{age.npm_registry()}/{urllib.parse.quote(parent, safe='@')}"))["versions"]
         for v in age.before("npm", parent, next_major(version), version):
-            asked = [page[v][kind][package] for kind in KINDS if package in page[v].get(kind, {})]
+            asked = [page[v][kind][package] for kind in BROUGHT if package in page[v].get(kind, {})]
             if v != version and all(reaches(a, least) for a in asked):
                 return v
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:

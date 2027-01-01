@@ -37,6 +37,8 @@ import urllib.parse
 import urllib.request
 from collections.abc import Set
 
+from .again import again
+
 DAYS = 3
 WAIT = dt.timedelta(days=DAYS)
 FIX_HOURS = 6
@@ -96,8 +98,12 @@ def own(ecosystem: str, name: str) -> bool:
 def read(url: str, accept: str = "application/json") -> bytes:
     """The body of a GET of a registry's address."""
     request = urllib.request.Request(url, headers={"User-Agent": "pubrules", "Accept": accept})  # noqa: S310
-    with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310 - a registry's own address
-        return response.read()
+
+    def body() -> bytes:
+        with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310 - a registry's own address
+            return response.read()
+
+    return again(body)
 
 
 def npm_registry() -> str:

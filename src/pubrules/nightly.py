@@ -62,6 +62,7 @@ from pathlib import Path
 
 from . import __version__, age, releases
 from .advisories import fixes, standing
+from .again import again
 from .floors import cargo_copies, settle
 from .nightly_settings import (  # noqa: F401
     FUZZ,
@@ -456,8 +457,12 @@ def name_pins() -> re.Pattern[str]:
 def read_url(url: str) -> str:
     """The body of an https GET of `url`."""
     import urllib.request  # noqa: PLC0415
-    with urllib.request.urlopen(url, timeout=30) as response:  # noqa: S310 (https bases only)
-        return response.read().decode("utf-8")
+
+    def body() -> str:
+        with urllib.request.urlopen(url, timeout=30) as response:  # noqa: S310 (https bases only)
+            return response.read().decode("utf-8")
+
+    return again(body)
 
 
 @functools.cache
@@ -579,18 +584,26 @@ def launchers_by_release(root: Path, changes: list[str]) -> bool:
     return moved
 
 
+# The files no set of versions was found for, as this run of the nightly found them.
+NO_VERSIONS: set[str] = set()
+# What uv says of one.
+UV_NO_SET = "No solution found when resolving dependencies"
+
+
 def relocked(root: Path) -> None:
     """tests/requirements.lock locked again, when the repository has one to
     lock. One pip cannot resolve is said, and left for the pull request's CI
     to show, as a lock `recompile` cannot compile is: the pins still come."""
-    from .locking import REQUIREMENTS  # noqa: PLC0415
+    from .locking import REQUIREMENTS, NoVersions  # noqa: PLC0415
     from .locking import lock as lock_requirements
     if not (root / REQUIREMENTS).is_file():
         return
     try:
         with contextlib.redirect_stdout(io.StringIO()):
             lock_requirements(root, keep=None if releases.ONLY is None else releases.ONLY_NAMES)
-    except subprocess.CalledProcessError:
+    except subprocess.CalledProcessError as e:
+        if isinstance(e, NoVersions):
+            NO_VERSIONS.add(REQUIREMENTS.as_posix())
         if releases.ONLY is not None:  # half moved is of no use to a wave (wave_pins.py)
             raise
         # pip has said why, above.
@@ -669,6 +682,8 @@ def recompile(root: Path, moved: list[Path], changes: list[str]) -> None:
         if done.returncode != 0 and releases.ONLY is not None:
             raise subprocess.CalledProcessError(done.returncode, argv, done.stdout, done.stderr)
         if done.returncode != 0:
+            if UV_NO_SET in done.stderr:
+                NO_VERSIONS.add(rel)
             print(f"pubrules: warning: {rel} could not be compiled again: "
                   f"{(done.stderr.strip().splitlines() or ['uv failed'])[-1]}", file=sys.stderr)
             lock.write_bytes(saved)
@@ -992,7 +1007,7 @@ def python_locked(root: Path) -> dict[str, str]:
 def python(root: Path) -> list[str]:
     """tests/requirements.lock re-resolved, so each package moves to the
     newest version requirements.txt allows. The packages that moved."""
-    from .locking import LOCK, REQUIREMENTS, lock  # noqa: PLC0415
+    from .locking import LOCK, REQUIREMENTS, NoVersions, lock  # noqa: PLC0415
 
     if not (root / REQUIREMENTS).is_file() or not (root / LOCK).is_file():
         return []
@@ -1000,7 +1015,9 @@ def python(root: Path) -> list[str]:
     try:
         with contextlib.redirect_stdout(io.StringIO()):
             lock(root)
-    except subprocess.CalledProcessError:
+    except subprocess.CalledProcessError as e:
+        if isinstance(e, NoVersions):
+            NO_VERSIONS.add(REQUIREMENTS.as_posix())
         # pip has said why, above; the pins' commit is made, and its CI shows the rest.
         print(f"pubrules: warning: {REQUIREMENTS.as_posix()} could not be resolved, so no Python "
               "package moves tonight", file=sys.stderr)
@@ -1284,13 +1301,17 @@ def body(pinned: list[str], updated: list[str], skipped: list[dict],
     return "\n".join(out + late(waiting)).rstrip("\n") + "\n"
 
 
-def nightly(root: Path, pubrel: str, body_path: Path) -> int:
+def nightly(root: Path, pubrel: str, body_path: Path, result_path: Path | None = None) -> int:
     """The nightly's commits on the current branch, and the pull request's
     body. Prints the commits it made, in order: `pins` first when it made
-    that one, then any of `actions`, `crates`, `npm` and `python`, or nothing."""
+    that one, then any of `actions`, `crates`, `npm` and `python`, or nothing.
+    `result_path` gets what the run found as data, for a tool: the files no set
+    of versions was found for."""
     import tempfile  # noqa: PLC0415
 
     body_path = confined(body_path, "the --body file")
+    result_path = confined(result_path, "the --result file") if result_path else None
+    NO_VERSIONS.clear()
     update = settings(root)["update"]
     held: list[dict] = []
     pinned = pins(root, pubrel, held=held)
@@ -1322,5 +1343,7 @@ def nightly(root: Path, pubrel: str, body_path: Path) -> int:
     body_path.write_text(body(pinned, result["updated"], result["skipped"], others,
                               any(update.values()), held, age.waiting()),
                          encoding="utf-8")
+    if result_path:
+        result_path.write_text(json.dumps({"version": 1, "no_versions": sorted(NO_VERSIONS)}) + "\n", encoding="utf-8")
     print(" ".join(made))
     return 0
