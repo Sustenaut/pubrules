@@ -11,10 +11,13 @@ LANGUAGES = ("rust", "node", "python")
 
 # What `update` and `security.fuzz` default to for each language: all on.
 # `update` also takes `actions`, the third-party GitHub Actions the
-# repository's workflows and composite actions use (see `actions`).
+# repository's workflows and composite actions use (see `actions`), and
+# `images`, the tools its Dockerfiles pin and the images it does not build
+# (images.py), off until the repository turns it on: where merging deploys,
+# moving one restarts the service.
 # Fuzzing is cargo-fuzz for Rust, and the property tests (Hypothesis,
 # fast-check) for Python and Node; on, a scheduled run fuzzes for longer.
-UPDATES = dict.fromkeys((*LANGUAGES, "actions"), True)
+UPDATES = {**dict.fromkeys((*LANGUAGES, "actions"), True), "images": False}
 
 
 FUZZ = dict.fromkeys(LANGUAGES, True)

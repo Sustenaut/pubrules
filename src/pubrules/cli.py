@@ -254,6 +254,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--no-lock", action="store_true", help="do not relock (it needs the network)")
     commands.add_parser("actions",
                         help="move each third-party GitHub Action pinned by commit to its latest release")
+    commands.add_parser("images",
+                        help="move the tools Dockerfiles pin and the images built elsewhere, by digest")
     p = commands.add_parser("crates",
                             help="update other crates, keeping only what cargo vet audits and cargo deny passes")
     p.add_argument("--report", type=Path, help="write what was updated and skipped, as JSON")
@@ -374,6 +376,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "actions":
         from .nightly import actions
         for line in actions(root):
+            print(line)
+        waits()
+        return 0
+    if args.command == "images":
+        from .images import run as images  # noqa: PLC0415
+        for line in images(root):
             print(line)
         waits()
         return 0
