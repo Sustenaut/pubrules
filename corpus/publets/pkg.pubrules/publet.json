@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.86.0 is released as v0.86.0 from commit a0d8aee4c0971c15c0df32cf9251e009668e7fc0.",
+      "content": "pubrules 0.86.1 is released as v0.86.1 from commit ffa6d09f8859cc9de4026b221026de9e90a1c83a.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.86.0",
+            "0.86.1",
             "pubrules --version",
-            "pubrules 0.86.0",
-            "v0.86.0",
-            "a0d8aee4c0971c15c0df32cf9251e009668e7fc0"
+            "pubrules 0.86.1",
+            "v0.86.1",
+            "ffa6d09f8859cc9de4026b221026de9e90a1c83a"
           ]
         ]
       },
-      "scope": "the published release v0.86.0 of pubrules",
+      "scope": "the published release v0.86.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "a0d8aee4c0971c15c0df32cf9251e009668e7fc0"
+          "revision": "ffa6d09f8859cc9de4026b221026de9e90a1c83a"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.86.0 was released on 2026-12-31 from commit a0d8aee4c0971c15c0df32cf9251e009668e7fc0 with these changes.",
+      "content": "pubrules 0.86.1 was released on 2027-01-01 from commit ffa6d09f8859cc9de4026b221026de9e90a1c83a with these changes.",
       "data": {
         "columns": [
           {
@@ -57,33 +57,29 @@
         ],
         "rows": [
           [
-            "changed",
-            "`pubrules floors apply` leaves a person's exact npm override alone again, and says the copy it holds is still below its floor: `pubfleet heal floors` raises it, where a healing rule allows that"
+            "fixed",
+            "`pubrules floors apply` raises an npm copy whose name sorts before that of the package that needs it, which npm 10 left where it was. For a fix that is only in a newer major, `api.newest_parents` names the packages in package.json that bring it when raised, and `api.change_npm` takes `majors`: the packages that may come in a newer major that way"
           ],
           [
             "fixed",
-            "`pubrules wave-pins` waits up to eight minutes until the package index lists the versions a release wave has just uploaded, instead of giving the update up"
-          ],
-          [
-            "changed",
-            "`pubrules sync` pins pubdep 0.4.2 where a repository keeps a cublets record: it counts the data files a cublet reads. pubrules' own record now counts its templates, rulesets, tool pins and the crate standard, so a change in one is a change of the code that reads it"
+            "A registry or a download is read again, twice, when the connection drops or the server answers 5xx, so one dropped connection no longer costs a repository its nightly. `pubrules nightly --result FILE` says as data which file pip or uv found no set of versions for. `api.newest_parents` no longer looks at a registry package's devDependencies"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.86.0 of pubrules",
+      "scope": "the published release v0.86.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "a0d8aee4c0971c15c0df32cf9251e009668e7fc0"
+          "revision": "ffa6d09f8859cc9de4026b221026de9e90a1c83a"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrules 0.86.0 passed these security checks before release on 2026-12-31.",
+      "content": "pubrules 0.86.1 passed these security checks before release on 2027-01-01.",
       "data": {
         "columns": [
           {
@@ -115,44 +111,44 @@
             "approval",
             "",
             "",
-            "https://github.com/Sustenaut/release-controlplane/actions/runs/52941518800"
+            "https://github.com/Sustenaut/release-controlplane/actions/runs/53204617362"
           ],
           [
             "approval",
             "approved_plan",
             "",
             "",
-            "4d7fba930d1a037eea846c488ac74f75e16113d9336f4928b5bf2d2c0d72ae0c"
+            "728a70e6133d374301b94abecdb00aa027817aab2defec3b34012774b7c805d1"
           ],
           [
             "approval",
             "approved_sha",
             "",
             "",
-            "a0d8aee4c0971c15c0df32cf9251e009668e7fc0"
+            "ffa6d09f8859cc9de4026b221026de9e90a1c83a"
           ],
           [
             "approval",
             "cut_sha",
             "",
             "",
-            "a0d8aee4c0971c15c0df32cf9251e009668e7fc0"
+            "ffa6d09f8859cc9de4026b221026de9e90a1c83a"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.86.0 of pubrules",
+      "scope": "the published release v0.86.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "a0d8aee4c0971c15c0df32cf9251e009668e7fc0"
+          "revision": "ffa6d09f8859cc9de4026b221026de9e90a1c83a"
         }
       ]
     }
   },
-  "created": "2026-12-31T00:00:00Z",
+  "created": "2027-01-01T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
