@@ -15,7 +15,7 @@ Each waits as any other third-party release does (age.py), by when GitHub says i
 published, when Docker Hub or quay.io says its tag was pushed, or the date of the file a
 channel names. ghcr.io doesn't say when a tag was pushed, so there the release's age counts
 alone. Each stays within its major version, and those of BY_MINOR within their minor one; a
-newer one beyond that is for a person to take, and is said on stderr. gcloud alone has no
+newer one beyond that is for a person to take, and is said on stderr. GCLOUD alone has no
 such limit: its first number counts its releases, one every week or two. Nothing moves back.
 
 What is left alone: our own images, which the deploy pins; an image at a moving tag
