@@ -1461,7 +1461,7 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     Then every job workflow pubrules calls, but Rust's test, takes runs-on, ubuntu-latest by default
     And every entry gives each job but Rust's test the runner the plan names, ubuntu-latest by default
 
-  @rule:ci.deploy-requires
+  @rule:environments.deploy-requires
   Rule: A deploy waits only for workflows the repository has
 
   Scenario Outline: A deploy that waits for a workflow the repository <has> <outcome> the check
