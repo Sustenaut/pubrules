@@ -406,12 +406,12 @@ def init_files(root: Path, config: dict[str, str], layers: tuple[str, ...] | Non
         print(f"{'managed' if path in owned else 'seeded '}  {path}")
     for line in pubtest_pin(root, check=False)[0]:
         print(line)
-    from .ci import generated as workflows  # noqa: PLC0415
+    from .ci import default_switch, generated as workflows  # noqa: PLC0415
     from .security import DEPENDABOT_PATH, dependabot  # noqa: PLC0415
     written = workflows(config, root)
     from . import wheel  # noqa: PLC0415
     if (wheel_block := wheel.block(config, root, is_python(config, root))[0]) is not None:
-        written.append((wheel.PATH, wheel.render(wheel_block)))
+        written.append((wheel.PATH, wheel.render(wheel_block, runs_on=default_switch(config))))
     from . import crates  # noqa: PLC0415
     if (crates_block := crates.block(config)) is not None:
         written.append((crates.PATH, crates.render(crates_block, config.get("published"))))
@@ -554,6 +554,7 @@ def sync(root: Path, check: bool) -> int:
     from .ci import (  # noqa: PLC0415
         INTEGRATIONS,
         declared,
+        default_switch,
         leftovers,
         moved_triggers,
         review_licenses,
@@ -611,7 +612,7 @@ def sync(root: Path, check: bool) -> int:
     if bad := jobs.problems(config.get(jobs.BLOCK, {})) or jobs.stopped(config, root):
         sys.exit(f"pubrules: {CONFIG}: {'; '.join(bad)}")
     if wheel_block is not None:
-        wanted.append((wheel.PATH, wheel.render(wheel_block, built)))
+        wanted.append((wheel.PATH, wheel.render(wheel_block, built, default_switch(config))))
     from . import crates  # noqa: PLC0415
     if (crates_block := crates.block(config)) is not None:
         if bad := crates.problems(crates_block, config, root):
@@ -768,8 +769,12 @@ def sync(root: Path, check: bool) -> int:
         floored = floor_problems(root)
         for problem in floored:
             print(f"pubrules: {problem}", file=sys.stderr)
+        from .environments import unnamed_requires  # noqa: PLC0415
+        unnamed = unnamed_requires(root)
+        for problem in unnamed:
+            print(f"pubrules: {problem}", file=sys.stderr)
         if (stale or lock_stale or ruff_stale or pubdep_stale or replaced or actions or unignored or deploy_failed or unreported or renamed
-                or python_bad or gherkin_bad or literal or floored or unhashed):
+                or python_bad or gherkin_bad or literal or unnamed or floored or unhashed):
             return 1
         print(f"in step with pubrules {__version__}")
         for line in gherkin_lines:

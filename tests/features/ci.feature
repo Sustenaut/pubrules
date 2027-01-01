@@ -1412,9 +1412,42 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     Examples:
       | form              | written                                              |
       | an expression     | runs-on: ${{ vars.CI_RUNS_ON \|\| 'my-runners' }}     |
-      | a GitHub list     | runs-on: [ubuntu-24.04]                              |
+      | a macOS runner    | runs-on: macos-latest                                |
+      | a pinned GitHub runner | runs-on: ubuntu-latest # pinned                 |
+      | a call given one  | uses: o/r/.github/workflows/x.yml@v1\n    with: { runs-on: "${{ vars.CI_RUNS_ON }}" } |
+      | a pinned call     | uses: o/r/.github/workflows/x.yml@v1 # pinned        |
+      | a call of its own workflow | uses: ./.github/workflows/x.yml             |
       | a pinned group    | runs-on: { group: private } # pinned                 |
       | a pinned block    | runs-on: # pinned\n      - my-runners                |
+
+  Scenario Outline: With a default, a job CI_RUNS_ON cannot move off GitHub's runners fails the check: <form>
+    Given a Node repository whose ci block is '{"runs-on": "my-runners"}'
+    And the repository's own workflow "deploy.yml" has the job "deploy" whose runs-on is written as:
+      """
+      <written>
+      """
+    When I run pubrules "sync"
+    And I run pubrules "sync" "--check"
+    Then it fails
+    And stderr mentions "<said>, so CI_RUNS_ON cannot move it"
+    And stderr mentions "`runs-on: ${{ contains(fromJSON('["my-runners","ubuntu-latest"]'), vars.CI_RUNS_ON) && vars.CI_RUNS_ON || 'my-runners' }}`"
+
+    Examples:
+      | form                       | written                                               | said                                                             |
+      | GitHub's runner            | runs-on: ubuntu-latest                                | deploy.yml:4 runs on ubuntu-latest literally                     |
+      | a list                     | runs-on: [ubuntu-24.04]                               | deploy.yml:4 runs on ubuntu-24.04 literally                      |
+      | a call given no runs-on    | uses: o/r/.github/workflows/x.yml@v1\n    with: { other: x } | deploy.yml:3 job deploy calls o/r/.github/workflows/x.yml with no runs-on |
+      | a call given nothing       | uses: o/r/.github/workflows/x.yml@v1                  | deploy.yml:3 job deploy calls o/r/.github/workflows/x.yml with no runs-on |
+
+  Scenario: Without a default, as public repositories have none, GitHub's runners and calls pass
+    Given a Node repository whose ci block is '{}'
+    And the repository's own workflow "deploy.yml" has the job "deploy" whose runs-on is written as:
+      """
+      uses: o/r/.github/workflows/x.yml@v1
+      """
+    When I run pubrules "sync"
+    And I run pubrules "sync" "--check"
+    Then it succeeds
 
   Scenario: A literal label marked pinned stays, and passes the check
     Given a Node repository whose ci block is '{"runs-on": "my-runners"}'
@@ -1427,6 +1460,36 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
     When I read the workflows and actions pubrules ships
     Then every job workflow pubrules calls, but Rust's test, takes runs-on, ubuntu-latest by default
     And every entry gives each job but Rust's test the runner the plan names, ubuntu-latest by default
+
+  @rule:ci.deploy-requires
+  Rule: A deploy waits only for workflows the repository has
+
+  Scenario Outline: A deploy that waits for a workflow the repository <has> <outcome> the check
+    Given a Node repository whose ci block is '{}'
+    And the repository's own workflow "deploy.yml" has the job "deploy" whose runs-on is written as:
+      """
+      uses: o/pubdeploy/.github/workflows/k8s-deploy.yml@v1\n    with: { namespace: x<require> }
+      """
+    When I run pubrules "sync"
+    And I run pubrules "sync" "--check"
+    Then it <outcome>
+
+    Examples:
+      | has                          | outcome  | require                     |
+      | has, by default              | succeeds |                             |
+      | has, and one it may lack     | succeeds | , require: "ci ?elsewhere"  |
+      | may name only when it runs   | succeeds | , require: "${{ vars.R }}"  |
+      | has not                      | fails    | , require: "ci tests"       |
+
+  Scenario: A deploy that names a workflow the repository has not is said, with those it has
+    Given a Node repository whose ci block is '{}'
+    And the repository's own workflow "deploy.yml" has the job "deploy" whose runs-on is written as:
+      """
+      uses: o/pubdeploy/.github/workflows/k8s-deploy.yml@v1\n    with: { require: main }
+      """
+    When I run pubrules "sync" "--check"
+    Then it fails
+    And stderr mentions "deploy.yml: job deploy deploys once the workflow main has passed, and the repository has no workflow of that name"
 
   @rule:ci.data-repository
   Rule: The suite reads recorded answers from the data repository with a read-only token, and only where it asks for them

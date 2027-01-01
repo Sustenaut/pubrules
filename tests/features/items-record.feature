@@ -1,13 +1,13 @@
-Feature: A package that keeps an items record has it checked
+Feature: A package that keeps an cublets record has it checked
   A Python package whose pyproject.toml has a [tool.pubdep] table keeps an
-  items record (items.json): its items, the tier of each, what each uses and
+  cublets record (cublets.json): its cublets, the tier of each, what each uses and
   their ids. pubrules pins pubdep beside the package's other test
-  requirements, and the functional job runs `pubdep items --check`, so the
+  requirements, and the functional job runs `pubdep cublets --check`, so the
   record cannot drift from the code. A package without the table gets no
   pubdep.
 
   @rule:repository.items-check
-  Rule: A package with an items record pins the pubdep that checks it, unless it is pubdep, whose source tree does
+  Rule: A package with an cublets record pins the pubdep that checks it, unless it is pubdep, whose source tree does
 
   Scenario: A [tool.pubdep] table brings the pubdep that checks the record
     Given a Python repository that does not lint
@@ -155,10 +155,10 @@ Feature: A package that keeps an items record has it checked
     Then the file "tests/requirements.txt" includes "pubdep==0.2.1"
 
   @rule:locking.items-record
-  Rule: A lock writes the items record again, from the versions it pins
+  Rule: A lock writes the cublets record again, from the versions it pins
 
-  Scenario: lock writes the items record again, from the lock it made
-    An item's implementation id hashes the installed versions of what it
+  Scenario: lock writes the cublets record again, from the lock it made
+    A cublet's implementation id hashes the installed versions of what it
     imports, so a relock (the nightly's too) changes the record, and the
     same commit carries the new one.
     Given a Python repository that does not lint
@@ -174,22 +174,6 @@ Feature: A package that keeps an items record has it checked
     And it prints "wrote the record again"
     And pubdep wrote the record, with "demo" 1.0 installed beside it
 
-  Scenario: lock writes the cublets record with a pubdep from 0.2, which renamed the item to a cublet
-    pubdep 0.2 has `cublets` and cublets.json and no `items`; pubrules asks the
-    pubdep the lock installed which names it uses.
-    Given a Python repository that does not lint
-    And its pyproject.toml has a [tool.pubdep] table
-    And an index holding "demo" 1.0 and a pubdep 0.2 that records the "demo" it finds installed
-    And a file "tests/requirements.txt" holding:
-      """
-      demo==1.0
-      pubdep
-      """
-    When I run pubrules "lock"
-    Then it succeeds
-    And it prints "wrote the record again"
-    And pubdep 0.2 wrote its cublets record, with "demo" 1.0 installed beside it
-
   Scenario: In pubdep's own repository lock writes the record with the source tree's pubdep
     Given a Python repository that does not lint
     And its pyproject.toml has a [tool.pubdep] table
@@ -203,7 +187,7 @@ Feature: A package that keeps an items record has it checked
     Then it succeeds
     And the source tree's pubdep wrote the record, with "demo" as "seen by the source tree"
 
-  Scenario: Without a [tool.pubdep] table lock writes no items record
+  Scenario: Without a [tool.pubdep] table lock writes no cublets record
     Given a Python repository that does not lint
     And an index holding "demo" 1.0 and a pubdep that records the "demo" it finds installed
     And a file "tests/requirements.txt" holding:
@@ -213,7 +197,7 @@ Feature: A package that keeps an items record has it checked
       """
     When I run pubrules "lock"
     Then it succeeds
-    And the file "items.json" does not exist
+    And the file "cublets.json" does not exist
 
   Scenario: A lock with no pubdep is made, and says the record was not written
     Given a Python repository that does not lint
@@ -223,4 +207,4 @@ Feature: A package that keeps an items record has it checked
     When I run pubrules "lock"
     Then it succeeds
     And stderr mentions "pins no pubdep"
-    And the file "items.json" does not exist
+    And the file "cublets.json" does not exist

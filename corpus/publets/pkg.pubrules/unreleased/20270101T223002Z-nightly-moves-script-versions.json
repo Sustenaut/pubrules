@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "`pubrules pins` and the nightly move the `version=X.Y.Z` line of a script that runs that release of another repository, as the pg-backup script a repository copies"
+}

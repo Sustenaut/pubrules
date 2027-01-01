@@ -17,7 +17,6 @@ from . import age
 from .advisories import fixes as fixes_of, standing
 from .again import again
 from .age import INDEX_JSON
-from .pubdep_names import names
 
 LOCK = Path("tests/requirements.lock")
 # What pip says when no set of versions meets every requirement. It says the same when the
@@ -279,7 +278,7 @@ def refresh_items(root: Path) -> None:
     installed. In pubdep's own repository the lock pins no pubdep: the
     source tree's pubdep runs (`python -m pubdep` from src/) on the lock's
     other packages, so a dependency its source adds must be in the lock. A failure is said, not raised:
-    the lock stands, and the pull request's `pubdep items --check` shows the rest.
+    the lock stands, and the pull request's `pubdep cublets --check` shows the rest.
     """
     if not records_items(root) or not (root / LOCK).is_file():
         return
@@ -304,13 +303,12 @@ def refresh_items(root: Path) -> None:
                       "run `pubrules sync`, then `pubrules lock`", file=sys.stderr)
                 return
             pubdep, env = [str(venv / "bin" / "pubdep")], None
-        command, record = names(pubdep, cwd=root, env=env)
-        done = subprocess.run([*pubdep, command, "--write"], cwd=root, env=env, check=False)
+        done = subprocess.run([*pubdep, "cublets", "--write"], cwd=root, env=env, check=False)
         if done.returncode != 0:
-            print(f"pubrules: warning: `pubdep {command} --write` failed (above), so the record "
+            print(f"pubrules: warning: `pubdep cublets --write` failed (above), so the record "
                   "stays as it was", file=sys.stderr)
             return
-    print(f"wrote the record again ({record}), from {LOCK}")
+    print(f"wrote the record again (cublets.json), from {LOCK}")
 
 
 def _release(version: str) -> tuple[int, ...]:

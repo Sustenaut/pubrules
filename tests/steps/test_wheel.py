@@ -73,6 +73,12 @@ def checks_out(repo, ref):
     assert [s["with"]["ref"] for s in checkouts] == [ref], checkouts
 
 
+@then(parsers.re(r'wheel.yml\'s wheel job runs on "(?P<wheel>.+)", its pypi job on "(?P<pypi>.+)"$'))
+def runs_on(repo, wheel, pypi):
+    jobs = workflow(repo)["jobs"]
+    assert (jobs["wheel"]["runs-on"], jobs["pypi"]["runs-on"]) == (wheel, pypi), jobs
+
+
 @then("wheel.yml has no pypi job")
 def no_pypi(repo):
     assert list(workflow(repo)["jobs"]) == ["wheel"], list(workflow(repo)["jobs"])

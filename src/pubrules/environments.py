@@ -165,6 +165,42 @@ def deploy_environments(text: str) -> list[str]:
     return sorted(names)
 
 
+# What k8s-deploy.yml waits for where a call gives no `require` (that input's default).
+REQUIRE = "ci ?integrations"
+
+
+def unnamed_requires(root: Path) -> list[str]:
+    """Each call of pubdeploy's k8s-deploy.yml in the repository's workflows whose `require`
+    names a workflow the repository has not, so that every deploy would fail. A name that
+    starts with ? may be missing; an expression is only known to the run."""
+    import yaml  # noqa: PLC0415
+    folder = root / ".github" / "workflows"
+    found = {}
+    for path in sorted([*folder.glob("*.yml"), *folder.glob("*.yaml")]):
+        try:
+            workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except yaml.YAMLError:
+            continue
+        if isinstance(workflow, dict):
+            found[path.relative_to(root).as_posix()] = workflow
+    # GitHub names a workflow that gives no name by its path.
+    names = {str(workflow.get("name") or rel) for rel, workflow in found.items()}
+    out = []
+    for rel, workflow in found.items():
+        jobs = workflow.get("jobs")
+        for job, body in jobs.items() if isinstance(jobs, dict) else []:
+            if not isinstance(body, dict) or not DEPLOYS.search(str(body.get("uses", ""))):
+                continue
+            given = body.get("with")
+            require = str(given.get("require", REQUIRE) if isinstance(given, dict) else REQUIRE)
+            missing = [] if "${{" in require else [n for n in require.split() if not n.startswith("?") and n not in names]
+            if missing:
+                out.append(f"{rel}: job {job} deploys once the workflow {' and '.join(missing)} has passed, and the "
+                           "repository has no workflow of that name, so every deploy would fail; give the call "
+                           f"`require:` with the names of its own ({', '.join(sorted(names))})")
+    return out
+
+
 def deployed(caller: Caller, repo: str, config: dict[str, Any]) -> list[str]:
     """The environments the workflow of `repo`'s deploy block, on its default branch, deploys in."""
     block = config.get("deploy")

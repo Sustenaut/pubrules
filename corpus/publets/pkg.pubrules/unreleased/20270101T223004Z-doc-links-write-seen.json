@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "The nightly's link check fails when storage refuses its facts, rather than passing without them"
+}

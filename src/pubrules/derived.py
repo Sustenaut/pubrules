@@ -10,7 +10,6 @@ The files pubrules knows (`files`):
 
 - the cublets record, `src/PKG/cublets.json`, where pyproject.toml has a `[tool.pubdep]` table:
   `pubdep cublets --write` makes it and `pubdep cublets --check` holds it to its rules
-  (`items` and items.json with a pubdep before 0.2, which pubrules asks: pubdep_names);
 - each file pubrules.json's `derived` block names, `{"path": ..., "write": [...]}`, with an
   optional `"check": [...]` that also holds it to rules of its own.
 
@@ -35,12 +34,10 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from .pubdep_names import names
-
 BLOCK = "derived"
 KEYS = {"built", "files"}
 FILE_KEYS = {"path", "write", "check"}
-ITEMS = "items.json"
+RECORD = "cublets.json"
 
 
 @dataclass(frozen=True)
@@ -62,7 +59,7 @@ def _pyproject(root: Path) -> dict[str, Any]:
     return tomllib.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
 
-def items_path(root: Path, record: str = ITEMS) -> str | None:
+def record_path(root: Path) -> str | None:
     """Where the record is, as pubdep finds it: `[tool.pubdep] package`, or the
     project's name with `-` as `_`, under src/ or at the root. None without the table."""
     config = _pyproject(root)
@@ -72,7 +69,7 @@ def items_path(root: Path, record: str = ITEMS) -> str | None:
     name = tool.get("package") or str(config.get("project", {}).get("name", "")).replace("-", "_")
     for directory in (f"src/{name}", name):
         if name and (root / directory / "__init__.py").is_file():
-            return f"{directory}/{record}"
+            return f"{directory}/{RECORD}"
     return None
 
 
@@ -109,9 +106,8 @@ def files(root: Path, config: dict[str, Any]) -> list[Derived]:
     given = config.get(BLOCK) or {}
     built = bool(given.get("built")) if isinstance(given, dict) else False
     out: list[Derived] = []
-    if items_path(root) is not None:
-        command, record = names("pubdep", cwd=root, env=_env(root))
-        out.append(Derived(items_path(root, record), ("pubdep", command, "--write"), ("pubdep", command, "--check"), built))
+    if (record := record_path(root)) is not None:
+        out.append(Derived(record, ("pubdep", "cublets", "--write"), ("pubdep", "cublets", "--check"), built))
     for entry in (given.get("files", []) if isinstance(given, dict) else []):
         out.append(Derived(entry["path"], tuple(entry["write"]), tuple(entry.get("check") or ()), built))
     return out
