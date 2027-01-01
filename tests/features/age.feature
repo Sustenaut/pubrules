@@ -27,6 +27,72 @@ Feature: A third-party release waits before a repository takes it
     Then it succeeds
     And "tests/requirements.lock" pins "helper==2.0"
 
+  Scenario: The nightly says as data which file no set of versions meets
+    Given a git repository
+    And PyPI has "demo" 1.0 of "2026-11-01", which needs "helper>=3"
+    And PyPI has "helper" 2.0 of "2026-11-01"
+    And a file "tests/requirements.txt" holding "demo"
+    And a file "tests/requirements.lock" holding "demo==1.0"
+    When the nightly runs with "--result result.json"
+    Then the nightly succeeds
+    And the file "result.json" includes "{"version": 1, "no_versions": ["tests/requirements.txt"]}"
+
+  Scenario: The nightly names no file where every requirement is met
+    Given a git repository
+    And PyPI has "demo" 1.0 of "2026-11-01"
+    And a file "tests/requirements.txt" holding "demo"
+    And a file "tests/requirements.lock" holding "demo==1.0"
+    When the nightly runs with "--result result.json"
+    Then the nightly succeeds
+    And the file "result.json" includes ""no_versions": []"
+
+  Scenario: An index that can't be reached is not a file without versions
+    Given a git repository
+    And PyPI can't be reached
+    And a file "tests/requirements.txt" holding "demo"
+    And a file "tests/requirements.lock" holding "demo==1.0"
+    When the nightly runs with "--result result.json"
+    Then the nightly succeeds
+    And the file "result.json" includes ""no_versions": []"
+
+  Scenario Outline: An index that answers <status> is not a file without versions
+    Given a git repository
+    And PyPI answers <status> to every request
+    And a file "tests/requirements.txt" holding "demo>=3"
+    And a file "tests/requirements.lock" holding "demo==1.0"
+    When the nightly runs with "--result result.json"
+    Then the nightly succeeds
+    And the file "result.json" includes ""no_versions": []"
+
+    Examples:
+      | status |
+      | 503    |
+      | 403    |
+
+  Scenario Outline: A file without versions is one <however>
+    Given a git repository
+    And PyPI has only "demo" 1.0, and <however>
+    And a file "tests/requirements.txt" holding "<asks>"
+    And a file "tests/requirements.lock" holding "demo==1.0"
+    When the nightly runs with "--result result.json"
+    Then the nightly succeeds
+    And the file "result.json" includes ""no_versions": ["tests/requirements.txt"]"
+
+    Examples:
+      | however                      | asks    |
+      | drops one connection first   | demo>=3 |
+      | has no page for the package  | other   |
+
+  Scenario Outline: A lock uv can't compile is a file without versions <when>
+    Given uv can't compile a moved lock, and says "<words>"
+    When the nightly compiles the moved lock again
+    Then the files without versions are "<files>"
+
+    Examples:
+      | when                     | words                                                                                                                      | files             |
+      | where no set fits        | No solution found when resolving dependencies: demo>=3                                                                     | requirements.lock |
+      | not where it was refused | No solution found when resolving dependencies: demo hint: An index (https://pypi.org/simple) returned a 403 Forbidden error |                   |
+
   Scenario: A source release that waits runs none of its own code
     Given PyPI has "demo" 1.0 of "2026-11-01"
     And PyPI has a source release of "demo", 1.1 of "2026-12-27", that leaves a mark when built

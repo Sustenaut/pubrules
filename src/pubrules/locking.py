@@ -15,10 +15,16 @@ from pathlib import Path
 
 from . import age
 from .advisories import fixes as fixes_of, standing
+from .again import again
 from .age import INDEX_JSON
 from .pubdep_names import names
 
 LOCK = Path("tests/requirements.lock")
+# What pip says when no set of versions meets every requirement. It says the same when the
+# index failed, and only its log tells which page it gave up on, and why: a 404 is an index
+# that hasn't the package, anything else one that gave no answer.
+NO_SET = ("ResolutionImpossible", "No matching distribution found")
+GAVE_UP = re.compile(r"Could not fetch URL (?!.*\b404 Client Error\b)")
 
 
 REQUIREMENTS = Path("tests/requirements.txt")
@@ -32,11 +38,11 @@ def normal(name: str) -> str:
 
 
 def sha256_of(url: str) -> str:
-    digest = hashlib.sha256()
-    with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310 - a URL the requirements name
-        for chunk in iter(lambda: response.read(1 << 16), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+    def read() -> bytes:
+        with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310 - a URL the requirements name
+            return response.read()  # whole: read in parts, a file that breaks off is no error
+
+    return hashlib.sha256(again(read)).hexdigest()
 
 
 def published_hashes(name: str, version: str) -> list[str]:
@@ -47,9 +53,12 @@ def published_hashes(name: str, version: str) -> list[str]:
     else. PUBRULES_INDEX_JSON points at another index's JSON API.
     """
     base = os.environ.get("PUBRULES_INDEX_JSON", INDEX_JSON).rstrip("/")
-    with urllib.request.urlopen(f"{base}/{name}/{version}/json") as response:  # noqa: S310
-        files = json.load(response)["urls"]
-    return sorted({f["digests"]["sha256"] for f in files})
+
+    def read() -> bytes:
+        with urllib.request.urlopen(f"{base}/{name}/{version}/json", timeout=60) as response:  # noqa: S310
+            return response.read()
+
+    return sorted({f["digests"]["sha256"] for f in json.loads(again(read))["urls"]})
 
 
 def pip() -> list[str]:
@@ -67,23 +76,33 @@ def pip() -> list[str]:
     return [sys.executable, f"{wheels[0]}/pip"]
 
 
+class NoVersions(subprocess.CalledProcessError):
+    """pip ran, and no set of versions meets every requirement."""
+
+
 def resolved(root: Path, limits: dict[str, str], quiet: bool = False) -> list[dict]:
     """What pip would install for requirements.txt within `limits`, a
     constraint line per package held back, and the advisory floors' constraints.
     Wheels only: pip runs a source release's own code to learn what it needs,
     which would be before its age is looked at."""
     with tempfile.TemporaryDirectory() as tmp:
-        report, held = Path(tmp) / "report.json", Path(tmp) / "held.txt"
+        report, held, log = Path(tmp) / "report.json", Path(tmp) / "held.txt", Path(tmp) / "pip.log"
         held.write_text("".join(f"{line}\n" for line in limits.values()), encoding="utf-8")
         # The advisory floors' constraints, where the nightly wrote them (floors.py).
         constraints = root / "tests" / "constraints.txt"
-        subprocess.run(
+        done = subprocess.run(
             [*pip(), "install", "--dry-run", "--ignore-installed",
-             "--only-binary", ":all:", "--quiet", "--report", str(report), "-r", str(root / REQUIREMENTS),
+             "--only-binary", ":all:", "--quiet", "--log", str(log), "--report", str(report), "-r", str(root / REQUIREMENTS),
              *(["-c", str(constraints)] if constraints.is_file() else []),
              *(["-c", str(held)] if limits else [])],
-            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL if quiet else None,
+            check=False, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
         )
+        if not quiet:
+            print(done.stderr, end="", file=sys.stderr)
+        if done.returncode:
+            tried = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
+            none = any(words in done.stderr for words in NO_SET) and not GAVE_UP.search(tried)
+            raise (NoVersions if none else subprocess.CalledProcessError)(done.returncode, done.args, stderr=done.stderr)
         return json.loads(report.read_text(encoding="utf-8"))["install"]
 
 
@@ -126,7 +145,7 @@ def old_enough(root: Path, floors: list[dict], take: tuple[str, ...], kept: dict
             if name in limits:  # held already, and picked all the same: the index and pip disagree
                 if not quiet:
                     print(f"pubrules: {name} {version} waits, and pip takes no other version of it", file=sys.stderr)
-                raise subprocess.CalledProcessError(1, "pip")
+                raise NoVersions(1, "pip")
             age.note("pypi", name, version, fixes)
             held = age.young("pypi", name, has, fixes) | {version}
             limits[name] = name + ",".join(f"!={v}" for v in sorted(held, key=age.key))

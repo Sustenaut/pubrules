@@ -30,6 +30,8 @@ from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
+from .again import again
+
 DEFAULT_TARGET = "x86_64-unknown-linux-musl"
 NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")  # a crate's or a binary's name
 VERSION = re.compile(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?")
@@ -91,8 +93,11 @@ def problems(tools: dict[str, Any], schemes: tuple[str, ...] = ("https://",)) ->
 
 def fetch(url: str, into: Path) -> None:
     """Download `url` to `into`."""
-    with urllib.request.urlopen(url, timeout=300) as answer, into.open("wb") as out:
-        shutil.copyfileobj(answer, out)
+    def read() -> None:
+        with urllib.request.urlopen(url, timeout=300) as answer:
+            into.write_bytes(answer.read())  # whole: read in parts, a file that breaks off is no error
+
+    again(read)
 
 
 def downloaded(name: str, version: str, pin: dict[str, Any], dest: Path) -> None:

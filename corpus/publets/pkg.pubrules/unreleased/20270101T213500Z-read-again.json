@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "A registry or a download is read again, twice, when the connection drops or the server answers 5xx, so one dropped connection no longer costs a repository its nightly. `pubrules nightly --result FILE` says as data which file pip or uv found no set of versions for. `api.newest_parents` no longer looks at a registry package's devDependencies"
+}
