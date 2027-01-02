@@ -86,8 +86,16 @@ jobs:
           # The tag's commit, in the wheel (src/pubrules/release-commit).
           git rev-parse HEAD > src/pubrules/release-commit
           python -m pip wheel --quiet --no-deps . -w dist
-          unzip -l "dist/$wheel" pubrules/cublets.json >/dev/null || { echo "$wheel lacks pubrules/cublets.json: name it in the package's data"; exit 1; }
-          unzip -l "dist/$wheel" pubrules/standard.json >/dev/null || { echo "$wheel lacks pubrules/standard.json: name it in the package's data"; exit 1; }
+          # What ships is what was signed: each built file's copy in the wheel has the SHA-256
+          # the release records (CHANGELOG.md, which pubrel holds to the signed claim).
+          if jq -e '[.security, (.packages // [] | .[].security)] | any(.[].facts[]?; .name == "built files")' \
+              release.json >/dev/null; then
+            .venv/bin/pubrules derived --wheel "dist/$wheel"
+          elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "::notice::$TAG was released before releases recorded their built files: nothing to compare"
+          else
+            echo "$TAG's release.json does not record its built files: run pubrules sync"; exit 1
+          fi
           unzip -p "dist/$wheel" pubrules/release-commit | grep -qx "$(git rev-parse HEAD)"
           gh release upload "$TAG" "dist/$wheel"
           echo "upload=true" >> "$GITHUB_OUTPUT"

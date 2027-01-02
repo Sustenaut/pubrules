@@ -132,12 +132,110 @@ Feature: Generated files, committed or built
     When I run pubrules "sync" "--check"
     Then stderr does not mention "gen.txt"
 
-  Scenario: A wheel's built files are made in the locked environment and checked to be in it
+  Scenario: A wheel's built files are made in the locked environment and held to what the release records
     Given its pyproject.toml has a [tool.pubdep] table for the package "demo"
     And the derived block says the files are built
     And pubrules.json's wheel block is '{"pypi": false}'
     When I run pubrules "sync"
     Then wheel.yml makes the built files with ".venv/bin/pubrules derived --write --built" before it builds the wheel
     And it installs the checkout itself first where the lock has no pubrules, as in pubrules' own repository
-    And wheel.yml fails a wheel that lacks "demo/cublets.json"
-    And wheel.yml does not look for "gen.txt" in the wheel, which is outside src/
+    And wheel.yml holds the wheel to what the release records before it attaches it
+
+  @rule:built_sums.signed
+  Rule: A release records the SHA-256 of each built file, and is held to it
+
+  Scenario: The built files' SHA-256s are one line, whatever the commands that make them print
+    Given the derived block says the files are built
+    And "gen.txt" is not committed
+    And the command that makes "gen.txt" prints "made it" too
+    When I run pubrules "derived" "--sums"
+    Then it succeeds
+    And it prints the SHA-256 of "one" as the sum of "gen.txt", and nothing else
+    And stderr mentions "made it"
+
+  Scenario: With no built file there is nothing to record
+    When I run pubrules "derived" "--sums"
+    Then it fails
+    And it prints nothing on stdout
+    And stderr mentions "no file here is built"
+
+  Scenario: A copy that was there does not stand in for one the command didn't make here
+    Given the derived block says the files are built
+    And the derived block's file "gen.txt" is made by a command that makes nothing
+    When I run pubrules "derived" "--sums"
+    Then it fails
+    And it prints nothing on stdout
+    And stderr mentions "no gen.txt"
+
+  Scenario Outline: sync has the release record the built files
+    Given the derived block says the files are built
+    And "gen.txt" is not committed
+    And its release.json is '<release>'
+    When I run pubrules "sync"
+    Then release.json's <where> has the security facts "<facts>"
+    When I run pubrules "sync" "--check"
+    Then stderr does not mention "release.json does not record"
+
+    Examples:
+      | release | where | facts |
+      | {"name": "demo"} | top | built files |
+      | {"name": "demo", "security": {"facts": [{"name": "a", "run": "b"}, {"name": "built files", "run": "old"}]}} | top | a, built files |
+      | {"packages": [{"name": "x"}, {"name": "demo", "manifest": {"path": "pyproject.toml"}}]} | top | built files |
+      | {"packages": [{"name": "demo", "manifest": {"path": "pyproject.toml"}, "security": {"checks": []}}]} | package | built files |
+
+  Scenario: sync --check says that a release doesn't record the built files
+    Given the derived block says the files are built
+    And its release.json is '{"name": "demo"}'
+    When I run pubrules "sync" "--check"
+    Then it fails
+    And stderr mentions "release.json does not record the files builds make"
+
+  Scenario: A repository that builds nothing records nothing
+    Given its release.json is '{"name": "demo"}'
+    When I run pubrules "sync" "--check"
+    Then stderr does not mention "release.json does not record"
+
+  Scenario Outline: The built files are compared with the release's one line of them
+    Given the derived block says the files are built
+    And "gen.txt" is not committed
+    And its pyproject.toml is at version "1.2.0"
+    And its CHANGELOG.md's release "<version>" has the change "<change>" and the security lines "<lines>"
+    When I run pubrules "derived" "--recorded"
+    Then it exits <code>
+    And what it says includes "<says>"
+
+    Examples:
+      | version | change | lines                                | code | says                                         |
+      | 1.2.0   | a fix  | gen.txt=one                          | 0    | the built files made here are those          |
+      | 1.2.0   | a fix  | gen.txt=two                          | 1    | but the release records sha256:              |
+      | 1.2.0   | a fix  | gen.txt=one,more.txt=one             | 1    | more.txt: the release records it, but it is no built file here |
+      | 1.2.0   | a fix  | more.txt=one                         | 1    | gen.txt: built, but the release does not record it |
+      | 1.2.0   | a fix  | none                                 | 1    | records its built files 0 times              |
+      | 1.2.0   | a fix  | gen.txt=one gen.txt=one              | 1    | records its built files 2 times              |
+      | 1.2.0   | a fix  | unreadable                           | 1    | records its built files as something else    |
+      | 1.1.0   | a fix  | gen.txt=one                          | 1    | CHANGELOG.md has no release 1.2.0            |
+      | 1.2.0   | gen.txt=one | none                            | 1    | records its built files 0 times              |
+
+  Scenario Outline: A wheel is held to what the release records
+    Given its pyproject.toml has a [tool.pubdep] table for the package "demo"
+    And the derived block says the files are built
+    And its pyproject.toml is at version "1.2.0"
+    And its CHANGELOG.md's release "1.2.0" has the change "a fix" and the security lines "gen.txt=one,src/demo/cublets.json=one"
+    And a wheel "demo.whl" whose "demo/cublets.json" holds "<inside>"
+    When I run pubrules "derived" "--wheel" "demo.whl"
+    Then it exits <code>
+    And what it says includes "<says>"
+
+    Examples:
+      | inside  | code | says                                                        |
+      | one     | 0    | the built files in demo.whl are those the release records   |
+      | two     | 1    | src/demo/cublets.json: demo.whl has sha256:                 |
+      | nothing | 1    | src/demo/cublets.json: demo.whl lacks it                    |
+
+  @rule:standard.made-where-run
+  Rule: pubrules' own standard.json is made in the checkout its command runs in
+
+  Scenario: standard.json is made in the folder it runs in, not where pubrules is installed from
+    Given a folder that holds only the standard's text
+    When python -m pubrules.standard runs there
+    Then the folder's src/pubrules/standard.json is made, and is pubrules' own

@@ -73,6 +73,7 @@ jobs:
           persist-credentials: false
       - id: earlier
         run: |
+          set -f  # globs are matched against the changed files, never the checkout's own
           untested() { echo "$1: every job runs."; echo tested=false >> "$GITHUB_OUTPUT"; exit 0; }
           # The latest successful run of the workflow on a commit with tree $1 (in the events
           # $2, a jq list) whose coverage is still there: says so and stops, or returns 1.
@@ -192,3 +193,21 @@ jobs:
           python3 -m venv .pubrules
           tests/install-lock .pubrules/bin/pip
           .pubrules/bin/pubrules floors check
+      # A release pull request whose release records its built files (pubrules derived
+      # --sums): they are made again, and must be what it records. Here, and not in the
+      # functional job, which a release may leave out.
+      - id: built
+        if: inputs.release != '{}' && startsWith(github.head_ref, 'release/')
+        run: |
+          if [ -f release.json ] && jq -e '[.security, (.packages // [] | .[].security)] | any(.[].facts[]?; .name == "built files")' \
+              release.json >/dev/null; then echo recorded=true >> "$GITHUB_OUTPUT"; fi
+      - if: steps.built.outputs.recorded == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: '3.14' }
+      - if: steps.built.outputs.recorded == 'true'
+        name: the built files are those the release records
+        run: |
+          python3 -m venv .venv
+          tests/install-lock .venv/bin/pip
+          [ -x .venv/bin/pubrules ] || .venv/bin/pip install --quiet --no-deps -e .  # pubrules' own lock has no pubrules
+          .venv/bin/pubrules derived --recorded

@@ -335,7 +335,9 @@ def skip_slow(event: str, head_ref: str, changed: list[str] | None) -> str | Non
 
 
 def main(argv: list[str]) -> int:
-    root = Path(__file__).resolve().parents[2]
+    # The checkout it runs in, not the one it is installed from: a release is cut in a worktree
+    # with the checkout's .venv, and the file is made there.
+    root = Path.cwd()
     text = generate(root)
     path = root / GENERATED
     if "--check" in argv:
