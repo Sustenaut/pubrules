@@ -754,25 +754,74 @@ def _owners(value: Any) -> list[str]:
     return []
 
 
+def _ubuntu(value: Any) -> list[str]:
+    """GitHub's Ubuntu labels a runs-on value names literally: jobs CI_RUNS_ON could move.
+    One on Windows or macOS has no other runner to go to."""
+    if isinstance(value, list):
+        return [label for item in value for label in _ubuntu(item)]
+    if isinstance(value, dict):
+        return _ubuntu(value.get("labels", []))
+    return [value] if isinstance(value, str) and re.fullmatch(r"ubuntu-[A-Za-z0-9_.-]+", value) else []
+
+
+def _calls_without_runner(text: str) -> list[tuple[int, str, str]]:
+    """Each job in a workflow's text that calls another repository's reusable workflow and
+    gives it no runs-on: its line, its name and what it calls. `# pinned` on the job's first
+    line or its uses line keeps one as it is. A workflow of this repository's own is read itself."""
+    import yaml  # noqa: PLC0415
+    try:
+        top = yaml.compose(text, Loader=yaml.SafeLoader)
+    except yaml.YAMLError:
+        return []  # no workflow GitHub would run
+
+    def entries(node: Any) -> list[tuple[Any, Any]]:
+        return node.value if isinstance(node, yaml.MappingNode) else []
+
+    lines, out = text.splitlines(), []
+    for name, job in [pair for key, jobs in entries(top) if key.value == "jobs" for pair in entries(jobs)]:
+        held = {key.value: (key, value) for key, value in entries(job)}
+        if "uses" not in held or str(held["uses"][1].value).startswith("./"):
+            continue
+        given = {key.value for key, _ in entries(held["with"][1])} if "with" in held else set()
+        at = [name.start_mark.line, held["uses"][0].start_mark.line]
+        if "runs-on" not in given and not any(PINNED.search(lines[n]) for n in at):
+            out.append((at[0] + 1, name.value, str(held["uses"][1].value).split("@", 1)[0]))
+    return out
+
+
 def literal_runners(root: Path, config: dict[str, Any], managed: set[str]) -> list[str]:
     """Where a workflow pubrules does not write names a runner of the owner's literally
     as its runs-on (any label but GitHub's, a list with one, a runner group), in any
     form, so CI_RUNS_ON would leave it behind: each as a problem that says what to write
     instead, the switch from that label (with the ci block's labels allowed too). `# pinned`
-    on the runs-on line keeps one there on purpose."""
+    on the runs-on line keeps one there on purpose. Where the ci block's runs-on has a
+    default, which a repository has so its jobs can leave GitHub's runners, one on GitHub's
+    Ubuntu runner is a problem too, and so is a call of a reusable workflow that is given no
+    runs-on and so takes that workflow's default."""
     ci = config.get("ci") or {}
     value = ci.get("runs-on") if isinstance(ci, dict) else None
     given = {"default": value} if isinstance(value, str) else (value if isinstance(value, dict) else {})
     labels = {v for v in given.values() if isinstance(v, str)}
+    switch = default_switch(config) if isinstance(ci, dict) else None
     out = []
     folder = root / ".github" / "workflows"
     for path in sorted([*folder.glob("*.yml"), *folder.glob("*.yaml")]) if folder.is_dir() else []:
         rel = path.relative_to(root).as_posix()
         if rel in managed:
             continue
-        for number, line, found in _runs_on_values(path.read_text(encoding="utf-8")):
+        text = path.read_text(encoding="utf-8")
+        for number, job, called in _calls_without_runner(text) if switch else []:
+            out.append(f"{rel}:{number} job {job} calls {called} with no runs-on, so {VARIABLE} cannot move it: "
+                       f"give it `runs-on: {switch}` under `with` if it takes one, or end the job's first line "
+                       "with `# pinned` to keep it where that workflow runs it")
+        for number, line, found in _runs_on_values(text):
             named = _owners(found)
-            if not named or PINNED.search(line):
+            if PINNED.search(line):
+                continue
+            if not named and switch and (github := _ubuntu(found)):
+                out.append(f"{rel}:{number} runs on {', '.join(github)} literally, so {VARIABLE} cannot move it: "
+                           f"write `runs-on: {switch}`, or end the line with `# pinned` to keep it there")
+            if not named:
                 continue
             label = next((n for n in named if not n.startswith("group ")), min(labels) if labels else "my-runners")
             expression = switched(label, allowed({"default": label, **{str(i): v for i, v in enumerate(labels)}}))

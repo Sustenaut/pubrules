@@ -603,6 +603,12 @@ def step_succeeds_warning(ran, text):
     assert "::warning" in ran.stdout and text in ran.stdout, ran.stdout
 
 
+@then("the step that writes the facts to storage may fail its job, and the step that leaves the tailnet runs always")
+def refused_write_fails():
+    assert "continue-on-error" not in _doc_links_step("Write the facts to storage")
+    assert "always()" in _doc_links_step("Leave the tailnet")["if"]
+
+
 @then("no step's condition reads a file under runner.temp with hashFiles")
 def no_hashfiles_temp():
     data = yaml.safe_load((WORKFLOWS / "job-doc-links.yml").read_text())

@@ -303,6 +303,10 @@ Feature: The reusable workflows parse as GitHub reads them
     Then the step succeeds, warning "the links command wrote no facts"
     And no step's condition reads a file under runner.temp with hashFiles
 
+  Scenario: A refused write of the link facts fails the nightly's job, and the tailnet is still left
+    When I parse the workflow "job-doc-links.yml"
+    Then the step that writes the facts to storage may fail its job, and the step that leaves the tailnet runs always
+
   Scenario: The links go out through the node only when the join step proved it
     When I parse the workflow "job-doc-links.yml"
     Then its links step is given the attached node only when the join step succeeded, and an empty one otherwise

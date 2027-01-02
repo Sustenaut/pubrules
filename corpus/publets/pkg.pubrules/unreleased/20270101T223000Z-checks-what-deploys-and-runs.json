@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "`pubrules sync --check` fails where a call of pubdeploy's k8s-deploy.yml requires a workflow the repository has not. Where the ci block's `runs-on` has a default, it also fails on a hand-written job on GitHub's Ubuntu runner, and on a call of another repository's workflow given no `runs-on`, which `CI_RUNS_ON` can't move; `# pinned` keeps one there"
+}

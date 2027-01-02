@@ -101,9 +101,11 @@ def with_block(text: str, given: dict[str, Any]) -> str:
     return f"{head},\n  \"wheel\": {json.dumps(given)}\n}}\n"
 
 
-def render(given: dict[str, Any], built: list[str] | None = None) -> str:
+def render(given: dict[str, Any], built: list[str] | None = None, runs_on: str | None = None) -> str:
     """wheel.yml, for the block; `built` names the files the build makes (pubrules derived),
-    made in the locked environment before the wheel; each under src/ is checked to be in it."""
+    made in the locked environment before the wheel; each under src/ is checked to be in it.
+    The wheel job runs on `runs_on`, the ci block's default (ci.default_switch), or on
+    GitHub's runner; the pypi job always on GitHub's, which PyPI's trusted publishing needs."""
     pypi, commit = bool(given.get("pypi")), given.get("release_commit")
     stamp = verify = ""
     if built:
@@ -146,7 +148,7 @@ permissions:
 
 jobs:
   wheel:
-    runs-on: ubuntu-latest
+    runs-on: {runs_on or "ubuntu-latest"}
     permissions:
       contents: write
     outputs:
