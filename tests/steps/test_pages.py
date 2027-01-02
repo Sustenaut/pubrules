@@ -105,6 +105,11 @@ def makefile(repo, line):
         f.write(f"\n{line}\n\t@true\n")
 
 
+@given(parsers.parse('its workflow "{file}" has the line "{line}"'))
+def broken_workflow(repo, file, line):
+    (repo / ".github" / "workflows" / file).write_text(f"{line}\n")
+
+
 @given(parsers.re(r'''its workflow "(?P<file>[^"]+)" is named "(?P<name>[^"]*)" and runs on '(?P<on>[^']+)\''''))
 def other_workflow(repo, file, name, on):
     path = repo / ".github" / "workflows" / file

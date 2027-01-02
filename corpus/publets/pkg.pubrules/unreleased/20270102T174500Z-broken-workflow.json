@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "`pubrules pages` and `sync` name a workflow that isn't YAML, and its line, instead of reporting a bug"
+}
