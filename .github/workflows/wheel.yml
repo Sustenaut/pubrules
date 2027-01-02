@@ -81,7 +81,7 @@ jobs:
           # wheel carries what the tag's code and pins give.
           python -m venv .venv
           tests/install-lock .venv/bin/pip
-          [ -x .venv/bin/pubrules ] || .venv/bin/pip install --quiet --no-deps -e .  # pubrules' own lock has no pubrules
+          .venv/bin/pip install --quiet --no-deps -e .  # as make venv does: a write command may be this package's own
           .venv/bin/pubrules derived --write --built
           # The tag's commit, in the wheel (src/pubrules/release-commit).
           git rev-parse HEAD > src/pubrules/release-commit

@@ -113,7 +113,7 @@ def render(given: dict[str, Any], built: list[str] | None = None, runs_on: str |
                  "          # wheel carries what the tag's code and pins give.\n"
                  "          python -m venv .venv\n"
                  "          tests/install-lock .venv/bin/pip\n"
-                 "          [ -x .venv/bin/pubrules ] || .venv/bin/pip install --quiet --no-deps -e .  # pubrules' own lock has no pubrules\n"
+                 "          .venv/bin/pip install --quiet --no-deps -e .  # as make venv does: a write command may be this package's own\n"
                  "          .venv/bin/pubrules derived --write --built\n")
         verify = ("          # What ships is what was signed: each built file's copy in the wheel has the SHA-256\n"
                   "          # the release records (CHANGELOG.md, which pubrel holds to the signed claim).\n"

@@ -209,5 +209,5 @@ jobs:
         run: |
           python3 -m venv .venv
           tests/install-lock .venv/bin/pip
-          [ -x .venv/bin/pubrules ] || .venv/bin/pip install --quiet --no-deps -e .  # pubrules' own lock has no pubrules
+          .venv/bin/pip install --quiet --no-deps -e .  # as make venv does: a write command may be this package's own
           .venv/bin/pubrules derived --recorded
