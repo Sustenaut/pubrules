@@ -19,6 +19,7 @@ Feature: A repository's GitHub environments and release labels are what its pubr
       | {"wheel": {"pypi": true}} | | {"pypi": {"branches": ["main"], "tags": ["v*"], "reviewers": []}} |
       | {"wheel": false, "crates": false} | | {} |
       | {"ci": {"release": {"label": true}}} | tool | {"release-tool": {"branches": ["main"], "tags": [], "reviewers": ["package-release-squad"], "admins_bypass": false}} |
+      | {"ci": {"release": {"app-environment": "release-app"}}} | | {"release-app": {"branches": ["main"], "tags": [], "reviewers": [], "admins_bypass": false}} |
       | {"protect": {"environments": {"release-wave": {"branches": ["main"], "reviewers": ["a"]}, "live": {"branches": ["main"]}}}} | | {"live": {"branches": ["main"]}, "release-wave": {"branches": ["main"], "reviewers": ["a"], "admins_bypass": false}} |
       | {"protect": {"environments": {"release-wave": {"branches": ["main"], "reviewers": ["a"], "admins_bypass": true}}}} | | {"release-wave": {"branches": ["main"], "reviewers": ["a"], "admins_bypass": true}} |
       | {"wheel": {"pypi": true}, "protect": {"environments": {"pypi": {"branches": ["main"]}}}} | | {"pypi": {"branches": ["main"]}} |

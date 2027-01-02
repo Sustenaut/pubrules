@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "From pubrel 0.13.0, ci.yml's release job asks an engine for the release app's token where the protect block names a `release_app`, and passes no key. `release.engine` in the ci block names another engine, or none; `release.app-environment` names an environment that holds the key for when the engine gives no token, and `pubrules protect` keeps it to main"
+}

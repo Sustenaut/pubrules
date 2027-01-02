@@ -1133,7 +1133,13 @@ tag` uses the app's token. So the one way to release is the signed one:
 `pubrel prepare` on your machine, then merging the release pull request,
 after which CI runs `pubrel tag` on main. Put the tag ruleset on a
 repository only once its CI passes the two secrets, or `pubrel tag` is
-refused there. A tag pushed by hand is refused. A repository
+refused there. From pubrel 0.13.0 the CI passes no key: where `release_app` is
+named, pubrel's release workflow asks an engine that holds it for a token when
+a release is due (the ci block's `release.engine`, an https address, the
+convergence engine's by default, or false to pass the two secrets as before).
+A repository the engine is built with names an environment that holds the key
+for the day the engine is broken, `release.app-environment`, and `pubrules
+protect` keeps that environment to main. A tag pushed by hand is refused. A repository
 that releases no tags, such as a site, goes without the tag ruleset:
 `"tags": false` in its entry, or `--no-tags`. It calls the GitHub API through
 `gh`, signed in as the repositories' owner, since only an admin may change
@@ -1793,7 +1799,7 @@ block's `tags`, true by default), so a wheel is only ever built from what was me
 A release the workflow's own token makes starts no workflow, so pubrel's release workflow must
 make it as the release app: the ci block's release needs pubrel 0.6.1 or later, which ci.yml
 gives the app's client id and key, and the repository needs both secrets (`RELEASE_APP_CLIENT_ID`,
-`RELEASE_APP_KEY`, the organisation's or its own). `sync` checks the first; GitHub alone knows the
+`RELEASE_APP_KEY`, the organisation's or its own), or from 0.13.0 an engine that gives the app's token. `sync` checks the first; GitHub alone knows the
 second, so a release whose author is github-actions[bot] and not the app has no wheel.
 
 ### SonarQube Cloud

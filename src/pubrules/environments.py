@@ -9,6 +9,8 @@ repository needs follows from blocks it has:
     wheel.pypi: true         pypi, from main and the release tags
     ci.release.label: true   release-PACKAGE for each package of release.json, from main, once a
                              member of package-release-squad approves; and the label release-PACKAGE
+    ci.release.app-environment   that name, from main: what holds the release app's key for when
+                             the engine that gives its tokens is broken
     deploy.workflow          server, from main, where that workflow calls pubdeploy's k8s-deploy.yml;
                              another name where the call's `environment` gives one
 
@@ -132,7 +134,9 @@ def wanted(config: dict[str, Any], released: list[str],
         out["crates-io"] = UPLOADS
     if _on(config, "wheel", "pypi"):
         out["pypi"] = UPLOADS
-    for name in deploys:
+    release = (config.get("ci") or {}).get("release") if isinstance(config.get("ci"), dict) else None
+    key = release.get("app-environment") if isinstance(release, dict) else None
+    for name in ([key] if isinstance(key, str) else []) + list(deploys):
         out[name] = {"branches": ["main"], "tags": [], "reviewers": []}
     for package in released:
         out[RELEASE + package] = {"branches": ["main"], "tags": [], "reviewers": [SQUAD]}

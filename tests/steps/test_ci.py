@@ -1239,7 +1239,7 @@ def local_release(repo):
     assert job["uses"] == "./.github/workflows/release.yml"
     assert job["needs"] == "ci"
     assert "with" not in job
-    assert job["permissions"] == {"contents": "write"}
+    assert job["permissions"] == {"contents": "write", "id-token": "write"}
     assert job["secrets"] == APP_SECRETS
 
 
@@ -1248,7 +1248,24 @@ def no_release(repo):
     assert "release" not in ci_yml(repo)["jobs"]
 
 
-@then(parsers.re(r"ci's release is given (?P<given>.+)$"))
+@then("ci's release is given no engine")
+def no_engine(repo):
+    assert not {"engine", "app-environment"} & set(ci_yml(repo)["jobs"]["release"].get("with", {}))
+
+
+@then(parsers.re(r'ci\'s release is given the engine "(?P<engine>[^"]+)"(?: and the environment "(?P<environment>[^"]+)")?$'))
+def engine_given(repo, engine, environment):
+    given = ci_yml(repo)["jobs"]["release"]["with"]
+    assert (given["engine"], given.get("app-environment")) == (engine, environment), given
+
+
+@then(parsers.re(r"ci's release may write contents(?P<token> and ask for an OIDC token)?$"))
+def release_may(repo, token):
+    assert ci_yml(repo)["jobs"]["release"]["permissions"] == {
+        "contents": "write", **({"id-token": "write"} if token else {})}
+
+
+@then(parsers.re(r"ci's release is given (?!no engine|the engine)(?P<given>.+)$"))
 def release_given(repo, given):
     release = ci_yml(repo)["jobs"]["release"]
     if given == "no runner":
