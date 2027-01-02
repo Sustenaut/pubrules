@@ -333,7 +333,7 @@ Feature: A repository's GitHub environments and release labels are what its pubr
 
   Scenario: protect only reports them, and succeeds
     Given "o/site" is protected, publishes a wheel, and has no environments
-    When I run pubrules "protect" "o/site"
+    When I run pubrules "protect" "--yes" "o/site"
     Then it succeeds
     And it prints "o/site: environment pypi is not there"
     And GitHub was sent nothing
@@ -347,6 +347,6 @@ Feature: A repository's GitHub environments and release labels are what its pubr
 
   Scenario: protect --environments puts them back
     Given "o/site" is protected, publishes a wheel, and has no environments
-    When I run pubrules "protect" "--environments" "o/site"
+    When I run pubrules "protect" "--yes" "--environments" "o/site"
     Then it succeeds
     And it prints "o/site: environment pypi created, for branch main, tag v*"

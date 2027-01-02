@@ -216,12 +216,12 @@ Feature: Keeping a repository's shared files in step
     Given a repository initialised as "utility"
     And a file "tests/requirements.lock" holding "pubrules @ https://example.org/download/v0.0.0/pubrules-0.0.0-py3-none-any.whl"
     When I run pubrules "sync" "--check"
-    Then the exit code is 2
+    Then the exit code is 78
     And stderr mentions "this repository pins pubrules 0.0.0, and this is pubrules"
     And stderr mentions "run `make venv`"
     And stderr mentions "`pubrules bump` moves the repository to this one"
     When I run pubrules "audit" "--check"
-    Then the exit code is 2
+    Then the exit code is 78
     When I run pubrules "pins" "--no-lock"
     Then it succeeds
 
@@ -244,7 +244,7 @@ Feature: Keeping a repository's shared files in step
     Given a repository initialised as "utility"
     And a file "tests/requirements.lock" holding "pubrules @ https://example.org/download/v999.0.0/pubrules-999.0.0-py3-none-any.whl"
     When I run pubrules "conform"
-    Then the exit code is 2
+    Then the exit code is 78
     And stderr mentions "this repository pins pubrules 999.0.0"
     And stderr does not mention "pubrules bump"
 

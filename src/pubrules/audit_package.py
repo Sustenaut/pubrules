@@ -7,9 +7,10 @@ import os
 import re
 import shutil
 import subprocess
-import sys
 import tomllib
 from pathlib import Path
+
+from .stopped import Settings, Stopped, Usage
 
 VERSION = re.compile(r"\b(\d+\.\d+(?:\.\d+)?)\b")
 
@@ -27,12 +28,12 @@ class Package:
         self.name = name
         meta = run(["cargo", "metadata", "--format-version", "1", "--no-deps"], root)
         if meta.returncode:
-            sys.exit(f"pubrules: cargo metadata failed: {meta.stderr.strip()}")
+            raise Stopped(f"pubrules: cargo metadata failed: {meta.stderr.strip()}")
         self.meta = json.loads(meta.stdout)
         pkg = next((p for p in self.meta["packages"]
                     if p["name"] == name and p["id"] in self.meta["workspace_members"]), None)
         if pkg is None:
-            sys.exit(f"pubrules: no package here named {name}")
+            raise Usage(f"pubrules: no package here named {name}")
         self.pkg = pkg
         self.manifest = Path(pkg["manifest_path"])
         self.dir = self.manifest.parent
@@ -76,13 +77,13 @@ class Package:
     def _next_version(self) -> str:
         pubrel = os.environ.get("PUBREL", "pubrel")
         if shutil.which(pubrel) is None:
-            sys.exit("pubrules: audit prepare needs pubrel for the version being released "
-                     "(`pubrel next --package NAME`); install it, or give --version")
+            raise Settings("pubrules: audit-prepare needs pubrel for the version being released "
+                           "(`pubrel next --package NAME`); install it, or give --version")
         out = run([pubrel, "next", "--package", self.name], self.root)
         version = out.stdout.strip().split()[-1] if out.stdout.strip() else ""
         if out.returncode or not re.fullmatch(r"\d+\.\d+\.\d+", version):
-            sys.exit(f"pubrules: `pubrel next --package {self.name}` gives no version to release: "
-                     f"{(out.stderr or out.stdout).strip()}")
+            raise Stopped(f"pubrules: `pubrel next --package {self.name}` gives no version to release: "
+                          f"{(out.stderr or out.stdout).strip()}")
         return version
 
     def _tag_prefix(self) -> str:

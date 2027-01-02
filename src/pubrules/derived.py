@@ -18,7 +18,7 @@ are. The release then records each one's SHA-256, which the wheel is held to (bu
 
 `pubrules derived --write` makes every file (`--built`: only the built ones, as `make venv`
 and wheel.yml do); `--check` makes them, then fails where a committed one changed (its bytes before and after), a check
-command failed, or a built one is missing; `--list` prints them as JSON.
+command failed, or a built one is missing, and puts each committed one back as it was; `--list` prints them as JSON.
 """
 
 from __future__ import annotations
@@ -157,9 +157,17 @@ def tracked(root: Path, paths: list[str]) -> list[str]:
     return [p for p in done.stdout.splitlines() if p in paths]
 
 
+def _put_back(path: Path, held: bytes | None) -> None:
+    """`path` as it was before its write command ran: its bytes then, an uncommitted edit's too, or no file."""
+    if held is None:
+        path.unlink(missing_ok=True)
+    else:
+        path.write_bytes(held)
+
+
 def check(root: Path, config: dict[str, Any]) -> int:
     """Make every generated file, then fail where a committed one changed, a check failed,
-    or a built one is missing."""
+    or a built one is missing. A committed one is then put back as it was."""
     found = files(root, config)
     before = {d.path: _read(root / d.path) for d in found if not d.built}
     bad = []
@@ -172,6 +180,7 @@ def check(root: Path, config: dict[str, Any]) -> int:
             bad.append(f"{d.path}: built, but its write command made no file")
     for path in [p for p, held in before.items() if _read(root / p) != held]:
         bad.append(f"{path}: out of date in the commit; run `pubrules derived --write` and commit it")
+        _put_back(root / path, before[path])
     for line in bad:
         print(f"pubrules: {line}", file=sys.stderr)
     if not bad:

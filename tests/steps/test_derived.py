@@ -99,6 +99,16 @@ def fails(repo, path):
     _file(repo, path, ["python3", "-c", "raise SystemExit(3)"])
 
 
+@given(parsers.parse('the derived block\'s file "{path}" is made by a command that spoils it and fails'))
+def spoils(repo, path):
+    _file(repo, path, ["python3", "-c", f"open({path!r}, 'w').write('spoiled'); raise SystemExit(3)"])
+
+
+@given(parsers.parse('the file "{path}" was edited by hand to "{text}", not committed'))
+def edited_by_hand(repo, path, text):
+    (repo / path).write_text(text)
+
+
 @given(parsers.parse('the derived block\'s file "{path}" is made by a command that makes nothing'))
 def makes_nothing(repo, path):
     _file(repo, path, ["python3", "-c", "pass"])

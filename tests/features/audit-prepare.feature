@@ -1,5 +1,5 @@
-Feature: pubrules audit prepare writes the audit with every machine-decidable rule decided
-  `pubrules audit prepare --package NAME` writes audit/<package>-<version>.md
+Feature: pubrules audit-prepare writes the audit with every machine-decidable rule decided
+  `pubrules audit-prepare --package NAME` writes audit/<package>-<version>.md
   for the release `pubrel next` gives: the header `pubrules audit --check`
   reads, each finding a machine can make under its severity with its file
   and line, and each rule that needs judgement marked [needs review], so
@@ -13,7 +13,7 @@ Feature: pubrules audit prepare writes the audit with every machine-decidable ru
 
   Scenario: The report's header names the release, the standard, and the commit audited
     Given the crate "library" released as "v0.1.0" and changed since, with pubrel giving "0.1.1"
-    When I run pubrules "audit" "prepare" "--package" "demo" "--quick"
+    When I run pubrules "audit-prepare" "--package" "demo" "--quick"
     Then it succeeds
     And it prints "wrote audit/demo-0.1.1.md"
     And the report "demo" "0.1.1" has the header "package: demo"
@@ -23,7 +23,7 @@ Feature: pubrules audit prepare writes the audit with every machine-decidable ru
 
   Scenario Outline: Each machine-decidable finding is in its section, with its file and line
     Given the crate "library" released as "v0.1.0" and changed since, with pubrel giving "0.1.1"
-    When I run pubrules "audit" "prepare" "--package" "demo" "--quick"
+    When I run pubrules "audit-prepare" "--package" "demo" "--quick"
     Then it succeeds
     And the report "demo" "0.1.1" lists under "<section>" "<finding>"
 
@@ -60,7 +60,7 @@ Feature: pubrules audit prepare writes the audit with every machine-decidable ru
 
   Scenario: A command-line tool is held to section 9, and its --help is run
     Given the crate "tool" released as "v0.1.0" and changed since, with pubrel giving "0.1.1"
-    When I run pubrules "audit" "prepare" "--package" "demo-tool" "--quick"
+    When I run pubrules "audit-prepare" "--package" "demo-tool" "--quick"
     Then it succeeds
     And the report "demo-tool" "0.1.1" lists under "Falls short of the standard" "`demo-tool --help` exits 2, with nothing on stdout and output on stderr"
     And the report "demo-tool" "0.1.1" lists under "Falls short of the standard" "for a command-line tool it points at the README"
@@ -70,31 +70,31 @@ Feature: pubrules audit prepare writes the audit with every machine-decidable ru
   Scenario: A report that may hold a person's review is not written over
     Given the crate "library" released as "v0.1.0" and changed since, with pubrel giving "0.1.1"
     And the audit of "demo" has been prepared
-    When I run pubrules "audit" "prepare" "--package" "demo" "--quick"
+    When I run pubrules "audit-prepare" "--package" "demo" "--quick"
     Then it fails
     And stderr mentions "audit/demo-0.1.1.md exists"
 
   Scenario: The version can be given, and the report written elsewhere
     Given the crate "library" released as "v0.1.0" and changed since, with pubrel giving "0.1.1"
-    When I run pubrules "audit" "prepare" "--package" "demo" "--version" "0.2.0" "--out" "elsewhere.md" "--quick"
+    When I run pubrules "audit-prepare" "--package" "demo" "--version" "0.2.0" "--out" "elsewhere.md" "--quick"
     Then it succeeds
     And the file "elsewhere.md" includes "version: 0.2.0"
 
   Scenario: Without pubrel, the version must be given
     Given the crate "library" released as "v0.1.0" and changed since, with no pubrel
-    When I run pubrules "audit" "prepare" "--package" "demo" "--quick"
+    When I run pubrules "audit-prepare" "--package" "demo" "--quick"
     Then it fails
     And stderr mentions "install it, or give --version"
 
   Scenario: A package that is not here is named
     Given the crate "library" released as "v0.1.0" and changed since, with pubrel giving "0.1.1"
-    When I run pubrules "audit" "prepare" "--package" "other" "--quick"
+    When I run pubrules "audit-prepare" "--package" "other" "--quick"
     Then it fails
     And stderr mentions "no package here named other"
 
   Scenario: Without --quick, the slower checks run or say why they could not
     Given the crate "library" released as "v0.1.0" and changed since, with pubrel giving "0.1.1"
-    When I run pubrules "audit" "prepare" "--package" "demo"
+    When I run pubrules "audit-prepare" "--package" "demo"
     Then it succeeds
     And the report "demo" "0.1.1" lists under "Checks run" "`cargo publish --dry-run --locked -p demo`"
     And the report "demo" "0.1.1" lists under "Checks not run" "**make targets:** no Makefile"

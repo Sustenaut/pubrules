@@ -33,6 +33,8 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
+from .stopped import Settings
+
 # The convergence engine, where a workflow or the ci block names no other.
 ENGINE = "https://convergence.sustenaut.eu"
 # The owner of pubrules' and pubrel's repositories, whose workflows a
@@ -164,8 +166,8 @@ def owner(config: dict[str, Any] | None) -> str:
     """The owner pubrules.json's `workflows_owner` names, or OWNER."""
     given = (config or {}).get("workflows_owner", OWNER)
     if not isinstance(given, str) or not OWNER_NAME.fullmatch(given):
-        sys.exit(f"pubrules: pubrules.json's workflows_owner must be a GitHub owner, such as "
-                 f'"{OWNER}", not {given!r}')
+        raise Settings(f"pubrules: pubrules.json's workflows_owner must be a GitHub owner, such as "
+                       f'"{OWNER}", not {given!r}')
     return given
 
 
@@ -205,7 +207,7 @@ def release_commit() -> str | None:
     if not given:
         return None
     if not COMMIT.fullmatch(given):
-        sys.exit(f"pubrules: its release commit must be 40 hexadecimal digits, not {given!r}")
+        raise Settings(f"pubrules: its release commit must be 40 hexadecimal digits, not {given!r}")
     return given
 
 

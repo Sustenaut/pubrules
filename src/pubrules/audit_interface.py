@@ -1,4 +1,4 @@
-"""What `pubrules audit prepare` reads of a package's interface and its
+"""What `pubrules audit-prepare` reads of a package's interface and its
 untrusted input, against the package's last release.
 
 - **The usage text (§9.1, §9.3, §9.5).** A command-line tool's usage is the

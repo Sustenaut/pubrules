@@ -7,10 +7,10 @@ import base64
 import json
 import subprocess
 
+import label_stages
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from pubrules import label_release as lr
 from pubrules.service_needs import Http
 
 scenarios("release-cut.feature")
@@ -121,7 +121,7 @@ def _cut(run_, capsys, packages):
     http = Http(send=send, token=lambda _audience: "", out=run_["printed"].append)
     named = [arg for p in packages for arg in ("--package", p)]
     t = run_["temp"]
-    run_["code"] = lr.main(["cut", *named, "--plan", PLAN, "--release", RELEASE, "--engine", "https://convergence.example/",
+    run_["code"] = label_stages.run(["cut", *named, "--plan", PLAN, "--release", RELEASE, "--engine", "https://convergence.example/",
                             "--cut", str(t / "cut.json"), "--approval", "https://github.com/Sustenaut/pubrel/actions/runs/7",
                             "--approved-sha", SHA, "--ready", str(t / "ready.json"), "--bundle", str(t / "cut.bundle"),
                             "--comment", str(t / "comment.md")], env=run_["env"], http=http, run=run_["runner"])

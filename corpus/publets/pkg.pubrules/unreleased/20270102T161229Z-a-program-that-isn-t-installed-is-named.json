@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "A program that isn't installed is named, with exit code 78, where it was a traceback"
+}

@@ -45,7 +45,7 @@ jobs:
       - name: ask the engine
         id: ask
         run: >-
-          .pubrules/bin/pubrules service-needs --stage ask --unit "$UNIT" --kind "$KIND" --plan "$PLAN"
+          .pubrules/bin/pubrules service-needs --yes --stage ask --unit "$UNIT" --kind "$KIND" --plan "$PLAN"
           --minutes "$MINUTES" --engine "$ENGINE"
         env:
           UNIT: ${{ inputs.unit }}

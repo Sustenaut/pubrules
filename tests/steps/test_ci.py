@@ -15,7 +15,8 @@ import yaml
 from github_worlds import released as released_on_github, world
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from pubrules import __version__, ci, cli, protect, refs
+from pubrules import __version__, ci, protect, refs
+from pubrules import repository as layout
 
 scenarios("ci.feature")
 scenarios("content.feature")
@@ -601,7 +602,7 @@ def lock_file(tmp_path):
                  r"(?P<how>of a GitHub release URL|without an index of its own)"), target_fixture="installed")
 def run_install_lock(tmp_path, lock, mirror, pypi, how):
     script = tmp_path / "install-lock"
-    script.write_text(cli.render(cli.templates("utility")["tests/install-lock"], cli.values(_config(mirror, pypi))))
+    script.write_text(layout.render(layout.templates("utility")["tests/install-lock"], layout.values(_config(mirror, pypi))))
     seen = tmp_path / "seen"
     seen.mkdir()
     pip = tmp_path / "pip"
@@ -651,7 +652,7 @@ def mirror_setting(setting):
 
 @when("sync reads the mirror setting")
 def mirror_read(pubtest_ctx, setting):
-    pubtest_ctx.attempt(lambda: cli.values({"kind": "utility", "mirror": setting}))
+    pubtest_ctx.attempt(lambda: layout.values({"kind": "utility", "mirror": setting}))
 
 
 @given("a lock that pins this pubrules by name with its hash", target_fixture="repo_dir")
@@ -668,7 +669,7 @@ def pinned_repo(tmp_path):
       target_fixture="launched")
 def launch(tmp_path, repo_dir, mirror, content):
     launcher = repo_dir / "pubrules"
-    launcher.write_text(cli.render(cli.templates("utility")["pubrules"], cli.values(_config(mirror))))
+    launcher.write_text(layout.render(layout.templates("utility")["pubrules"], layout.values(_config(mirror))))
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     (bin_dir / "curl").write_text(

@@ -208,15 +208,9 @@ def exits(code):
 
 
 def _program(arguments):
-    """pubrules' own exit, its last words on stderr as Python leaves them."""
+    """pubrules' own command line, in this process."""
     from pubrules import cli  # noqa: PLC0415
-    try:
-        return cli.main(arguments)
-    except SystemExit as end:
-        if not isinstance(end.code, str):
-            raise
-        print(end.code, file=sys.stderr)
-        return 1
+    return cli.main(arguments)
 
 
 @when(parsers.parse('I call pubrules with "{command}"'), target_fixture="result")
@@ -421,10 +415,10 @@ def render_launcher(pubtest_ctx, config):
     """./pubrules, as sync writes it from this pubrules.json, in the scratch directory."""
     import json  # noqa: PLC0415
 
-    from pubrules import cli  # noqa: PLC0415
+    from pubrules import repository  # noqa: PLC0415
     from pubtest.steps.files import at  # noqa: PLC0415
 
-    text = cli.render(cli.templates("utility")["pubrules"], cli.values(json.loads(config)))
+    text = repository.render(repository.templates("utility")["pubrules"], repository.values(json.loads(config)))
     at(pubtest_ctx, "pubrules").write_text(text)
 
 

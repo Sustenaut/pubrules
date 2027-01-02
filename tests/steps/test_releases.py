@@ -10,7 +10,7 @@ import re
 
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from pubrules import cli, locking, new, nightly
+from pubrules import cli, locking, new, nightly, repository
 from pubrules import releases as releases_module
 
 scenarios("releases.feature")
@@ -169,14 +169,14 @@ def pin_meets_floor(repo):
 def floor_from(lines):
     text = "".join(f"{line}\n" for line in lines.strip('"').split('" and "'))
     try:
-        return {"floor": cli.floor_in(text)}
+        return {"floor": repository.floor_in(text)}
     except SystemExit as stop:
         return {"stopped": str(stop.code)}
 
 
 @when("pubrules reads the pubtest floor of the template it ships", target_fixture="floor")
 def floor_shipped():
-    return {"floor": cli.pubtest_floor()}
+    return {"floor": repository.pubtest_floor()}
 
 
 @then(parsers.parse('the floor is "{version}"'))

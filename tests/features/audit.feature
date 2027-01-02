@@ -62,7 +62,7 @@ Feature: A release cites a current quality audit
   Scenario: A missing report names the command that starts one
     When I run pubrules "audit" "--check" "demo" "0.2.0"
     Then it fails
-    And stderr mentions "run `pubrules audit prepare --package demo`"
+    And stderr mentions "run `pubrules audit-prepare --package demo`"
 
   Scenario Outline: A rule nobody has judged keeps the release back
     Given an audit report on "demo" "0.2.0" against the current standard with 0 blocking, and a rule marked "<mark>"
@@ -94,7 +94,7 @@ Feature: A release cites a current quality audit
     Then it fails
     And stderr mentions "which is not an ancestor of HEAD"
     And stderr mentions "main takes merge commits only, by the ruleset `pubrules protect` applies"
-    And stderr mentions "pubrules audit prepare --rescope"
+    And stderr mentions "pubrules audit-prepare --rescope"
 
   Scenario: A shallow clone that cannot show the audited commit says to fetch more history
     Given an audit of "demo" "0.2.0" naming a commit older than a shallow clone holds

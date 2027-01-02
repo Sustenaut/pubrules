@@ -43,10 +43,10 @@ from __future__ import annotations
 
 import json
 import re
-import sys
 from typing import Any
 
 from .refs import owner
+from .stopped import Settings
 
 DEPENDABOT_PATH = ".github/dependabot.yml"
 SCHEDULES = ("daily", "weekly", "monthly")
@@ -71,24 +71,24 @@ def dependabot_settings(config: dict[str, Any]) -> dict[str, Any] | None:
         return None
     given = {} if given is None else given
     if not isinstance(given, dict):
-        sys.exit("pubrules: pubrules.json's security.dependabot must be an object, such as "
-                 '{"schedule": "weekly"}, or false')
+        raise Settings("pubrules: pubrules.json's security.dependabot must be an object, such as "
+                       '{"schedule": "weekly"}, or false')
     unknown = sorted(set(given) - set(DEPENDABOT))
     if unknown:
-        sys.exit(f"pubrules: pubrules.json's security.dependabot has no setting {', '.join(unknown)}; "
-                 f"it takes {', '.join(DEPENDABOT)}, and other Dependabot settings go in options")
+        raise Settings(f"pubrules: pubrules.json's security.dependabot has no setting {', '.join(unknown)}; "
+                       f"it takes {', '.join(DEPENDABOT)}, and other Dependabot settings go in options")
     out = {**DEPENDABOT, **given}
     if out["schedule"] not in SCHEDULES:
-        sys.exit(f"pubrules: security.dependabot.schedule must be one of {', '.join(SCHEDULES)}, "
-                 f"not {out['schedule']!r}")
+        raise Settings(f"pubrules: security.dependabot.schedule must be one of {', '.join(SCHEDULES)}, "
+                       f"not {out['schedule']!r}")
     ecosystems = out["ecosystems"]
     if not isinstance(ecosystems, list) or not ecosystems or not all(
             isinstance(e, str) or (isinstance(e, dict) and isinstance(e.get("package-ecosystem"), str))
             for e in ecosystems):
-        sys.exit("pubrules: security.dependabot.ecosystems must list ecosystems, each a name such "
-                 'as "npm" or {"package-ecosystem": "pip", "directory": "/tests"}')
+        raise Settings("pubrules: security.dependabot.ecosystems must list ecosystems, each a name such "
+                       'as "npm" or {"package-ecosystem": "pip", "directory": "/tests"}')
     if not isinstance(out["options"], dict):
-        sys.exit("pubrules: security.dependabot.options must be an object of Dependabot settings")
+        raise Settings("pubrules: security.dependabot.options must be an object of Dependabot settings")
     return out
 
 
@@ -120,15 +120,15 @@ def sonar_settings(config: dict[str, Any]) -> dict[str, str]:
     given = block(config, "sonar")
     given = {} if given is None else given
     if not isinstance(given, dict):
-        sys.exit('pubrules: pubrules.json\'s security.sonar must be an object, such as {"args": "..."}')
+        raise Settings('pubrules: pubrules.json\'s security.sonar must be an object, such as {"args": "..."}')
     unknown = sorted(set(given) - set(SONAR))
     if unknown:
-        sys.exit(f"pubrules: pubrules.json's security.sonar has no setting {', '.join(unknown)}; "
-                 f"it takes {', '.join(SONAR)}")
+        raise Settings(f"pubrules: pubrules.json's security.sonar has no setting {', '.join(unknown)}; "
+                       f"it takes {', '.join(SONAR)}")
     if not isinstance(given.get("args", ""), str):
-        sys.exit("pubrules: security.sonar.args must be a string of -D properties")
+        raise Settings("pubrules: security.sonar.args must be a string of -D properties")
     organization = given.get("organization", "")
     if organization != "" and not (isinstance(organization, str) and ORGANIZATION.fullmatch(organization)):
-        sys.exit("pubrules: security.sonar.organization must be a SonarQube Cloud organization key: "
-                 "lower-case letters, digits and dashes, such as example-org")
+        raise Settings("pubrules: security.sonar.organization must be a SonarQube Cloud organization key: "
+                       "lower-case letters, digits and dashes, such as example-org")
     return {"args": given.get("args", ""), "organization": organization}

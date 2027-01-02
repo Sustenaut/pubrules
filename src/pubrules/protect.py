@@ -64,7 +64,6 @@ import base64
 import json
 import re
 import subprocess
-import sys
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -74,6 +73,7 @@ from integrations.clients.gh import GhRefused, gh_api
 
 from . import environments
 from .repos import REPO, read
+from .stopped import Settings, Usage
 
 # The app that reports a check. Every other check is a GitHub Actions job.
 GITHUB_ACTIONS = 15368
@@ -543,7 +543,7 @@ def origin() -> str:
     """OWNER/NAME of the GitHub repository `origin` points at."""
     slug = origin_slug()
     if slug is None:
-        sys.exit("pubrules protect: origin is not a GitHub repository; name it as OWNER/NAME")
+        raise Usage("pubrules protect: origin is not a GitHub repository; name it as OWNER/NAME")
     return slug
 
 
@@ -566,29 +566,29 @@ def run(repos: list[str], check: bool, requires: list[str] | None = None,
         entries = []
     elif requires:
         if not repos:
-            sys.exit("pubrules protect: --require names a check; name the repositories too")
+            raise Usage("pubrules protect: --require names a check; name the repositories too")
         bad = [r for r in repos if not REPO.fullmatch(r)]
         if bad:
-            sys.exit(f"pubrules protect: {', '.join(bad)} is not OWNER/NAME")
+            raise Usage(f"pubrules protect: {', '.join(bad)} is not OWNER/NAME")
         if tags and release_app is None:
-            sys.exit("pubrules protect: --require keeps release tags, so name the release app "
-                     "with --release-app ID, or leave the tag ruleset out with --no-tags")
+            raise Usage("pubrules protect: --require keeps release tags, so name the release app "
+                        "with --release-app ID, or leave the tag ruleset out with --no-tags")
         entries = [{"repo": r, "checks": requires, "release_app": release_app} for r in repos]
     else:
         bad = [r for r in repos if not REPO.fullmatch(r)]
         if bad:
-            sys.exit(f"pubrules protect: {', '.join(bad)} is not OWNER/NAME")
+            raise Usage(f"pubrules protect: {', '.join(bad)} is not OWNER/NAME")
         entries = []
         if not repos:
             if not Path(OWN).is_file():
-                sys.exit(f"pubrules protect: no ./{OWN}; pass --repos FILE, or name the "
-                         f"repositories with --require CHECK for each check they require")
+                raise Settings(f"pubrules protect: no ./{OWN}; pass --repos FILE, or name the "
+                               f"repositories with --require CHECK for each check they require")
             own = origin()
             try:
                 entries = [entry(own, parse(Path(OWN).read_text(encoding="utf-8"), f"./{OWN}"),
                                  f"./{OWN}")]
             except ValueError as e:
-                sys.exit(f"pubrules protect: {e}")
+                raise Settings(f"pubrules protect: {e}")
     known = {e["repo"]: e for e in entries or []}
     caller = caller or github_caller()
     failed = False

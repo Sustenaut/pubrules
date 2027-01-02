@@ -53,9 +53,10 @@ from __future__ import annotations
 
 import base64
 import binascii
-import sys
 from collections.abc import Callable
 from typing import Any, NoReturn
+
+from .stopped import Settings
 
 LABEL = set("abcdefghijklmnopqrstuvwxyz0123456789-_")
 HEX = set("0123456789abcdef")
@@ -71,7 +72,7 @@ DNSSEC_PROTOCOL = 3
 
 
 def stop(message: str) -> NoReturn:
-    sys.exit(f"pubrules: pubrules.json's hosting.{message}")
+    raise Settings(f"pubrules: pubrules.json's hosting.{message}")
 
 
 def is_name(text: Any) -> bool:
@@ -355,17 +356,17 @@ def settings(config: dict[str, Any]) -> dict[str, Any]:
     """pubrules.json's hosting block, checked; {} when there is none."""
     given = config.get("hosting", {})
     if not isinstance(given, dict):
-        sys.exit("pubrules: pubrules.json's hosting must be an object of providers and zones")
+        raise Settings("pubrules: pubrules.json's hosting must be an object of providers and zones")
     unknown = sorted(set(given) - {"ttl", "providers", "zones"})
     if unknown:
-        sys.exit(f"pubrules: pubrules.json's hosting has no setting {', '.join(unknown)}; "
-                 "it takes ttl, providers and zones")
+        raise Settings(f"pubrules: pubrules.json's hosting has no setting {', '.join(unknown)}; "
+                       "it takes ttl, providers and zones")
     if "ttl" in given:
         check_ttl(given["ttl"], "ttl")
     providers = given.get("providers", {})
     zones = given.get("zones", {})
     if not isinstance(providers, dict) or not isinstance(zones, dict):
-        sys.exit("pubrules: pubrules.json's hosting.providers and hosting.zones must be objects, by name")
+        raise Settings("pubrules: pubrules.json's hosting.providers and hosting.zones must be objects, by name")
     types = {name: check_provider(name, provider) for name, provider in providers.items()}
     for name, zone in zones.items():
         check_zone(name, zone, providers, types)

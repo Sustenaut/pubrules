@@ -84,7 +84,7 @@ def conforming(repo, env):
     key_path(repo).parent.mkdir(parents=True)
     key_path(repo).write_bytes(key_object("demo release key"))
     # The managed files, so `sync --check` gets as far as conform.
-    from pubrules.cli import managed, render, templates, values
+    from pubrules.repository import managed, render, templates, values
     every = templates("rust")
     for path in managed("rust"):
         (repo / path).parent.mkdir(parents=True, exist_ok=True)

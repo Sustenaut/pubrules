@@ -1,7 +1,7 @@
-"""`pubrules audit draft`: Claude drafts the rules `pubrules audit prepare` left
+"""`pubrules audit-draft`: Claude drafts the rules `pubrules audit-prepare` left
 for review.
 
-    pubrules audit draft --package NAME [--report FILE] [--model ID]
+    pubrules audit-draft --package NAME [--report FILE] [--model ID]
 
 It sends the Claude API the package's diff since its last release tag, the
 judged rules the report still marks `[needs review]` (each with the
@@ -13,7 +13,7 @@ drafted rule goes back into the report marked
 still refuses the report until a person has read every draft.
 
 The key is `ANTHROPIC_API_KEY`, from the environment, so the command runs
-through `with-secrets` (`with-secrets ./pubrules audit draft --package NAME`)
+through `with-secrets` (`with-secrets ./pubrules audit-draft --package NAME`)
 or with the key exported. The model is `--model`, else `PUBRULES_AUDIT_MODEL`,
 else claude-opus-5-5; the API is `ANTHROPIC_BASE_URL`, else
 https://api.anthropic.com. The HTTP call is `post`, which a test replaces.
@@ -34,6 +34,7 @@ from typing import Callable, Iterator
 from . import __version__
 from .audit_report import DIR, header
 from .audit_prepare import Package, rule_text
+from .stopped import Bad, Missing, NoAnswer, NotAllowed, Stopped
 
 DEFAULT_MODEL = "claude-opus-5-5"
 API_VERSION = "2026-10-21"
@@ -119,9 +120,9 @@ def post(url: str, headers: dict, body: bytes) -> Iterator[str]:
             detail = json.loads(detail)["error"]["message"]
         except (ValueError, KeyError, TypeError):
             pass
-        sys.exit(f"pubrules: the Claude API refused the request ({e.code}): {detail}")
+        raise NoAnswer(f"pubrules: the Claude API refused the request ({e.code}): {detail}")
     except urllib.error.URLError as e:
-        sys.exit(f"pubrules: cannot reach the Claude API at {url}: {e.reason}")
+        raise NoAnswer(f"pubrules: cannot reach the Claude API at {url}: {e.reason}")
 
 
 def stream(lines: Iterator[str]) -> tuple[str, str, str]:
@@ -143,8 +144,8 @@ def stream(lines: Iterator[str]) -> tuple[str, str, str]:
         elif kind == "message_delta":
             stop = data.get("delta", {}).get("stop_reason") or stop
         elif kind == "error":
-            sys.exit(f"pubrules: the Claude API stopped with an error: "
-                     f"{data.get('error', {}).get('message', data)}")
+            raise NoAnswer(f"pubrules: the Claude API stopped with an error: "
+                           f"{data.get('error', {}).get('message', data)}")
     return model, "".join(text), stop
 
 
@@ -158,7 +159,7 @@ def diff(pkg: Package) -> str:
     proc = subprocess.run(["git", "diff", "--no-color", base, "--", *paths, *NOT_JUDGED],
                           cwd=pkg.root, capture_output=True, text=True, check=False)
     if proc.returncode:
-        sys.exit(f"pubrules: git diff {base} failed: {proc.stderr.strip()}")
+        raise Stopped(f"pubrules: git diff {base} failed: {proc.stderr.strip()}")
     return proc.stdout
 
 
@@ -225,13 +226,14 @@ def merged(text: str, drafts: list[dict], model: str) -> tuple[str, int]:
 
 
 def draft(root: Path, name: str, report: str | None, model: str | None,
-          send: Post | None = None) -> None:
+          go_ahead: Callable[[str], bool], send: Post | None = None, *, look: bool = False) -> None:
+    """Draft them, once `go_ahead` says yes: it costs money and sends the code out. `look` needs no key."""
     from . import standard
     key = os.environ.get("ANTHROPIC_API_KEY", "")
-    if not key:
-        sys.exit("pubrules: audit draft calls the Claude API, which needs ANTHROPIC_API_KEY: run it "
-                 "through with-secrets (with-secrets ./pubrules audit draft --package NAME), or "
-                 "export the key")
+    if not key and not look:
+        raise NotAllowed("pubrules: audit-draft calls the Claude API, which needs ANTHROPIC_API_KEY: run it "
+                         "through with-secrets (with-secrets ./pubrules audit-draft --package NAME), or "
+                         "export the key")
     model = model or os.environ.get("PUBRULES_AUDIT_MODEL") or DEFAULT_MODEL
     from .paths import confined
     path = confined(report, "the --report file") if report else None
@@ -241,7 +243,7 @@ def draft(root: Path, name: str, report: str | None, model: str | None,
     pkg = Package(root, name, version)
     path = path or root / DIR / f"{pkg.name}-{pkg.version}.md"
     if not path.is_file():
-        sys.exit(f"pubrules: no {pkg.rel(path)}: run `pubrules audit prepare --package {name}` first")
+        raise Missing(f"pubrules: no {pkg.rel(path)}: run `pubrules audit-prepare --package {name}` first")
     text = path.read_text(encoding="utf-8")
     pending = {m.group(1): m.group(2) for m in RULE.finditer(text)}
     if not pending:
@@ -250,12 +252,12 @@ def draft(root: Path, name: str, report: str | None, model: str | None,
     rules = {r["id"]: r for r in standard.load()["judged"]}
     unknown = [k for k in pending if k not in rules]
     if unknown:
-        sys.exit(f"pubrules: {pkg.rel(path)} marks rules {', '.join(unknown)}, which this pubrules' "
-                 f"standard does not have: prepare the report again")
+        raise Bad(f"pubrules: {pkg.rel(path)} marks rules {', '.join(unknown)}, which this pubrules' "
+                  f"standard does not have: prepare the report again")
     changes = diff(pkg)
     if len(changes) > MAX_DIFF_CHARS:
-        sys.exit(f"pubrules: the diff since {pkg.last_tag or 'the start'} is {len(changes):,} characters, "
-                 f"more than one request can judge ({MAX_DIFF_CHARS:,}); review those rules by hand")
+        raise Stopped(f"pubrules: the diff since {pkg.last_tag or 'the start'} is {len(changes):,} characters, "
+                      f"more than one request can judge ({MAX_DIFF_CHARS:,}); review those rules by hand")
     body = {
         "model": model,
         "max_tokens": MAX_TOKENS,
@@ -269,17 +271,19 @@ def draft(root: Path, name: str, report: str | None, model: str | None,
                "anthropic-version": API_VERSION, "anthropic-beta": FALLBACK_BETA,
                "user-agent": f"pubrules/{__version__}"}
     base = os.environ.get("ANTHROPIC_BASE_URL", "https://api.anthropic.com").rstrip("/")
-    print(f"drafting {len(pending)} rule(s) of {pkg.name} {pkg.version} with {model} "
+    print(f"to draft: {len(pending)} rule(s) of {pkg.name} {pkg.version} with {model} "
           f"({len(changes):,} characters of diff since {pkg.last_tag or 'the start'})", file=sys.stderr)
+    if not go_ahead(f"Send that diff to the Claude API at {base}, which costs money?"):
+        return
     served, answer, stop = stream((send or post)(f"{base}/v1/messages", headers, json.dumps(body).encode()))
     if stop == "refusal":
-        sys.exit("pubrules: the model declined to draft this audit; review the rules by hand")
+        raise Stopped("pubrules: the model declined to draft this audit; review the rules by hand")
     if stop == "max_tokens":
-        sys.exit("pubrules: the draft ran out of room before it finished; nothing was written")
+        raise Stopped("pubrules: the draft ran out of room before it finished; nothing was written")
     try:
         drafts = json.loads(answer)["rules"]
     except (ValueError, KeyError, TypeError):
-        sys.exit("pubrules: the Claude API's answer is not the JSON asked for; nothing was written")
+        raise NoAnswer("pubrules: the Claude API's answer is not the JSON asked for; nothing was written")
     drafts = [d for d in drafts if d.get("id") in pending]
     served = served or model
     text, blocking = merged(text, drafts, served)

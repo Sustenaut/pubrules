@@ -353,4 +353,4 @@ Feature: Advisory floors
   Scenario: apply needs the floors file
     When I run pubrules "floors" "apply"
     Then it fails
-    And stderr mentions "floors apply takes the floors file"
+    And stderr mentions "the following arguments are required: FILE"

@@ -101,6 +101,7 @@ from .releases import (  # noqa: F401
     wheel_files,
     wheel_sha256,
 )
+from .stopped import Settings, Usage
 
 # A row's text, which must not start with '-' (pubrel has no `--`, so it
 # would read that as an option) or a space.
@@ -156,12 +157,12 @@ def settings(root: Path) -> dict[str, dict[str, bool]]:
     config = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     security = config.get("security", {})
     if not isinstance(security, dict):
-        sys.exit("pubrules: pubrules.json's security must be an object, such as "
-                 '{"fuzz": {"rust": true}}')
+        raise Settings("pubrules: pubrules.json's security must be an object, such as "
+                       '{"fuzz": {"rust": true}}')
     unknown = sorted(set(security) - set(SECURITY))
     if unknown:
-        sys.exit(f"pubrules: pubrules.json's security has no setting {', '.join(unknown)}; "
-                 f"it takes {', '.join(SECURITY)} (the advisory checks always run)")
+        raise Settings(f"pubrules: pubrules.json's security has no setting {', '.join(unknown)}; "
+                       f"it takes {', '.join(SECURITY)} (the advisory checks always run)")
     fuzz = by_language("security.fuzz", security.get("fuzz", {}), FUZZ)
     from .security import dependabot_settings, sonar_settings  # noqa: PLC0415
     dependabot_settings(config)
@@ -203,12 +204,12 @@ def record(root: Path, text: str, category: str = "internal") -> list[str]:
     """Record `text` for every package `pubrel check` says needs a row for the
     committed change, and return the packages."""
     if category not in CATEGORIES:
-        sys.exit(f"pubrules: pubrel has no category {category!r}; use one of "
-                 f"{', '.join(CATEGORIES)}")
+        raise Usage(f"pubrules: pubrel has no category {category!r}; use one of "
+                    f"{', '.join(CATEGORIES)}")
     row = ROW.fullmatch(text)
     if not row:
-        sys.exit(f"pubrules: the row's text {text!r} is empty or starts with a space or "
-                 "'-', which pubrel would take for an option")
+        raise Usage(f"pubrules: the row's text {text!r} is empty or starts with a space or "
+                    "'-', which pubrel would take for an option")
     text = row.group(0)
     out = subprocess.run(["pubrel", "check", "origin/main"], cwd=root, capture_output=True,
                          text=True, check=False)

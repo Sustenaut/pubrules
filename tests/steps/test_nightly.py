@@ -167,7 +167,7 @@ def updates_off(repo):
 @when(parsers.parse('the nightly runs with npm moving "{name}" to {version} and the lock moving '
                     '"{package}" to {new}'), target_fixture="ran")
 def nightly_runs(repo, monkeypatch, capsys, name, version, package, new):
-    from pubrules import cli, locking  # noqa: PLC0415
+    from pubrules import locking  # noqa: PLC0415
 
     real = subprocess.run
 
@@ -180,7 +180,7 @@ def nightly_runs(repo, monkeypatch, capsys, name, version, package, new):
     monkeypatch.setattr(nightly.subprocess, "run", fake)
     monkeypatch.setattr(nightly, "pins", lambda *a, **k: [])
     monkeypatch.setattr(nightly, "record", lambda *a, **k: [])
-    monkeypatch.setattr(locking, "lock", lambda root: (root / cli.LOCK).write_text(
+    monkeypatch.setattr(locking, "lock", lambda root: (root / locking.LOCK).write_text(
         LOCK_TEXT.replace("9.0.0", new)))
     monkeypatch.chdir(repo)
     assert nightly.nightly(repo, "0.5.4", Path("body.md")) == 0
@@ -663,7 +663,7 @@ def pins_pubrules_by_name(repo, name, what, version):
 
 @when(parsers.parse('the nightly runs with npm failing with "{said}"'), target_fixture="ran")
 def nightly_npm_fails(repo, monkeypatch, capsys, said):
-    from pubrules import cli, locking  # noqa: PLC0415
+    from pubrules import locking  # noqa: PLC0415
 
     real = subprocess.run
     monkeypatch.setattr(nightly.subprocess, "run", lambda argv, *args, **kwargs:
@@ -671,7 +671,7 @@ def nightly_npm_fails(repo, monkeypatch, capsys, said):
                         else real(argv, *args, **kwargs))
     monkeypatch.setattr(nightly, "pins", lambda *a, **k: [])
     monkeypatch.setattr(nightly, "record", lambda *a, **k: [])
-    monkeypatch.setattr(locking, "lock", lambda root: (root / cli.LOCK).write_text(LOCK_TEXT.replace("9.0.0", "9.1.0")))
+    monkeypatch.setattr(locking, "lock", lambda root: (root / locking.LOCK).write_text(LOCK_TEXT.replace("9.0.0", "9.1.0")))
     monkeypatch.chdir(repo)
     assert nightly.nightly(repo, "0.5.4", Path("body.md")) == 0
     return {"made": capsys.readouterr().out.strip(), "body": (repo / "body.md").read_text()}

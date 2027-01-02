@@ -1,8 +1,8 @@
-"""`pubrules audit prepare`: a release's quality audit, with every rule a
+"""`pubrules audit-prepare`: a release's quality audit, with every rule a
 machine can decide already decided.
 
-    pubrules audit prepare --package NAME [--version V] [--out FILE] [--quick] [--force]
-    pubrules audit prepare --package NAME --rescope [--version V]
+    pubrules audit-prepare --package NAME [--version V] [--out FILE] [--quick] [--force]
+    pubrules audit-prepare --package NAME --rescope [--version V]
 
 It writes `audit/<package>-<version>.md` in the shape the rust-crate-quality
 agent writes it, for the release `pubrel next --package NAME` gives:
@@ -27,7 +27,7 @@ agent writes it, for the release `pubrel next --package NAME` gives:
   next release carries from and `pubrules audit --check` checks.
 
 `pubrules audit --check` refuses a report while any mark remains, so a release
-needs a person (helped, perhaps, by `pubrules audit draft`) to judge those
+needs a person (helped, perhaps, by `pubrules audit-draft`) to judge those
 rules. `--quick` skips what takes minutes: the builds as docs.rs and the
 minimum Rust version make them, `cargo publish --dry-run`, and the make
 targets. `--rescope` hashes the tree again into an existing report, once a
@@ -59,6 +59,7 @@ from .audit_package import (  # noqa: F401
 )
 from .audit_report import DIR, current
 from .doc_coverage import COVERS, impl_of, strip
+from .stopped import Bad, Missing, Stopped
 
 REVIEW = "**[needs review]**"
 SEVERITIES = (("blocks", "Blocks a release"), ("short", "Falls short of the standard"),
@@ -972,14 +973,14 @@ def render(pkg: Package, audit: Audit, today: str, quick: bool, waived: dict[str
         f"standard: {current()}",
         f"blocking: {blocking}",
         f"date: {today}",
-        f"auditor: pubrules audit prepare (pubrules {__version__})",
+        f"auditor: pubrules audit-prepare (pubrules {__version__})",
         f"commit: {pkg.commit}",
         f"last-release: {pkg.last_tag or 'none'}",
         "---",
         "",
         f"# Quality audit: {pkg.name} {pkg.version}",
         "",
-        f"Prepared by `pubrules audit prepare` at `{pkg.commit[:7] or 'no commit'}`"
+        f"Prepared by `pubrules audit-prepare` at `{pkg.commit[:7] or 'no commit'}`"
         f"{' plus uncommitted changes' if pkg.dirty else ''}, against the Rust crate standard named "
         f"above. {pkg.name} is {kind}. {pkg.version} is the version to release"
         f" (`pubrel next --package {pkg.name}`), after "
@@ -994,7 +995,7 @@ def render(pkg: Package, audit: Audit, today: str, quick: bool, waived: dict[str
         f"while any mark remains: a person judges each rule, writes the verdict in the rule's "
         f"block in place of the mark (keeping its `<!-- rule -->` lines, so the next release can "
         f"carry it), moves what they find into the sections above with `blocking` counted again. "
-        f"`pubrules audit draft --package {pkg.name}` drafts those verdicts for that review. "
+        f"`pubrules audit-draft --package {pkg.name}` drafts those verdicts for that review. "
         f"This file should be committed with the release's changes.",
     ]
     n = 0
@@ -1058,7 +1059,7 @@ def render(pkg: Package, audit: Audit, today: str, quick: bool, waived: dict[str
     not_run = list(audit.not_run)
     if quick:
         not_run.append(Check("docs.rs build, `cargo publish --dry-run`, the MSRV build and the make targets",
-                             "`--quick` skips them; run `pubrules audit prepare` without it before the release"))
+                             "`--quick` skips them; run `pubrules audit-prepare` without it before the release"))
     not_run.append(Check("`make fuzz-smoke` and `make functional`", "CI runs them on the release pull request"))
     out += [f"- **{c.name}:** {c.result}." for c in not_run]
     out += ["", audit_scope.render(pkg, standard.load()["judged"], statuses(audit), scopes).rstrip("\n")]
@@ -1117,8 +1118,8 @@ def prepare(root: Path, name: str, version: str | None, out: str | None,
     from .paths import confined
     target = confined(out, "the --out file") if out else root / DIR / f"{pkg.name}-{pkg.version}.md"
     if target.exists() and not force:
-        sys.exit(f"pubrules: {pkg.rel(target)} exists, and may hold a person's review: give --force "
-                 f"to write over it, or --out for another file")
+        raise Stopped(f"pubrules: {pkg.rel(target)} exists, and may hold a person's review: give --force "
+                      f"to write over it, or --out for another file")
     print(f"auditing {pkg.name} {pkg.version} at {pkg.commit[:12]}"
           f" (last release {pkg.last_tag or 'none'})", file=sys.stderr)
     check_crate_root(pkg, audit)
@@ -1155,11 +1156,11 @@ def rescope(root: Path, name: str, version: str | None, out: str | None) -> int:
     from .paths import confined
     target = confined(out, "the --out file") if out else root / DIR / f"{pkg.name}-{pkg.version}.md"
     if not target.is_file():
-        sys.exit(f"pubrules: no {pkg.rel(target)} to rescope: run `pubrules audit prepare --package {name}`")
+        raise Missing(f"pubrules: no {pkg.rel(target)} to rescope: run `pubrules audit-prepare --package {name}`")
     text = target.read_text(encoding="utf-8")
     data = audit_scope.parse(text)
     if data is None:
-        sys.exit(f"pubrules: {pkg.rel(target)} has no scopes block to make anew")
+        raise Bad(f"pubrules: {pkg.rel(target)} has no scopes block to make anew")
     statuses = {k: {"status": v["status"], "judged_in": v.get("judged_in", "")}
                 for k, v in data.get("rules", {}).items()}
     was = audit_scope.stale(pkg, text)

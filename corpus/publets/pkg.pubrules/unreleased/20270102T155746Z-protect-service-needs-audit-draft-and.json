@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "`protect`, `service-needs`, `audit-draft` and the `label-release` steps that ask the engine or write to GitHub ask first. Where nobody can answer they need `--yes`, which the reusable workflows pass; `--dry-run` shows what they would do"
+}

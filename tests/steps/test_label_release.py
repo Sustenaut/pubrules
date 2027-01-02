@@ -10,6 +10,7 @@ import os
 import re
 from pathlib import Path
 
+import label_stages
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
@@ -318,21 +319,21 @@ def runs_with_file(step, capsys, stage):
 @when(parsers.parse('the workflow runs pubrules "label-release" "label" with the file "{path}"'))
 def runs_with_outside(step, path):
     try:
-        lr.main(["label", "--pulls", path], env=step["env"])
+        label_stages.run(["label", "--pulls", path], env=step["env"])
     except SystemExit as stop:
         step["stopped"] = str(stop.code)
 
 
 @when('the workflow runs pubrules "label-release" "ask" for pubrel')
 def runs_ask(step, poll, capsys):
-    step["code"] = lr.main(["ask", "--package", "pubrel", "--plan", PLAN, "--engine", "https://convergence.example",
+    step["code"] = label_stages.run(["ask", "--package", "pubrel", "--plan", PLAN, "--engine", "https://convergence.example",
                             "--comment", "comment.md"], env=step["env"], http=poll.http())
     step["printed"] = capsys.readouterr().out.splitlines()
 
 
 @when('the workflow runs pubrules "label-release" "ask" for pubrel, with a hand-off file')
 def runs_ask_hand_off(step, poll, capsys):
-    step["code"] = lr.main(["ask", "--package", "pubrel", "--plan", PLAN, "--engine", "https://convergence.example",
+    step["code"] = label_stages.run(["ask", "--package", "pubrel", "--plan", PLAN, "--engine", "https://convergence.example",
                             "--hand-off", "cut.json", "--comment", "comment.md"], env=step["env"], http=poll.http())
     step["printed"] = capsys.readouterr().out.splitlines() + poll.lines
 
@@ -402,7 +403,7 @@ def no_bundle(step):
 
 @when('the workflow runs pubrules "label-release" "bundle" for pubrel')
 def runs_bundle(step, poll, capsys):
-    step["code"] = lr.main(["bundle", "--package", "pubrel", "--release", "20261218T130000Z-ab12",
+    step["code"] = label_stages.run(["bundle", "--package", "pubrel", "--release", "20261218T130000Z-ab12",
                             "--engine", "https://convergence.example/", "--cut", "cut.json", "--ready", "ready.json",
                             "--bundle", "cut.bundle", "--comment", "comment.md"], env=step["env"], http=poll.http())
     step["printed"] = capsys.readouterr().out.splitlines() + poll.lines

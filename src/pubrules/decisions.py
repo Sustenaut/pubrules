@@ -40,6 +40,8 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
+from .stopped import Settings, Stopped
+
 CONFIG = "pubrules.json"
 FIELDS = ("date", "title", "context", "adr", "plan", "pr", "decided-by", "tags", "reconstructed", "covers")
 REQUIRED = ("date", "title", "context", "adr", "decided-by")
@@ -116,11 +118,11 @@ def settings(repo: Path) -> Log:
     if path.is_file():
         block = json.loads(path.read_text(encoding="utf-8")).get("decisions") or {}
     if not isinstance(block, dict):
-        sys.exit(f"pubrules: {CONFIG}'s decisions block must be an object")
+        raise Settings(f"pubrules: {CONFIG}'s decisions block must be an object")
     unknown = sorted(set(block) - {"root", "features", "repository", "intro", "comment"})
     if unknown:
-        sys.exit(f"pubrules: {CONFIG}'s decisions block has no {', '.join(unknown)} "
-                 "(root, features, repository, intro)")
+        raise Settings(f"pubrules: {CONFIG}'s decisions block has no {', '.join(unknown)} "
+                       "(root, features, repository, intro)")
     return Log(repo / block.get("root", "docs/decisions"), repo / block.get("features", "tests/features"),
                block.get("repository") or origin(repo), block.get("intro", INTRO))
 
@@ -365,7 +367,7 @@ def _git(repo: Path, *args: str) -> _Ran:
 def git(repo: Path, *args: str) -> str:
     done = _git(repo, *args)
     if not done.ok:
-        sys.exit(f"pubrules: git {' '.join(args)} failed: {done.error_text().strip()}")
+        raise Stopped(f"pubrules: git {' '.join(args)} failed: {done.error_text().strip()}")
     return done.text()
 
 
@@ -592,22 +594,25 @@ def require_new(log: Log, repo: Path, base: str) -> int:
     return 0
 
 
-def main(repo: Path, argv: list[str]) -> int:
+def write_timeline(repo: Path, look: bool) -> int:
+    """Write TIMELINE.md, or with `look` say whether it would change."""
     log = settings(repo)
-    if argv == ["timeline"]:
-        bad = [f"{p}: {m}" for p, _, _, ms in statements(log) for m in ms]
-        if bad:
-            print("\n".join(bad), file=sys.stderr)
-            return 1
-        (log.root / "TIMELINE.md").write_text(timeline(log), encoding="utf-8")
-        return 0
-    if argv == ["check"]:
-        return check(log)
-    if argv[:1] == ["require-new"] and len(argv) == 2:
-        return require_new(log, repo, argv[1])
-    if argv[:1] == ["tests"] and len(argv) == 2:
-        for path, name in tagged(log, argv[1]):
-            print(f"{path}: {name}")
-        return 0
-    print(__doc__.strip(), file=sys.stderr)
-    return 2
+    bad = [f"{p}: {m}" for p, _, _, ms in statements(log) for m in ms]
+    if bad:
+        print("\n".join(bad), file=sys.stderr)
+        return 1
+    target, text = log.root / "TIMELINE.md", timeline(log)
+    if look:
+        if target.is_file() and target.read_text(encoding="utf-8") == text:
+            return 0
+        print(f"{target} is out of date: run `pubrules decisions timeline`", file=sys.stderr)
+        return 1
+    target.write_text(text, encoding="utf-8")
+    return 0
+
+
+def list_tests(repo: Path, adr: str) -> int:
+    """Print each scenario tagged with this ADR."""
+    for path, name in tagged(settings(repo), adr):
+        print(f"{path}: {name}")
+    return 0

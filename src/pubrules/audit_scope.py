@@ -326,7 +326,7 @@ def render(pkg, rules: list[dict], statuses: dict[str, dict], scopes: Scopes) ->
             if p.startswith("each:"):
                 data["files"][p] = scopes.each(p)
     body = json.dumps(data, indent=1, sort_keys=True)
-    return (f"## Scopes\n\nWhat each judged rule's verdict depends on, hashed by `pubrules audit prepare` "
+    return (f"## Scopes\n\nWhat each judged rule's verdict depends on, hashed by `pubrules audit-prepare` "
             f"at the commit audited: the next release carries each verdict whose rule and scope are "
             f"unchanged, and `pubrules audit --check` refuses this report if any changes before the "
             f"release. Do not edit it.\n\n```{BLOCK}\n{body}\n```\n")
@@ -372,7 +372,7 @@ def accepted(text: str) -> str | None:
     return None
 
 
-# What `pubrules audit prepare` writes under a carried verdict, in every version so far.
+# What `pubrules audit-prepare` writes under a carried verdict, in every version so far.
 UNCHANGED = re.compile(r"^Neither the rule's words nor what it depends on \(.*?\) changed since [^\n]*(?:\n|\Z)",
                        re.S | re.M)
 SENTENCE = re.compile(r".*?[.](?=\s|\Z)", re.S)

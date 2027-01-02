@@ -15,7 +15,7 @@ Feature: pubrules reads what pubrules.json says about secrets, and never a value
     Given an empty repository
     And a file "pubrules.json" holding "{"kind": "utility", "bitwarden": {"version": 1, "to_github": <list>}}"
     When I run pubrules "sync" "--check"
-    Then the exit code is 1
+    Then the exit code is 78
     And stderr mentions "<message>"
 
     Examples:
@@ -38,7 +38,7 @@ Feature: pubrules reads what pubrules.json says about secrets, and never a value
     Given an empty repository
     And a file "pubrules.json" holding "{"kind": "utility", "bitwarden": {"version": 1, "github_app": <block>}}"
     When I run pubrules "sync" "--check"
-    Then the exit code is 1
+    Then the exit code is 78
     And stderr mentions "<message>"
 
     Examples:
@@ -178,20 +178,3 @@ Feature: pubrules reads what pubrules.json says about secrets, and never a value
     Then it fails
     And stderr mentions "pubtest block records cassettes"
     And stderr mentions "name the Bitwarden project in pubrules.json's bitwarden block"
-
-  @rule:cli.moved-commands
-  Rule: A command that moved to pubsec says where, and fails
-
-  Scenario Outline: A command that moved to pubsec says where, and fails
-    Given a repository initialised as "utility"
-    When I run pubrules <command>
-    Then the exit code is 2
-    And stderr mentions "pubrules: this is now ./pubsec <then>; run pubrules sync to get the launcher"
-
-    Examples:
-      | command                                              | then                                     |
-      | "secrets" "run" "--" "terraform" "plan"              | run -- terraform plan                    |
-      | "app-secrets" "--check"                              | app-secrets --check                      |
-      | "github-app" "create" "app.json"                     | github-app create app.json               |
-      | "service-account-key" "create" "--account" "a@b"     | service-account-key create --account a@b |
-      | "signing-key" "backup" "--dry-run"                   | signing-key backup --dry-run             |

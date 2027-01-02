@@ -9,12 +9,12 @@ import stat
 import subprocess
 from pathlib import Path
 
+import label_stages
 import pytest
 import yaml
 from pytest_bdd import given, parsers, scenarios, then, when
 from test_release_wave import ENGINE, PLAN, SHA, Stage
 
-from pubrules import label_release as lr
 
 scenarios("whole-wave.feature")
 
@@ -55,7 +55,7 @@ class Run(Stage):
 
     def run(self, *argv: str) -> None:
         env = {"GITHUB_OUTPUT": str(self.dir / "output"), "GITHUB_STEP_SUMMARY": str(self.dir / "summary")}
-        self.code = lr.main([*argv, "--wave", self.wave, "--minutes", "5", "--engine", ENGINE], env=env, http=self.http())
+        self.code = label_stages.run([*argv, "--wave", self.wave, "--minutes", "5", "--engine", ENGINE], env=env, http=self.http())
 
     def row(self, package: str) -> dict:
         return next(r for r in self.answer["packages"] if r["package"] == package)

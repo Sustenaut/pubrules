@@ -30,12 +30,24 @@ Feature: Generated files, committed or built
     Then it succeeds
     And it prints "1 generated file, all current"
 
-  Scenario: A committed file the code moved past fails the check, which makes it again
+  Scenario: A committed file the code moved past fails the check, which leaves it as it was
     Given "source.txt" changes, and nothing makes "gen.txt" again
     When I run pubrules "derived" "--check"
     Then it fails
     And stderr mentions "gen.txt: out of date in the commit; run `pubrules derived --write` and commit it"
-    And the file "gen.txt" holds "two"
+    And the file "gen.txt" holds "one"
+
+  Scenario: A check leaves an edit that is not committed as it was
+    Given the file "gen.txt" was edited by hand to "mine", not committed
+    When I run pubrules "derived" "--check"
+    Then it fails
+    And the file "gen.txt" holds "mine"
+
+  Scenario: A check whose write command spoils the file and fails leaves it as it was
+    Given the derived block's file "gen.txt" is made by a command that spoils it and fails
+    When I run pubrules "derived" "--check"
+    Then it fails
+    And the file "gen.txt" holds "one"
 
   Scenario: The cublets record is held to pubdep's rules
     Given its pyproject.toml has a [tool.pubdep] table for the package "demo"

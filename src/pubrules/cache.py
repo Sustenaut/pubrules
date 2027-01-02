@@ -76,6 +76,14 @@ class CacheError(Exception):
     """The cache block or a request does not fit the rules."""
 
 
+class Misused(CacheError):
+    """What the command was asked, its entries don't take."""
+
+
+class NotMade(CacheError):
+    """The command for an entry failed, or wrote less than it was to."""
+
+
 def check(block: object) -> dict:
     """The cache block, refused with a message naming what is wrong."""
     if not isinstance(block, dict):
@@ -185,11 +193,11 @@ def fingerprint(root: Path, name: str, entry: dict, unit: str | None) -> str:
     h = hashlib.sha256(f"entry {name}\0version {entry.get('version', '')}\0".encode())
     if "unit" in entry:
         if unit is None:
-            raise CacheError(f"cache entry {name} is made per unit: give --unit")
+            raise Misused(f"cache entry {name} is made per unit: give --unit")
         h.update(f"unit {unit}\0".encode())
         _entry(root, entry["unit"].replace("{unit}", unit), h)
     elif unit is not None:
-        raise CacheError(f"cache entry {name} has no unit pattern, so it takes no --unit")
+        raise Misused(f"cache entry {name} has no unit pattern, so it takes no --unit")
     for item in entry.get("inputs", []):
         _entry(root, item, h)
     for command in entry.get("tools", []):
@@ -203,12 +211,12 @@ def run(root: Path, name: str, unit: str | None, outputs: list[Path], command: l
     them, else run `command` and keep them. Answers "reused" or "built"."""
     block = rules(root)
     if name not in block:
-        raise CacheError(f"{CONFIG}'s cache has no entry {name}")
+        raise Misused(f"{CONFIG}'s cache has no entry {name}")
     entry = block[name]
     if fetched(entry):
-        raise CacheError(f"cache entry {name} is fetched for a period, not made: it has no inputs or unit")
+        raise Misused(f"cache entry {name} is fetched for a period, not made: it has no inputs or unit")
     if not outputs:
-        raise CacheError("give each file the command writes as --output")
+        raise Misused("give each file the command writes as --output")
     store = root / entry["path"]
     key = fingerprint(root, name, entry, unit)
     kept = store / key
@@ -222,14 +230,14 @@ def run(root: Path, name: str, unit: str | None, outputs: list[Path], command: l
             shutil.copyfile(f, o)
         return "reused"
     if not command:
-        raise CacheError(f"no {name} kept for this unit, and no command to make it after --")
+        raise Misused(f"no {name} kept for this unit, and no command to make it after --")
     # The command's output goes to stderr, so stdout carries only the verdict.
     done = subprocess.run(command, cwd=root, stdout=sys.stderr)
     if done.returncode:
-        raise CacheError(f"the command for {name} failed (exit {done.returncode}); nothing kept")
+        raise NotMade(f"the command for {name} failed (exit {done.returncode}); nothing kept")
     missing = [str(o) for o in outputs if not o.is_file()]
     if missing:
-        raise CacheError(f"the command for {name} did not write {', '.join(missing)}; nothing kept")
+        raise NotMade(f"the command for {name} did not write {', '.join(missing)}; nothing kept")
     fresh = Path(tempfile.mkdtemp(dir=store, prefix=".new-"))
     for i, o in enumerate(outputs):
         shutil.copyfile(o, fresh / f"{i}-{o.name}")
@@ -261,58 +269,63 @@ def prune(root: Path) -> list[str]:
     return report
 
 
-def main(argv: list[str] | None = None, root: Path | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="pubrules cache", description=__doc__.split("\n")[0])
+def show_plan(root: Path, github_output: bool, fresh: bool, refresh: bool) -> int:
+    """Print each entry's path and key, and with `github_output` also append them there."""
+    today = dt.date.fromisoformat(os.environ["PUBRULES_TODAY"]) if os.environ.get("PUBRULES_TODAY") \
+        else dt.datetime.now(dt.UTC).date()
+    run_id = (f"{os.environ['GITHUB_RUN_ID']}-{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}"
+              if os.environ.get("GITHUB_RUN_ID") else dt.datetime.now(dt.UTC).strftime("%Y%m%d%H%M%S"))
+    slots = plan(root, today, run_id)
+    for s in slots:
+        print(f"{s['name']}: path={s['path']} key={s['key']}"
+              + (f" restore-prefix={s['prefix']}" if s["prefix"] else "")
+              + (" (refresh: not restored)" if refresh
+                 else " (fresh: not restored)" if fresh and s["fetched"] else ""))
+    if github_output:
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as gh:
+            for i in range(1, SLOTS + 1):
+                s = slots[i - 1] if i <= len(slots) else None
+                restore = bool(s) and not refresh and not (fresh and s["fetched"])
+                gh.write(f"path-{i}={s['path'] if s else ''}\n")
+                gh.write(f"key-{i}={s['key'] if s else ''}\n")
+                gh.write(f"prefix-{i}={s['prefix'] if s else ''}\n")
+                gh.write(f"restore-{i}={'true' if restore else 'false'}\n")
+    return 0
+
+
+def run_entry(root: Path, name: str, unit: str | None, outputs: list[str], command: list[str]) -> int:
+    """Reuse the entry's outputs or make them, and print which."""
+    verdict = run(root, name, unit, [root / o for o in outputs], command)
+    print(f"{verdict} {name}" + (f" {unit}" if unit is not None else ""))
+    return 0
+
+
+def prune_all(root: Path) -> int:
+    """Drop what no run used, and print what that was."""
+    for line in prune(root):
+        print(line)
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    """`python3 -m pubrules.cache plan|prune`: actions/cache's two steps, which run from a plain
+    checkout with nothing installed, so with the standard library alone. `pubrules cache` is the
+    command (cli.py), with the same options."""
+    parser = argparse.ArgumentParser(prog="pubrules cache", description=__doc__.split("\n")[0], allow_abbrev=False)
     commands = parser.add_subparsers(dest="step", required=True)
-    p = commands.add_parser("plan", help="each entry's path and actions/cache key")
+    p = commands.add_parser("plan", allow_abbrev=False, help="each entry's path and actions/cache key")
     p.add_argument("--github-output", action="store_true", help="also append them to $GITHUB_OUTPUT")
     p.add_argument("--fresh", action="store_true", help="restore no fetched entry")
     p.add_argument("--refresh", action="store_true", help="restore no entry, fetched or made")
-    p = commands.add_parser("run", help="reuse a unit's outputs, or make and keep them: "
-                                        "run NAME [--unit VALUE] --output FILE... -- COMMAND")
-    p.add_argument("name")
-    p.add_argument("--unit")
-    p.add_argument("--output", action="append", default=[], type=Path, metavar="FILE")
-    commands.add_parser("prune", help="drop what no run used since the last prune "
-                                      "(actions/cache's save step does this)")
-    argv = sys.argv[1:] if argv is None else list(argv)
-    # Everything after -- is the command, given to it as it is.
-    command = argv[argv.index("--") + 1:] if "--" in argv else []
-    args = parser.parse_args(argv[:argv.index("--")] if "--" in argv else argv)
-    root = root or Path.cwd()
+    commands.add_parser("prune", allow_abbrev=False, help="drop what no run used since the last prune")
+    args = parser.parse_args(argv)
     try:
         if args.step == "plan":
-            today = dt.date.fromisoformat(os.environ["PUBRULES_TODAY"]) if os.environ.get("PUBRULES_TODAY") \
-                else dt.datetime.now(dt.UTC).date()
-            run_id = (f"{os.environ['GITHUB_RUN_ID']}-{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}"
-                      if os.environ.get("GITHUB_RUN_ID") else dt.datetime.now(dt.UTC).strftime("%Y%m%d%H%M%S"))
-            slots = plan(root, today, run_id)
-            for s in slots:
-                print(f"{s['name']}: path={s['path']} key={s['key']}"
-                      + (f" restore-prefix={s['prefix']}" if s["prefix"] else "")
-                      + (" (refresh: not restored)" if args.refresh
-                         else " (fresh: not restored)" if args.fresh and s["fetched"] else ""))
-            if args.github_output:
-                with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as gh:
-                    for i in range(1, SLOTS + 1):
-                        s = slots[i - 1] if i <= len(slots) else None
-                        restore = bool(s) and not args.refresh and not (args.fresh and s["fetched"])
-                        gh.write(f"path-{i}={s['path'] if s else ''}\n")
-                        gh.write(f"key-{i}={s['key'] if s else ''}\n")
-                        gh.write(f"prefix-{i}={s['prefix'] if s else ''}\n")
-                        gh.write(f"restore-{i}={'true' if restore else 'false'}\n")
-            return 0
-        if args.step == "run":
-            verdict = run(root, args.name, args.unit,
-                          [o if o.is_absolute() else root / o for o in args.output], command)
-            print(f"{verdict} {args.name}" + (f" {args.unit}" if args.unit is not None else ""))
-            return 0
-        for line in prune(root):
-            print(line)
-        return 0
+            return show_plan(Path.cwd(), args.github_output, args.fresh, args.refresh)
+        return prune_all(Path.cwd())
     except CacheError as e:
-        print(f"pubrules cache: {e}", file=sys.stderr)
-        return 2
+        print(f"pubrules: cache: {e}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

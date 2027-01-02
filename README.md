@@ -61,6 +61,21 @@ repository gets no pin.
 A version alone, or with its wheel's sha256 (without it, the wheel is
 fetched and hashed). With neither, the command stops and says so.
 
+## The commands
+
+`./pubrules --help` lists the commands, `./pubrules COMMAND --help` says what one does, and `pubrules --describe`
+prints them all as JSON, each with who it is for. They follow
+[pubcli](https://github.com/Sustenaut/pubcli)'s rules:
+
+- A command that changes something others share (`protect`, `service-needs`,
+  most `label-release` steps) or costs money (`audit-draft`) asks first. With
+  no terminal to ask on it stops with 77, unless it has `--yes`; `--dry-run`
+  shows what it would do.
+- The exit code says what went wrong: 1 a check found something, 2 the
+  command's own words, 65 a file that is wrong, 66 one that is missing, 69 a
+  service that didn't answer, 77 no permission or no answer, 78 pubrules.json or
+  the pinned pubrules, and 70 a bug in pubrules.
+
 ## Keeping the files in step
 
 ```sh
@@ -98,7 +113,7 @@ pubrules, and in a Rust repository it runs `pubrules conform` (below).
 Run as any release but the one `tests/requirements.lock` pins, pubrules
 refuses the commands that judge or write the repository by its standard
 (`sync`, `lock`, `supply-chain`, `doc-coverage`, `required`, `conform`,
-`audit`, `record`) and says to run `make venv`, use `./pubrules`, or, when
+`gherkin`, `jobs`, `derived`, `pages`, `audit`, `audit-prepare`, `audit-draft`, `record`) and says to run `make venv`, use `./pubrules`, or, when
 it is the newer one, `pubrules bump`. `PUBRULES_ANY_VERSION=1` runs it anyway.
 In a Rust repository, each `pubrules.mk` target that runs a tool from `.venv`
 rebuilds `.venv` first when the lock has changed since `make venv` last
@@ -208,22 +223,19 @@ sync --check` refuses one it can't use. An app has its `id`,
 `actions/create-github-app-token` takes as `client-id` in place of the
 deprecated `app-id`: a value that starts `Iv`. Sending them is pubsec's:
 `./with-secrets ./pubsec app-secrets [--check]` (pubsec's README, "Sending
-secrets to a repository"). `pubrules app-secrets` says so, and is removed in
-the next minor.
+secrets to a repository").
 
 ### Creating a GitHub App
 
 `./pubsec github-app create MANIFEST` makes an app with GitHub's manifest
 flow and puts its three values in Bitwarden, where `./pubsec app-secrets`
-finds them (pubsec's README, "Creating a GitHub App"). `pubrules github-app
-create` says so, and is removed in the next minor.
+finds them (pubsec's README, "Creating a GitHub App").
 
 ### Making a service account key
 
 `./pubsec service-account-key create` makes a Google Cloud service account
 key and writes it to Bitwarden from memory (pubsec's README, "Making a
-service account key"). `pubrules service-account-key create` says so, and is
-removed in the next minor.
+service account key").
 
 ## Content repositories
 
@@ -843,12 +855,12 @@ moved version pin refuses none.
 ### Preparing the report
 
 ```sh
-./pubrules audit prepare --package example-crate        # audit/example-crate-<next>.md
-./pubrules audit prepare --package example-crate --rescope   # after judging a later change
-with-secrets ./pubrules audit draft --package example-crate   # optional: Claude drafts the judged rules
+./pubrules audit-prepare --package example-crate        # audit/example-crate-<next>.md
+./pubrules audit-prepare --package example-crate --rescope   # after judging a later change
+with-secrets ./pubrules audit-draft --package example-crate   # optional: Claude drafts the judged rules
 ```
 
-`pubrules audit prepare --package NAME` writes the report for the release
+`pubrules audit-prepare --package NAME` writes the report for the release
 `pubrel next --package NAME` gives (or `--version`). It decides every rule a
 machine can decide, and leaves the rest for a person:
 
@@ -949,10 +961,11 @@ audit names reaches main.
 
 `--check` hashes the scopes again, so a change after the audit, such as a
 doc fixed during review, makes the report stale. Once a person has judged
-what changed, `prepare --rescope` writes the tree's hashes, and the commit,
+what changed, `audit-prepare --rescope` writes the tree's hashes, and the commit,
 into the existing report and keeps its review.
 
-`pubrules audit draft --package NAME` asks Claude to draft those rules. It
+`pubrules audit-draft --package NAME` asks Claude to draft those rules. It
+says what it will send and asks first (`--yes` goes ahead), then
 sends the Messages API:
 
 - the package's diff since its last release tag, without lockfiles and
@@ -1073,7 +1086,7 @@ starts with `~/`: a key kept outside any repository, such as one under
 Backing them up is pubsec's: `./pubsec signing-key backup [--under DIR]
 [--dry-run]` writes each declared key on this machine that its project lacks,
 from memory, never overwriting one (pubsec's README, "Backing up signing
-keys"). `pubrules signing-key backup` says so, and is removed in the next minor.
+keys").
 
 ## Protecting main and the release tags
 
@@ -1113,7 +1126,7 @@ request at a time with `git log --first-parent`, search it with
 Which repositories carry it, and the checks each
 requires, is local configuration, not part of pubrules:
 
-    pubrules protect [--check] [--no-tags] [--no-queue] [--repos FILE | --require CHECK...] [REPO...]
+    pubrules protect [--check | --dry-run | --yes] [--no-tags] [--no-queue] [--repos FILE | --require CHECK...] [REPO...]
 
 creates the ruleset in each repository, or updates the ruleset already on
 the default branch to match, renaming it. It does the same for the release
@@ -1148,7 +1161,8 @@ environment in its protect block:
 that releases no tags, such as a site, goes without the tag ruleset:
 `"tags": false` in its entry, or `--no-tags`. It calls the GitHub API through
 `gh`, signed in as the repositories' owner, since only an admin may change
-a ruleset. `--check` changes nothing: it prints how each repository
+a ruleset. It asks before it changes anything: `--yes` goes ahead where nobody can
+answer, and `--dry-run` only shows what it would change. `--check` changes nothing: it prints how each repository
 differs, a setting GitHub adds with its own default aside, and fails when
 one does. When GitHub rejects a ruleset, it prints GitHub's reasons.
 
@@ -1271,7 +1285,7 @@ secret added and later removed is taken out here, since a merge keeps both
 commits. Once pushed, a branch gains commits and is not rewritten. If nobody
 has reviewed it yet, it may be tidied once more and pushed with
 `--force-with-lease`. An audit names a commit of its branch, so after any
-rewrite it is judged again or rescoped (`pubrules audit prepare --rescope`).
+rewrite it is judged again or rescoped (`pubrules audit-prepare --rescope`).
 The managed `AGENTS.md` carries this rule too.
 
 ## The release board
@@ -1430,7 +1444,7 @@ lock has stays, unless a new version of ours needs another one, which must be
 old enough as below. It prints what moved, which packages of others moved
 with it and which rules a new pubrules had waived, as JSON.
 
-It exits 3 and commits nothing where that can't be done: no set of versions fits,
+It exits 1 and commits nothing where that can't be done: no set of versions fits,
 another of our packages would move, GitHub doesn't say what a release carries, or this isn't the pubrules the repository
 runs (or moves to). It leaves `deploy.providers`, which pubdeploy's own bump
 moves, and npm packages `package.json` names by a git tag.
@@ -1559,7 +1573,8 @@ names: `"derived": {"files": [{"path": "src/pubrules/standard.json", "write": ["
 own (pubdep's `cublets --check` does for the cublets record).
 
 - `pubrules derived --write` makes every one; `--check` makes them, then fails where a
-  committed one changed, a check failed, or a built one is missing; `--list` prints them as
+  committed one changed, a check failed, or a built one is missing, and leaves each committed one
+  as it was, an edit of yours too; `--list` prints them as
   JSON. The functional job runs `--check`.
 - They are committed unless the block says `"built": true`. Then CI and the package build
   make them from the commit and git ignores them, so they never conflict on a merge: sync
