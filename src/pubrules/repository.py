@@ -687,6 +687,15 @@ def sync(root: Path, check: bool) -> int:
         else:
             subprocess.run(["git", "rm", "--cached", "--quiet", "--", path], cwd=root, check=True)
             print(f"untracked {path} (builds make it now)")
+    from . import built_sums  # noqa: PLC0415
+    if built_sums.undeclared(root, built):
+        if check:
+            print(f"pubrules: {built_sums.RELEASE} does not record the files builds make (pubrules.json derived): "
+                  f"run `pubrules sync`, which adds the security fact \"{built_sums.NAME}\"", file=sys.stderr)
+            stale.append(built_sums.RELEASE)
+        else:
+            built_sums.declare(root)
+            print(f"updated  {built_sums.RELEASE} (a release records the files builds make)")
     for path, want in wanted:
         target = root / path
         have = target.read_text(encoding="utf-8") if target.exists() else None

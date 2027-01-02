@@ -103,7 +103,7 @@ def with_block(text: str, given: dict[str, Any]) -> str:
 
 def render(given: dict[str, Any], built: list[str] | None = None, runs_on: str | None = None) -> str:
     """wheel.yml, for the block; `built` names the files the build makes (pubrules derived),
-    made in the locked environment before the wheel; each under src/ is checked to be in it.
+    made in the locked environment before the wheel; each is then held to what the release records.
     The wheel job runs on `runs_on`, the ci block's default (ci.default_switch), or on
     GitHub's runner; the pypi job always on GitHub's, which PyPI's trusted publishing needs."""
     pypi, commit = bool(given.get("pypi")), given.get("release_commit")
@@ -115,10 +115,16 @@ def render(given: dict[str, Any], built: list[str] | None = None, runs_on: str |
                  "          tests/install-lock .venv/bin/pip\n"
                  "          [ -x .venv/bin/pubrules ] || .venv/bin/pip install --quiet --no-deps -e .  # pubrules' own lock has no pubrules\n"
                  "          .venv/bin/pubrules derived --write --built\n")
-        verify = "".join(
-            f"          unzip -l \"dist/$wheel\" {path.removeprefix('src/')} >/dev/null"
-            f" || {{ echo \"$wheel lacks {path.removeprefix('src/')}: name it in the package's data\"; exit 1; }}\n"
-            for path in built if path.startswith("src/"))
+        verify = ("          # What ships is what was signed: each built file's copy in the wheel has the SHA-256\n"
+                  "          # the release records (CHANGELOG.md, which pubrel holds to the signed claim).\n"
+                  "          if jq -e '[.security, (.packages // [] | .[].security)] | any(.[].facts[]?; .name == \"built files\")' \\\n"
+                  "              release.json >/dev/null; then\n"
+                  "            .venv/bin/pubrules derived --wheel \"dist/$wheel\"\n"
+                  "          elif [ \"$GITHUB_EVENT_NAME\" = workflow_dispatch ]; then\n"
+                  "            echo \"::notice::$TAG was released before releases recorded their built files: nothing to compare\"\n"
+                  "          else\n"
+                  "            echo \"$TAG's release.json does not record its built files: run pubrules sync\"; exit 1\n"
+                  "          fi\n")
     if commit:
         inside = commit.removeprefix("src/")
         stamp += (f"          # The tag's commit, in the wheel ({commit}).\n"

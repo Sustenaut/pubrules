@@ -128,6 +128,30 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
       | "CHANGELOG.md", "corpus/corpus.lock", "src/lib.rs"              | pyproject.toml          | -version = "0.12.1" \| +version = "0.13.0"                     | nothing.txt     | false  |     |
       | "corpus/corpus.lock", "corpus/objects/a.cbor"                   | README.md               | -see 0.12.1 \| +see 0.13.0                                     | nothing.txt     | false  |     |
 
+  Scenario: A release's records are told from the change's own names, not from the folders the checkout has
+    Given GitHub holds a push run 11 of commit "base" with tree "B"
+    And the plan names the non-code files
+    And the plan names a release's files
+    And the commit "queue" changes "CHANGELOG.md", "corpus/objects/a.cbor" since "base"
+    And "pyproject.toml" changes by the lines "-version = "0.12.1" | +version = "0.13.0""
+    And the commit's "corpus/objects/b.cbor" mentions "nothing"
+    And the commit's "audit/demo-0.1.0.md" mentions "nothing"
+    When job-tested runs on a pull_request of commit "queue"
+    Then it says tested "true", run "11"
+
+  Scenario Outline: A release pull request's built files are made again where the release records them
+    Given a checkout whose release.json is '<release>'
+    When job-tested asks there whether the release records built files
+    Then it makes the built files again "<again>", on a pull request from release/ alone
+
+    Examples:
+      | release                                                          | again |
+      | {"security": {"facts": [{"name": "built files", "run": "x"}]}}   | yes   |
+      | {"packages": [{"name": "a"}, {"security": {"facts": [{"name": "built files", "run": "x"}]}}]} | yes |
+      | {"security": {"checks": [{"name": "built files", "run": "x"}]}}  | no    |
+      | {"name": "demo"}                                                 | no    |
+      | none                                                             | no    |
+
   Scenario Outline: job-tested finds the run that tested this commit's tree
     Given GitHub holds <runs>
     When job-tested runs on a <event> of commit "<commit>"

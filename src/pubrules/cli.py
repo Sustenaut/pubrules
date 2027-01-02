@@ -213,6 +213,12 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--check", action="store_true",
                       help="make them, then fail where a committed one changed or a check failed")
     mode.add_argument("--list", action="store_true", help="print them, as JSON")
+    mode.add_argument("--sums", action="store_true",
+                      help="make the built files and print each one's SHA-256, on one line: the fact a release records")
+    mode.add_argument("--recorded", action="store_true",
+                      help="make the built files, then fail where one is not what CHANGELOG.md's release records")
+    mode.add_argument("--wheel", metavar="FILE",
+                      help="fail where a built file's copy in this wheel is not what CHANGELOG.md's release records")
     p.add_argument("--built", action="store_true", help="with --write: only the files builds make")
     p = commands.add_parser("supply-chain",
                             help="write, or with --check verify, each crate's SUPPLY-CHAIN.md")
@@ -352,6 +358,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.built and not args.write:
             sys.exit("pubrules: derived --built goes with --write")
+        if args.sums or args.recorded or args.wheel:
+            from . import built_sums  # noqa: PLC0415
+            return built_sums.run(root, config, wheel=args.wheel, compare=not args.sums)
         return derived.write(root, config, built_only=args.built) if args.write else derived.check(root, config)
     if args.command == "supply-chain":
         from .supply_chain import run

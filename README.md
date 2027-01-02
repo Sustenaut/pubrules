@@ -1554,11 +1554,16 @@ own (pubdep's `cublets --check` does for the cublets record).
   make them from the commit and git ignores them, so they never conflict on a merge: sync
   writes the `.gitignore` lines and stops tracking them (`sync --check` fails while the
   commit carries one), `make venv` makes them (`derived --write --built`), and wheel.yml
-  makes them in the locked environment before it builds the wheel and fails a wheel that
-  lacks one under `src/`.
-- pubrules' own two files are built. `"built": true` waits elsewhere for pubrel to record each
-  built file's SHA-256 in the release it signs: until then a package whose dependents update on
-  item hashes keeps its tracked copy.
+  makes them in the locked environment before it builds the wheel.
+- A release records the SHA-256 of each built file, as no commit holds them. sync adds the
+  security fact `built files` to release.json: `pubrules derived --sums`, which makes them in
+  the folder it runs in and prints one line. pubrel keeps that line in the release's signed
+  security claim and in its CHANGELOG.md, and its `check`, after 0.11.5, holds that file to the claim.
+  On a release pull request, job-tested.yml makes the files again and compares
+  (`derived --recorded`). wheel.yml compares the copies inside the wheel (`derived --wheel FILE`)
+  before it attaches one. By hand, for a version released before this, it says that there is
+  nothing to compare. A file's write command must write in the folder it runs in, since a
+  release is cut in a worktree of its own.
 
 ## Jobs
 

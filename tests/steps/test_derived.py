@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import re
+import shutil
 import subprocess
+import sys
+import zipfile
+from pathlib import Path
 
-from pytest_bdd import given, parsers, scenarios, then
+from pytest_bdd import given, parsers, scenarios, then, when
 
 scenarios("derived.feature")
 
@@ -165,13 +171,105 @@ def wheel_installs_itself(repo):
     assert text.index("tests/install-lock") < text.index(own) < text.index("pubrules derived --write"), text
 
 
-@then(parsers.parse('wheel.yml fails a wheel that lacks "{inside}"'))
-def wheel_checks(repo, inside):
+@then("wheel.yml holds the wheel to what the release records before it attaches it")
+def wheel_held(repo):
     text = (repo / WHEEL).read_text()
-    line = f'unzip -l "dist/$wheel" {inside} >/dev/null || {{ echo "$wheel lacks {inside}'
-    assert line in text and text.index("pip wheel") < text.index(line), text
+    command = '.venv/bin/pubrules derived --wheel "dist/$wheel"'
+    assert text.index("pip wheel") < text.index(command) < text.index("gh release upload"), text
 
 
-@then(parsers.parse('wheel.yml does not look for "{path}" in the wheel, which is outside src/'))
-def wheel_skips(repo, path):
-    assert f'"dist/$wheel" {path}' not in (repo / WHEEL).read_text()
+def _sha(text):
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+@given(parsers.parse('the command that makes "{path}" prints "{text}" too'))
+def prints_too(repo, path, text):
+    (repo / "make.py").write_text(MAKE + f"print({text!r}, flush=True)\n")
+
+
+@then(parsers.parse('it prints the SHA-256 of "{text}" as the sum of "{path}", and nothing else'))
+def prints_sum(result, text, path):
+    assert result.stdout == f"{path} sha256:{_sha(text)}\n", result.stdout
+
+
+@then("it prints nothing on stdout")
+def prints_nothing(result):
+    assert result.stdout == ""
+
+
+@given(parsers.parse("its release.json is '{text}'"))
+def release_json(repo, text):
+    (repo / "release.json").write_text(text)
+
+
+@then(parsers.parse('release.json\'s {where} has the security facts "{facts}"'))
+def has_facts(repo, where, facts):
+    found = json.loads((repo / "release.json").read_text())
+    holder = found if where == "top" else found["packages"][0]
+    assert [f["name"] for f in holder["security"]["facts"]] == facts.split(", "), found
+    assert holder["security"]["facts"][-1]["run"] == ".venv/bin/pubrules derived --sums"
+
+
+@given(parsers.parse('its pyproject.toml is at version "{version}"'))
+def at_version(repo, version):
+    path = repo / "pyproject.toml"
+    text = path.read_text() if path.is_file() else '[project]\nname = "demo"\nversion = "0"\n'
+    path.write_text(re.sub(r'^version = .*$', f'version = "{version}"', text, flags=re.M))
+
+
+def _line(sums):
+    """`PATH=TEXT,...` as the changelog's line of the built files holding those texts."""
+    parts = [part.split("=") for part in sums.split(",")]
+    return "- built files: `" + ", ".join(f"{path} sha256:{_sha(text)}" for path, text in parts) + "`"
+
+
+@given(parsers.parse('its CHANGELOG.md\'s release "{version}" has the change "{change}" and the security lines "{lines}"'))
+def changelog(repo, version, change, lines):
+    said = {"none": [], "unreadable": ["- built files: `wrote gen.txt`"]}.get(lines)
+    said = [_line(one) for one in lines.split()] if said is None else said
+    change = _line(change) if "=" in change else f"- {change}"
+    (repo / "CHANGELOG.md").write_text("\n".join([
+        "# Changelog", "", f"## {version} - 2027-01-02", "", "### Fixed", change, "", "### Security checks",
+        "- approved_by: octo-cat", *said, "", "## 1.0.0 - 2026-12-01", "", "### Security checks", _line("gen.txt=one"), ""]))
+
+
+@given(parsers.parse('a wheel "{name}" whose "{inside}" holds "{text}"'))
+def wheel_file(repo, name, inside, text):
+    with zipfile.ZipFile(repo / name, "w") as held:
+        held.writestr("demo/__init__.py", "")
+        if text != "nothing":
+            held.writestr(inside, text)
+
+
+@then(parsers.parse("it exits {code:d}"))
+def exits(result, code):
+    assert result.code == code, result.stdout + result.stderr
+
+
+@then(parsers.parse('what it says includes "{text}"'))
+def says(result, text):
+    assert text in result.stdout + result.stderr, result.stdout + result.stderr
+
+
+OWN = Path(__file__).resolve().parents[2]
+STANDARD = "plugins/rust-crate-quality/rust-crate-standard.md"
+
+
+@given("a folder that holds only the standard's text", target_fixture="folder")
+def standard_folder(tmp_path):
+    folder = tmp_path / "worktree"
+    (folder / STANDARD).parent.mkdir(parents=True)
+    (folder / "src" / "pubrules").mkdir(parents=True)
+    shutil.copy(OWN / STANDARD, folder / STANDARD)
+    return folder
+
+
+@when("python -m pubrules.standard runs there")
+def standard_runs(folder):
+    subprocess.run([sys.executable, "-m", "pubrules.standard"], cwd=folder, check=True, capture_output=True)
+
+
+@then("the folder's src/pubrules/standard.json is made, and is pubrules' own")
+def standard_made(folder):
+    made = (folder / "src" / "pubrules" / "standard.json").read_bytes()
+    assert made == (OWN / "src" / "pubrules" / "standard.json").read_bytes()

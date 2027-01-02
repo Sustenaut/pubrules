@@ -53,5 +53,13 @@
       "pub:sha2-256:ks7g2ycpdnhjdtsn3sfoiqoh2tazwtiwr2emxut3ugourttnnbka",
       "pub:sha2-384:garf63lalopvs4m5toawo2o7hb4xv54yhlwhnkxmzetpch6h7m6yzzltyemudmunjegojjhki2esu"
     ]
+  },
+  "security": {
+    "facts": [
+      {
+        "name": "built files",
+        "run": ".venv/bin/pubrules derived --sums"
+      }
+    ]
   }
 }

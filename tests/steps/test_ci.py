@@ -396,10 +396,38 @@ def says_tested(tested, flag, run):
 def checks_floors(tested, checks):
     """The steps after the script, whose condition is what the script put out."""
     steps = declared("job-tested.yml")[0]["jobs"]["tested"]["steps"]
-    after = steps[[s.get("id") for s in steps].index("earlier") + 1:]
+    ids = [s.get("id") for s in steps]
+    after = steps[ids.index("earlier") + 1:ids.index("built")]
     assert after[-1]["run"].rstrip().endswith("pubrules floors check")
     assert {s["if"] for s in after} == {"steps.earlier.outputs.tested == 'true' && steps.earlier.outputs.floors == 'true'"}
     assert (tested["tested"] == "true" and tested.get("floors") == "true") == (checks == "yes"), tested
+
+
+@given(parsers.parse("a checkout whose release.json is '{text}'"), target_fixture="checkout")
+def checkout_release(tmp_path, text):
+    if text != "none":
+        (tmp_path / "release.json").write_text(text)
+    return tmp_path
+
+
+@when("job-tested asks there whether the release records built files", target_fixture="asked")
+def asks_built(checkout):
+    (step,) = [s for s in declared("job-tested.yml")[0]["jobs"]["tested"]["steps"] if s.get("id") == "built"]
+    out = checkout / "output"
+    out.touch()
+    subprocess.run(["bash", "-eo", "pipefail", "-c", step["run"]], cwd=checkout, check=True,
+                   env={**os.environ, "GITHUB_OUTPUT": str(out)})
+    return out.read_text()
+
+
+@then(parsers.parse('it makes the built files again "{again}", on a pull request from release/ alone'))
+def makes_again(asked, again):
+    steps = declared("job-tested.yml")[0]["jobs"]["tested"]["steps"]
+    at = [s.get("id") for s in steps].index("built")
+    assert steps[at]["if"] == "inputs.release != '{}' && startsWith(github.head_ref, 'release/')"
+    assert {s["if"] for s in steps[at + 1:]} == {"steps.built.outputs.recorded == 'true'"}
+    assert steps[-1]["run"].rstrip().endswith(".venv/bin/pubrules derived --recorded")
+    assert asked == ("recorded=true\n" if again == "yes" else ""), asked
 
 
 @when("I read pubrules' own ci.yml", target_fixture="own")

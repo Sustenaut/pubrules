@@ -14,9 +14,7 @@ The files pubrules knows (`files`):
   optional `"check": [...]` that also holds it to rules of its own.
 
 `"derived": {"built": true}` makes them built rather than committed, as pubrules' own two
-are. Elsewhere it waits for pubrel to record each built file's SHA-256 in the release it signs
-(the design's point 4): until then a package whose dependents update on item hashes keeps its
-tracked copy.
+are. The release then records each one's SHA-256, which the wheel is held to (built_sums).
 
 `pubrules derived --write` makes every file (`--built`: only the built ones, as `make venv`
 and wheel.yml do); `--check` makes them, then fails where a committed one changed (its bytes before and after), a check
@@ -32,7 +30,7 @@ import sys
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, TextIO
 
 BLOCK = "derived"
 KEYS = {"built", "files"}
@@ -122,24 +120,26 @@ def _env(root: Path) -> dict[str, str]:
     return env
 
 
-def _run(root: Path, command: tuple[str, ...]) -> bool:
+def _run(root: Path, command: tuple[str, ...], say: TextIO | None = None) -> bool:
     try:
-        return subprocess.run(list(command), cwd=root, env=_env(root), check=False).returncode == 0
+        return subprocess.run(list(command), cwd=root, env=_env(root), check=False, stdout=say).returncode == 0
     except OSError as e:
         print(f"pubrules: {command[0]}: {e.strerror}", file=sys.stderr)
         return False
 
 
-def write(root: Path, config: dict[str, Any], *, built_only: bool = False) -> int:
-    """Make each generated file (only the built ones with `built_only`)."""
+def write(root: Path, config: dict[str, Any], *, built_only: bool = False,
+          say: TextIO | None = None) -> int:
+    """Make each generated file (only the built ones with `built_only`). What is printed, the
+    commands' own output included, goes to `say`, or to stdout."""
     failed = []
     for d in files(root, config):
         if built_only and not d.built:
             continue
-        if not _run(root, d.write):
+        if not _run(root, d.write, say):
             failed.append(d.path)
         else:
-            print(f"wrote    {d.path}")
+            print(f"wrote    {d.path}", file=say)
     for path in failed:
         print(f"pubrules: {path} was not made: its write command failed (above)", file=sys.stderr)
     return 1 if failed else 0
