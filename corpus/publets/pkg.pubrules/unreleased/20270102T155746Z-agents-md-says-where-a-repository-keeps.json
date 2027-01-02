@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "AGENTS.md says where a repository keeps its list of commands, and to leave `corpus/` out of file listings"
-}

@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "pubrules follows the rules of every pub program (pubcli): `--describe` lists each command with who it is for, and the exit code says what kind of failure it was: 1 a check found something, 2 the words of the command, 65 and 66 a file that is wrong or missing, 69 a service that did not answer, 77 no permission or no answer, 78 pubrules.json or another pubrules than the pinned one. `wave-pins` exits 1, not 3, where it can not move the pins"
-}
