@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "`pubrules audit prepare` and `pubrules audit draft` are `pubrules audit-prepare` and `pubrules audit-draft`; the old words say so and fail. `audit --check` and `audit --standard` stay as they are"
+}

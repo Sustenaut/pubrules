@@ -113,7 +113,7 @@ pubrules, and in a Rust repository it runs `pubrules conform` (below).
 Run as any release but the one `tests/requirements.lock` pins, pubrules
 refuses the commands that judge or write the repository by its standard
 (`sync`, `lock`, `supply-chain`, `doc-coverage`, `required`, `conform`,
-`gherkin`, `jobs`, `derived`, `audit`, `audit-prepare`, `audit-draft`, `record`) and says to run `make venv`, use `./pubrules`, or, when
+`gherkin`, `jobs`, `derived`, `pages`, `audit`, `audit-prepare`, `audit-draft`, `record`) and says to run `make venv`, use `./pubrules`, or, when
 it is the newer one, `pubrules bump`. `PUBRULES_ANY_VERSION=1` runs it anyway.
 In a Rust repository, each `pubrules.mk` target that runs a tool from `.venv`
 rebuilds `.venv` first when the lock has changed since `make venv` last

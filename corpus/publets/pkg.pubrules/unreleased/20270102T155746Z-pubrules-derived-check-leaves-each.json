@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "`pubrules derived --check` leaves each committed file as it was, an uncommitted edit included, also where its write command fails"
+}

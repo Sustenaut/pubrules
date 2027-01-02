@@ -4,11 +4,11 @@ member of the squad to approve it in GitHub, and asks the convergence engine to 
 
     pubrules label-release label --pulls FILE [--release-json release.json] [--comment FILE]
     pubrules label-release plan  --ready FILE --package P [--comment FILE]
-    pubrules label-release ask   --package P --plan SHA256 [--engine URL] [--minutes 60] [--hand-off FILE]
+    pubrules label-release ask   --yes --package P --plan SHA256 [--engine URL] [--minutes 60] [--hand-off FILE]
                                  [--comment FILE]
-    pubrules label-release bundle --package P --release ID --cut FILE --ready FILE --bundle FILE [--engine URL]
+    pubrules label-release bundle --yes --package P --release ID --cut FILE --ready FILE --bundle FILE [--engine URL]
                                  [--comment FILE]
-    pubrules label-release cut   --package P --plan SHA256 --release ID --cut FILE --approval URL
+    pubrules label-release cut   --yes --package P --plan SHA256 --release ID --cut FILE --approval URL
                                  --approved-sha SHA --ready FILE --bundle FILE [--engine URL] [--comment FILE]
 
 The workflow makes the GitHub calls itself (`gh api`, with the job's own token) and hands
