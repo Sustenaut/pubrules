@@ -369,10 +369,11 @@ def skipped(on: dict[str, dict[str, str]], plan: dict[str, Any]) -> list[str]:
 
 # The jobs of ci.yml that aren't in the plan: pubrel's release job, the release a label asks
 # for, and the site's check. Each is pubrules' to write (ci.ci_workflow), or a copy of it.
-RELEASE_CHECKS = ["a change to the code records what it changes", "a release is signed, as the version its changes require"]
-API_CHECK = "a library's public API is compared with its last release"
+RELEASE_CHECKS = ["that a change to the code records what it changes",
+                  "that a release is signed and has the version its changes require"]
+API_CHECK = "that a library's public API is compared with its last release"
 CI_JOBS: dict[str, str] = {
-    "release": "`release`, on a pull request and in the merge queue, runs `pubrel check`, which holds that {checks}. On a push to `main` "
+    "release": "`release`, on a pull request, runs `pubrel check`, which holds {checks}. On a push to `main` "
                "it tags the version that was released, which it has the right to do.",
     "label-release": "`label-release`, on a push to `main`, starts the release that a merged pull request's label asks for.",
     "site": "`site`, on a pull request and in the merge queue, builds the site and checks it as a deploy would. "

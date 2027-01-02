@@ -113,7 +113,7 @@ Feature: The generated sections of SECURITY.md
     And its ci.yml has the release job too
     When I run pubrules "pages" "--start"
     Then it succeeds
-    And the file "SECURITY.md" includes "- `release`, on a pull request and in the merge queue, runs `pubrel check`, which holds that a change to the code records what it changes and a release is signed, as the version its changes require."
+    And the file "SECURITY.md" includes "- `release`, on a pull request, runs `pubrel check`, which holds that a change to the code records what it changes and that a release is signed and has the version its changes require."
     And the file "SECURITY.md" includes "On a push to `main` it tags the version that was released, which it has the right to do."
     When its ci.yml has the job "smoke" named "ci / smoke" too
     And I run pubrules "pages" "--write"
