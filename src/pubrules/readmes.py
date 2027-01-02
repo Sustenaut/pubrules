@@ -22,7 +22,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
-from .pages import Repository, Unsaid, changelog, compares_api, crates_here, listed
+from .page_facts import Repository, Unsaid, changelog, compares_api, crates_here, listed
 
 README = "README.md"
 
