@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.87.0 is released as v0.87.0 from commit cf2a552de660c541ff52207000a64acde989bd1c.",
+      "content": "pubrules 0.87.1 is released as v0.87.1 from commit 9a2fab670656b963131d36f7c2277e61991ddd8a.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.87.0",
+            "0.87.1",
             "pubrules --version",
-            "pubrules 0.87.0",
-            "v0.87.0",
-            "cf2a552de660c541ff52207000a64acde989bd1c"
+            "pubrules 0.87.1",
+            "v0.87.1",
+            "9a2fab670656b963131d36f7c2277e61991ddd8a"
           ]
         ]
       },
-      "scope": "the published release v0.87.0 of pubrules",
+      "scope": "the published release v0.87.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "cf2a552de660c541ff52207000a64acde989bd1c"
+          "revision": "9a2fab670656b963131d36f7c2277e61991ddd8a"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.87.0 was released on 2027-01-02 from commit cf2a552de660c541ff52207000a64acde989bd1c with these changes.",
+      "content": "pubrules 0.87.1 was released on 2027-01-02 from commit 9a2fab670656b963131d36f7c2277e61991ddd8a with these changes.",
       "data": {
         "columns": [
           {
@@ -58,56 +58,32 @@
         "rows": [
           [
             "added",
-            "`pubrules sync` writes `.github/workflows/third-party.yml`, pubfleet's report on what a pull request's new third-party versions can newly do, in every repository. It keeps the pin the file has, which the nightly moves, and `sync --check` fails while the file is missing or differs in anything else"
-          ],
-          [
-            "changed",
-            "the managed AGENTS.md says that the fleet's nightly merges main into open pull requests' branches, so a branch is fetched before it is pushed"
-          ],
-          [
-            "added",
-            "`pubrules sync --check` fails where a call of pubdeploy's k8s-deploy.yml requires a workflow the repository has not. Where the ci block's `runs-on` has a default, it also fails on a hand-written job on GitHub's Ubuntu runner, and on a call of another repository's workflow given no `runs-on`, which `CI_RUNS_ON` can't move; `# pinned` keeps one there"
-          ],
-          [
-            "added",
-            "`pubrules images`, and the nightly where `update.images` is true, move the tools Dockerfiles pin by hash and the images a repository does not build, by digest, within their major version and once they are 3 days old"
+            "A release records the SHA-256 of each file builds make (`\"derived\": {\"built\": true}`), and its wheel is held to it. sync adds the security fact `built files` to release.json, which runs `pubrules derived --sums`. A release pull request makes the files again and compares (`--recorded`), and wheel.yml compares the copies in the wheel (`--wheel FILE`) before it attaches one"
           ],
           [
             "fixed",
-            "wheel.yml's wheel job follows the ci block's default runner and `CI_RUNS_ON`, as ci.yml's jobs do; its pypi job stays on GitHub's runner"
-          ],
-          [
-            "added",
-            "`pubrules pins` and the nightly move the `version=X.Y.Z` line of a script that runs that release of another repository, as the pg-backup script a repository copies"
+            "A release pull request takes the tests of the commit it was cut from, as meant. job-tested.yml let the shell turn `corpus/**` into the names of the folders there, so every release ran every test again"
           ],
           [
             "fixed",
-            "The nightly makes the SUPPLY-CHAIN.md of an unpublished crate again too, and says in the pull request's body when npm failed. An advisory floor moves a crate to the lowest fix for its own version where its requirement excludes the floor, and no longer counts a copy that was at the fix already as the one it raised"
-          ],
-          [
-            "fixed",
-            "The nightly's link check fails when storage refuses its facts, rather than passing without them"
-          ],
-          [
-            "removed",
-            "pubrules asks pubdep for `cublets` and cublets.json alone; a pubdep before 0.2, with `items` and items.json, is no longer read, nor is the functional job run for a pubrules without `pubrules derived`"
+            "`python -m pubrules.standard` writes standard.json in the checkout it runs in, not beside the installed pubrules, so a release cut in a worktree has it"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.87.0 of pubrules",
+      "scope": "the published release v0.87.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "cf2a552de660c541ff52207000a64acde989bd1c"
+          "revision": "9a2fab670656b963131d36f7c2277e61991ddd8a"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrules 0.87.0 passed these security checks before release on 2027-01-02.",
+      "content": "pubrules 0.87.1 passed these security checks before release on 2027-01-02.",
       "data": {
         "columns": [
           {
@@ -128,6 +104,13 @@
         ],
         "rows": [
           [
+            "fact",
+            "built files",
+            ".venv/bin/pubrules derived --sums",
+            "",
+            "src/pubrules/cublets.json sha256:9ea8ff9f42b67261a1d0ce905e11d9fa7127bfd4a969885eff334ee21bf9f315, src/pubrules/standard.json sha256:a58302dca144cd103cc925451fae12e9d2a20e8c29fd02c304106b51c54f8c03"
+          ],
+          [
             "approval",
             "approved_by",
             "",
@@ -139,39 +122,39 @@
             "approval",
             "",
             "",
-            "https://github.com/Sustenaut/release-controlplane/actions/runs/53264669926"
+            "https://github.com/Sustenaut/release-controlplane/actions/runs/53280986573"
           ],
           [
             "approval",
             "approved_plan",
             "",
             "",
-            "f6a9c194ea31b7102d770a24bdf5c48e31b1e56254f11ee460a317a07eed898c"
+            "5fef402ed970836e0ce71a1084e7fe576a14d9bb588a4c24879f8344f6501736"
           ],
           [
             "approval",
             "approved_sha",
             "",
             "",
-            "cf2a552de660c541ff52207000a64acde989bd1c"
+            "9a2fab670656b963131d36f7c2277e61991ddd8a"
           ],
           [
             "approval",
             "cut_sha",
             "",
             "",
-            "cf2a552de660c541ff52207000a64acde989bd1c"
+            "9a2fab670656b963131d36f7c2277e61991ddd8a"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.87.0 of pubrules",
+      "scope": "the published release v0.87.1 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "cf2a552de660c541ff52207000a64acde989bd1c"
+          "revision": "9a2fab670656b963131d36f7c2277e61991ddd8a"
         }
       ]
     }
