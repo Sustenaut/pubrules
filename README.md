@@ -1643,11 +1643,19 @@ A README has any of these, beside the root's manifests or a released package's:
   them in every language. `pubrules pages --write` and `--check` do that part alone.
 - `pubrules pages --start` writes a SECURITY.md where there is none. The part that says what
   the package protects against is a person's to write, and the new page says that nobody has.
+  It also puts the sections a released package's README lacks in it: under the heading that is
+  there for one, such as `## License`, and else under a heading of its own. It takes nothing
+  out, but lists the lines that may now be said twice, and those that name an old version of
+  the package. Run again, it changes nothing and gives the list again.
 - Headings, and all that stands outside the comments, are a person's, and are never changed.
 - A page with none of these comments is left alone. With one, SECURITY.md must have every
   section that applies, once: `sync` names the two lines each missing one needs, and writes
-  nothing until the page has them. A README has only those a person put in it, so a long one
-  can take them one at a time.
+  nothing until the page has them. So must a released package's README, but for the sections
+  nothing in the repository can answer, and for `commands`, which a person puts there.
+- In a README with a section, no example a person wrote may name a version of the package
+  itself: the next release makes it old. Write `X.Y.Z`. The check knows `demo==0.3.1`,
+  `demo@v0.3.1`, `demo --version 0.3.1`, `demo = "0.3"`, `tag = "v0.3.1"` beside it, and the
+  address of a release. It doesn't know a range such as `demo>=0.3`.
 - `interface.json` is what the package's installed programs answer to `--describe`, one command
   a line, without a version. `pubrules derived --write` makes it, and the section with it, and
   CI's `derived --check` holds it. So `sync` needs no program installed for the section. What
@@ -2229,7 +2237,7 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 
 | Option | What it does |
 | --- | --- |
-| `--start` | write a SECURITY.md where there is none, with every section that applies |
+| `--start` | write a SECURITY.md where there is none, put the sections a released package's README lacks in it, and list what it may say twice |
 | `--write` | make the generated sections again |
 | `--programs` | with --write or --check: interface.json instead, from the installed programs; --write makes the README's commands from it too |
 

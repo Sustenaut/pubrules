@@ -245,10 +245,17 @@ def sectioned(path, names):
     path.write_text("# demo\n\n" + "\n".join("\n".join(pages.marks(n)) for n in names.split(", ")) + "\n")
 
 
-@given(parsers.parse('its README has the sections "{names}"'))
+@given(parsers.re(r'its README has the sections "(?P<names>[^"]+)"$'))
 def readme(pubtest_ctx, repo, names):
     sectioned(repo / "README.md", names)
     pubtest_ctx.readme = (repo / "README.md").read_text()
+
+
+@given(parsers.re(r'its README has the sections "(?P<names>[^"]+)" and the line "(?P<line>.+)"'))
+def readme_line(repo, names, line):
+    sectioned(repo / "README.md", names)
+    with (repo / "README.md").open("a") as f:
+        f.write(f"\n{line}\n")
 
 
 @given(parsers.parse('the README in "{folder}" has the sections "{names}"'))
@@ -266,11 +273,38 @@ def readme_shows(pubtest_ctx, repo):
 @given("its README has a section between code within a line and a code block")
 def readme_between(repo):
     begin, end = pages.marks("security")
-    (repo / "README.md").write_text(f"# demo\n\n```x``` is code.\n\n{begin}\n{end}\n\n```sh\ndemo\n```\n")
+    (repo / "README.md").write_text(f"# demo\n\n```x``` is code.\n\n{begin}\n{end}\n\n```sh\ndemo\n```\n\n" + "\n".join(pages.marks("versioning")) + "\n")
 
 
 @then("its README is as it was")
 def readme_same(pubtest_ctx, repo):
+    assert (repo / "README.md").read_text() == pubtest_ctx.readme
+
+
+@then(parsers.parse('the README has "{one}" under "{first}" and "{two}" under "{second}"'))
+def readme_under(repo, one, first, two, second):
+    heading, held = None, {}
+    for line in (repo / "README.md").read_text().splitlines():
+        if line.startswith("#"):
+            heading = line.lstrip("# ")
+        elif "pubrules:begin" in line:
+            held[line.split()[2]] = heading
+    assert (held[one], held[two]) == (first, second), held
+
+
+@given("nothing releases it")
+def nothing_releases(repo):
+    (repo / "release.json").unlink()
+
+
+@then(parsers.parse('the README has the headings "{names}"'))
+def readme_headings(pubtest_ctx, repo, names):
+    pubtest_ctx.readme = (repo / "README.md").read_text()
+    assert re.findall(r"^#+ (.+)$", pubtest_ctx.readme, re.M) == names.split(", ")
+
+
+@then("the README is as the first run left it")
+def readme_again(pubtest_ctx, repo):
     assert (repo / "README.md").read_text() == pubtest_ctx.readme
 
 
