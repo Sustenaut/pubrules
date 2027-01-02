@@ -266,7 +266,7 @@ derived.option("--wheel", metavar="FILE",
                help="fail where a built file's copy in this wheel is not what CHANGELOG.md's release records")
 
 
-@command("pages", help="The generated sections of SECURITY.md, which sync makes too. Give one of --start, --write and --check.",
+@command("pages", help="The generated sections of SECURITY.md and READMEs, which sync makes too. Give one of --start, --write and --check.",
          audience=ANYONE, writes="local", examples=["./pubrules pages --start", "./pubrules pages --check"])
 def pages(ctx: Context) -> int:
     from .pages import main as run  # noqa: PLC0415
@@ -278,7 +278,7 @@ def pages(ctx: Context) -> int:
 
 
 pages.option("--start", action="store_true", help="write a SECURITY.md where there is none, with every section that applies")
-pages.option("--write", action="store_true", help="make its generated sections again")
+pages.option("--write", action="store_true", help="make the generated sections again")
 
 
 @command("supply-chain", help="Write each crate's SUPPLY-CHAIN.md, or with --check verify it.", audience=ANYONE, writes="local",

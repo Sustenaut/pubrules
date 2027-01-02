@@ -228,3 +228,86 @@ Feature: The generated sections of SECURITY.md
     When I run pubrules "pages" "--start"
     Then it succeeds
     And the file "SECURITY.md" includes "https://github.com/example-org/demo/security/advisories/new"
+
+  @rule:pages.readme
+  Rule: A README has the sections a person put there, each made from the package beside it
+
+  Scenario: A Python package's README says how to install it, and the rest from its manifest
+    Given a Python package "demo" on GitHub as "example-org/demo"
+    And its pyproject.toml has the command "demo-run" and goes to PyPI
+    And its SECURITY.md is started
+    And its README has the sections "install, minimum, versioning, security, licence"
+    When I run pubrules "sync" "--check"
+    Then it fails
+    And stderr mentions "README.md's generated sections are out of date"
+    When I run pubrules "pages" "--write"
+    Then it succeeds
+    And the file "README.md" includes "pip install demo"
+    And the file "README.md" includes "It installs the command `demo-run`."
+    And the file "README.md" includes "The oldest Python version it runs on is `requires-python` in [`pyproject.toml`](https://github.com/example-org/demo/blob/main/pyproject.toml)."
+    And the file "README.md" includes "What each release changed is in [`CHANGELOG.md`](https://github.com/example-org/demo/blob/main/CHANGELOG.md)."
+    And the file "README.md" includes "[privately](https://github.com/example-org/demo/security/advisories/new)"
+    And the file "README.md" includes "Licensed under Apache-2.0: see [`LICENSE`](https://github.com/example-org/demo/blob/main/LICENSE)."
+    When I run pubrules "pages" "--check"
+    Then it succeeds
+
+  Scenario: Each package of a workspace has its own, with what it inherits
+    Given a Rust package "demo" on GitHub as "example-org/demo"
+    And its workspace releases the library "demo-core" and the program "demo-cli"
+    And the README in "crates/demo-core" has the sections "install, minimum, versioning, licence"
+    And the README in "crates/demo-cli" has the sections "install"
+    When I run pubrules "pages" "--write"
+    Then it succeeds
+    And the file "crates/demo-core/README.md" includes "cargo add demo-core"
+    And the file "crates/demo-core/README.md" includes "`rust-version` in [`Cargo.toml`](https://github.com/example-org/demo/blob/main/Cargo.toml). CI builds it on that version."
+    And the file "crates/demo-core/README.md" includes "[`crates/demo-core/CHANGELOG.md`]"
+    And the file "crates/demo-core/README.md" includes "Licensed under MIT"
+    And the file "crates/demo-cli/README.md" includes "cargo install --locked demo-cli"
+    And the file "crates/demo-cli/README.md" includes "gh attestation verify ARCHIVE --repo example-org/demo"
+
+  Scenario: A Node package is installed from a release's tag
+    Given a Node package "demo" on GitHub as "example-org/demo"
+    And its README has the sections "install, minimum"
+    When I run pubrules "pages" "--write"
+    Then it succeeds
+    And the file "README.md" includes "npm install --save-exact github:example-org/demo#vX.Y.Z"
+    And the file "README.md" includes "`engines.node` in [`package.json`]"
+
+  Scenario: The comments in a code block or between backticks are only shown
+    Given a Python package "demo" on GitHub as "example-org/demo"
+    And its README only shows the comments
+    When I run pubrules "pages" "--write"
+    Then it succeeds
+    And its README is as it was
+    When I run pubrules "pages" "--check"
+    Then it prints "neither SECURITY.md nor a README has a generated section"
+
+  Scenario: Three backticks within a line open no code block, so the section after them is made
+    Given a Python package "demo" on GitHub as "example-org/demo"
+    And its SECURITY.md is started
+    And its README has a section between code within a line and a code block
+    When I run pubrules "pages" "--check"
+    Then it fails
+    And stderr mentions "README.md's generated sections are out of date"
+    When I run pubrules "pages" "--write"
+    Then the file "README.md" includes "Please report a vulnerability"
+    When I run pubrules "pages" "--check"
+    Then it succeeds
+    And it prints "the generated sections of SECURITY.md and README.md are current"
+
+  Scenario Outline: A section nothing in the repository can answer is named, and nothing is written
+    Given a Python package "demo" on GitHub as "example-org/demo"
+    And its README has the sections "<section>"
+    When I run pubrules "pages" "--write"
+    Then it fails
+    And stderr mentions "pubrules: README.md: <message>"
+    And its README is as it was
+
+    Examples:
+      | section    | message                                                  |
+      | install    | section install: nothing beside this README is published |
+      | minimum    | section minimum: no manifest beside this README          |
+      | security   | section security: there is no SECURITY.md to point to    |
+      | licence    | section licence: the manifests beside this README name no licence |
+      | commands   | pubrules makes no section commands here                  |
+      | install, install | it has the section install 2 times                 |
