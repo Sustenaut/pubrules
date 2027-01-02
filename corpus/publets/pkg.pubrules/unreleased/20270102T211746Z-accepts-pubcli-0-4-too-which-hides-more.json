@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "Accepts pubcli 0.4 too, which hides more passwords and keys in what a failure prints: in addresses, cookies, `X-Api-Key` headers and variables such as `PGPASSWORD`"
+}
