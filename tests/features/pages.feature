@@ -1,0 +1,186 @@
+Feature: The generated sections of SECURITY.md
+  What a SECURITY.md says of CI, releases and the code is made from the files that decide it,
+  by one set of rules for every package. `pubrules sync` makes it and `sync --check` holds it,
+  so no page says what the repository doesn't do. The rest of the page is a person's.
+
+  @rule:pages.made
+  Rule: A section is what its sources give, and everything outside it stays as it was written
+
+  Scenario: A new page has every section, and says which part a person writes
+    Given a Rust package "demo" on GitHub as "example-org/demo"
+    When I run pubrules "pages" "--start"
+    Then it succeeds
+    And the file "SECURITY.md" includes "https://github.com/example-org/demo/security/advisories/new"
+    And the file "SECURITY.md" includes "## What demo protects against"
+    And the file "SECURITY.md" includes "Nobody has written this part yet"
+    And the page has the sections "report, versions, checks, releases, code"
+    When I run pubrules "pages" "--check"
+    Then it succeeds
+
+  Scenario: The table says on which events each check runs
+    Given a Rust package "demo" on GitHub as "example-org/demo"
+    And its SECURITY.md is started
+    Then the page's table says
+      | check                                                                             | pr  | queue | main | nightly |
+      | Formatting                                                                        | yes | yes   | yes  | yes     |
+      | The Rust tests, on Linux, macOS and Windows                                       | yes | yes   | yes  | yes     |
+      | A build on the oldest Rust version the crates support                             | no  | yes   | yes  | yes     |
+      | Fuzzing, after a replay of every input that once found a bug                      | no  | yes   | yes  | yes     |
+      | The Rust tests, emulated, on `i686-unknown-linux-gnu` and `s390x-unknown-linux-gnu` | no  | yes   | yes  | yes     |
+      | GitHub's review of the dependencies a change adds                                 | yes | no    | no   | no      |
+      | The Rust tests on the latest stable and beta Rust                                 | no  | no    | no   | yes     |
+
+  Scenario: A job that moves to another event changes the page with the workflow
+    Given a Rust package "demo" on GitHub as "example-org/demo"
+    And its SECURITY.md is started
+    When its ci block becomes '{"jobs": {"fuzz": {"events": ["pr", "queue", "main", "nightly"]}}}'
+    And I run pubrules "sync" "--check"
+    Then it fails
+    And stderr mentions "SECURITY.md's generated sections are out of date"
+    When I run pubrules "sync"
+    Then it succeeds
+    And the page's table says
+      | check                                                        | pr  | queue | main | nightly |
+      | Fuzzing, after a replay of every input that once found a bug | yes | yes   | yes  | yes     |
+    When I run pubrules "pages" "--check"
+    Then it succeeds
+
+  Scenario: What a person wrote stays, and what they changed in a section is made again
+    Given a Rust package "demo" on GitHub as "example-org/demo"
+    And its SECURITY.md is started
+    When a person writes "An attacker may control every byte of the input." in the page
+    And a person changes "is forbidden" to "is welcome" in the page
+    And I run pubrules "pages" "--check"
+    Then it fails
+    When I run pubrules "sync"
+    Then the file "SECURITY.md" includes "An attacker may control every byte of the input."
+    And the file "SECURITY.md" includes "`unsafe` code is forbidden"
+
+  Scenario: A page behind a symbolic link is written where it is
+    Given a Rust package "demo" on GitHub as "example-org/demo"
+    And its SECURITY.md is started
+    And the page is a symbolic link to "docs/security.md"
+    When a person changes "is forbidden" to "is welcome" in the page
+    And I run pubrules "pages" "--write"
+    Then it succeeds
+    And the page is still a symbolic link
+    And the file "docs/security.md" includes "`unsafe` code is forbidden"
+
+  Scenario: A repository's own make target is told by its help
+    Given a Rust package "demo" on GitHub as "example-org/demo"
+    And its Makefile has "guard-floats: ## No f32 or f64 | anywhere"
+    When its ci block becomes '{"with": {"gates": "guard-floats"}}'
+    And its SECURITY.md is started
+    Then the file "SECURITY.md" includes "| `make guard-floats`: No f32 or f64 \| anywhere | yes | yes | yes | yes |"
+
+  Scenario: A Python package says what it has, and has no section on Rust code
+    Given a Python package "demo" on GitHub as "example-org/demo"
+    When I run pubrules "pages" "--start"
+    Then it succeeds
+    And the page has the sections "report, versions, checks, releases"
+    And the file "SECURITY.md" includes "The tests pass (`make functional`), and the files pubrules manages are current"
+    And the file "SECURITY.md" includes "release.json names no security check to run as the release is cut. CI audits the locked dependencies before that, on every pull request."
+
+  Scenario Outline: Every other workflow has a line that says when it runs
+    Given a Rust package "demo" on GitHub as "example-org/demo"
+    And its workflow "other.yml" is named "other" and runs on '<on>'
+    When I run pubrules "pages" "--start"
+    Then it succeeds
+    And the file "SECURITY.md" includes "<line>"
+
+    Examples:
+      | on                                         | line                                                   |
+      | pull_request                               | - `other.yml` runs on a pull request.                  |
+      | {"push": {"branches": ["main"]}}           | - `other.yml` runs on a push to `main`.                |
+      | {"push": {"tags": ["v*"]}}                 | - `other.yml` runs on a push to tags like `v*`.        |
+      | {"schedule": [{"cron": "5 4 * * *"}]}      | - `other.yml` runs every day.                          |
+      | {"schedule": [{"cron": "5 4 * * 1"}]}      | - `other.yml` runs on a schedule.                      |
+      | {"workflow_run": {"workflows": ["ci"]}}    | - `other.yml` runs after `ci` has run.                 |
+      | ["workflow_dispatch", "merge_group"]       | - `other.yml` runs when a person starts it and in the merge queue. |
+      | workflow_call                              | Only other workflows start `other.yml`.                |
+
+  Scenario: The quality audit finds no claim on a new page that the workflows don't bear out
+    Given a Rust package "demo" on GitHub as "example-org/demo"
+    And its SECURITY.md is started
+    Then the audit's check of SECURITY.md finds nothing
+
+  @rule:pages.whole
+  Rule: A page with one generated section has every section that applies, once, or it is refused
+
+  Scenario: A page with no generated section is the repository's own
+    Given a Rust package "demo" on GitHub as "example-org/demo"
+    And a file "SECURITY.md" holding "# Security"
+    When I run pubrules "pages" "--check"
+    Then it succeeds
+    When I run pubrules "pages" "--write"
+    Then the file "SECURITY.md" holds "# Security"
+
+  Scenario: A page that is there is never started again
+    Given a Rust package "demo" on GitHub as "example-org/demo"
+    And a file "SECURITY.md" holding "# Security"
+    When I run pubrules "pages" "--start"
+    Then it fails
+    And stderr mentions "SECURITY.md is already here"
+    And the file "SECURITY.md" holds "# Security"
+
+  Scenario Outline: A page whose sections are not whole is refused, and not written
+    Given a Rust package "demo" on GitHub as "example-org/demo"
+    And its SECURITY.md is started
+    When a person changes "<from>" to "<to>" in the page
+    And I run pubrules "pages" "--write"
+    Then it fails
+    And stderr mentions "<message>"
+    And the page is as the person left it
+
+    Examples:
+      | from                              | to                             | message                                       |
+      | pubrules:begin code               | pubrules:begin cod             | not pairs of a begin and an end               |
+      | <!-- pubrules:end code -->        |                                | not pairs of a begin and an end               |
+      | pubrules:begin versions -->       | pubrules:begin report -->      | not pairs of a begin and an end               |
+      | <!-- pubrules:begin code -->      | <!--  pubrules:begin code -->  | not pairs of a begin and an end               |
+      | pubrules:begin code -->           | pubrules:begins code -->       | not pairs of a begin and an end               |
+
+  Scenario Outline: A section the page may not have, or has twice, is named, and so is the one it lacks
+    Given a Rust package "demo" on GitHub as "example-org/demo"
+    And its SECURITY.md is started
+    When a person names the section "versions" "<name>" in the page
+    And I run pubrules "sync" "--check"
+    Then it fails
+    And stderr mentions "<message>"
+    And stderr mentions "it has no section versions; put these two lines where it belongs: <!-- pubrules:begin versions --> <!-- pubrules:end versions -->"
+    When I run pubrules "pages" "--write"
+    Then it fails
+    And the page is as the person left it
+
+    Examples:
+      | name     | message                                 |
+      | report   | it has the section report 2 times       |
+      | promises | pubrules makes no section promises here |
+
+  @rule:pages.words
+  Rule: What the rules have no words for stops the page, and pubrules' own jobs all have words
+
+  Scenario: Every job, make target and default of pubrules' CI has its words
+    Then each CI job pubrules has is described, and no other
+    And each make target of the Rust standard that CI runs is described, and no other
+    And what a job runs where the ci block doesn't say is what its workflow runs
+    And each kind of file CI's plan leaves unread is described, and no other
+
+  Scenario Outline: A workflow the rules can't tell about is named
+    Given a Rust package "demo" on GitHub as "example-org/demo"
+    And its workflow "other.yml" is named "<name>" and runs on '<on>'
+    When I run pubrules "pages" "--start"
+    Then it fails
+    And stderr mentions "<message>"
+    And the file "SECURITY.md" does not exist
+
+    Examples:
+      | name  | on           | message                                        |
+      |       | pull_request | .github/workflows/other.yml has no name        |
+      | other | gollum       | no words for the event gollum                  |
+
+  Scenario: A repository whose address nothing names is told
+    Given a Rust package "demo" with no address
+    When I run pubrules "pages" "--start"
+    Then it fails
+    And stderr mentions "section report: no manifest names the repository's address on GitHub"

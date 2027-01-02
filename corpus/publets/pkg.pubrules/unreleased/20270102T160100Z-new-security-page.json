@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "`pubrules new` starts a SECURITY.md that says on which events each check runs. It said that fuzzing, the 32-bit and big-endian tests and the oldest Rust version are checked on every pull request, which the CI it writes does not do"
+}

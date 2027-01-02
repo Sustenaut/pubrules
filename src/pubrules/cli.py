@@ -4,6 +4,7 @@
     pubrules new --name=NAME --tag=PKG-XXXXXX-MM-YYYY [--owner=OWNER] [--description=TEXT]
     pubrules sync [--check]
     pubrules lock
+    pubrules pages --start | --write | --check
     pubrules supply-chain [--check] CRATE...
     pubrules doc-coverage [--check] [CRATE...]
     pubrules required [--github-output]
@@ -123,7 +124,7 @@ from .repository import (  # noqa: F401
 # to this pubrules (bump, pins, nightly), start one (init, new), or act on
 # other repositories run as whichever pubrules is installed.
 PINNED_COMMANDS = {"sync", "lock", "supply-chain", "doc-coverage", "required", "conform", "gherkin", "audit",
-                   "record", "derived", "jobs"}
+                   "record", "derived", "jobs", "pages"}
 
 
 def wrong_pubrules(root: Path, command: str) -> str | None:
@@ -220,6 +221,12 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--wheel", metavar="FILE",
                       help="fail where a built file's copy in this wheel is not what CHANGELOG.md's release records")
     p.add_argument("--built", action="store_true", help="with --write: only the files builds make")
+    p = commands.add_parser("pages", help="the generated sections of SECURITY.md, which sync makes too")
+    mode = p.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--start", action="store_true",
+                      help="write a SECURITY.md where there is none, with every section that applies")
+    mode.add_argument("--write", action="store_true", help="make its generated sections again")
+    mode.add_argument("--check", action="store_true", help="fail where one is not what its sources give")
     p = commands.add_parser("supply-chain",
                             help="write, or with --check verify, each crate's SUPPLY-CHAIN.md")
     p.add_argument("--check", action="store_true")
@@ -362,6 +369,9 @@ def main(argv: list[str] | None = None) -> int:
             from . import built_sums  # noqa: PLC0415
             return built_sums.run(root, config, wheel=args.wheel, compare=not args.sums)
         return derived.write(root, config, built_only=args.built) if args.write else derived.check(root, config)
+    if args.command == "pages":
+        from .pages import main as pages  # noqa: PLC0415
+        return pages(root, read_config(root), args)
     if args.command == "supply-chain":
         from .supply_chain import run
         return run(root, args.crates, args.check)
