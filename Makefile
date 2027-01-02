@@ -59,7 +59,7 @@ retest: ## Run the tests of what changed since `make links`
 	pubtest tests --args > coverage/tests.args
 	if [ -s coverage/tests.args ]; then cd tests && python -m pytest -q -n auto @../coverage/tests.args; fi
 
-pages-check: ## Fail if the generated sections of SECURITY.md are out of date
+pages-check: ## Fail if the generated sections of SECURITY.md or a README are out of date
 	.venv/bin/pubrules pages --check
 
 check: standard-check pages-check rules ## Everything CI runs

@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "`pubrules pages` and `pubrules sync` also make sections of a README: how to install the package, the oldest language version it runs on, what its versions mean, where to report a vulnerability, and its licence. A README has only the sections whose comments a person put in it, and one with none is left alone"
+}

@@ -221,11 +221,11 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--wheel", metavar="FILE",
                       help="fail where a built file's copy in this wheel is not what CHANGELOG.md's release records")
     p.add_argument("--built", action="store_true", help="with --write: only the files builds make")
-    p = commands.add_parser("pages", help="the generated sections of SECURITY.md, which sync makes too")
+    p = commands.add_parser("pages", help="the generated sections of SECURITY.md and READMEs, which sync makes too")
     mode = p.add_mutually_exclusive_group(required=True)
     mode.add_argument("--start", action="store_true",
                       help="write a SECURITY.md where there is none, with every section that applies")
-    mode.add_argument("--write", action="store_true", help="make its generated sections again")
+    mode.add_argument("--write", action="store_true", help="make the generated sections again")
     mode.add_argument("--check", action="store_true", help="fail where one is not what its sources give")
     p = commands.add_parser("supply-chain",
                             help="write, or with --check verify, each crate's SUPPLY-CHAIN.md")

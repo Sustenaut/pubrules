@@ -708,7 +708,7 @@ def sync(root: Path, check: bool) -> int:
             if path in EXECUTABLE:
                 target.chmod(0o755)
             print(f"updated  {path}")
-    # The generated sections of SECURITY.md, which ci.yml above is one source of (pages.py).
+    # The generated sections of SECURITY.md and the READMEs, which ci.yml above is one source of (pages.py).
     from . import pages  # noqa: PLC0415
     page_lines, pages_bad = pages.run(root, config, check=check)
     for line in page_lines:

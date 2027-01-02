@@ -1,4 +1,5 @@
-"""The generated sections of a repository's SECURITY.md, by one set of rules for every package.
+"""The generated sections of a repository's SECURITY.md and READMEs, by one set of rules for
+every package. This module has SECURITY.md's; readmes.py has a README's.
 
 A section stands between two comments, which GitHub and the registries don't show:
 
@@ -8,7 +9,8 @@ A section stands between two comments, which GitHub and the registries don't sho
 
 `pubrules sync` makes what is between them from files the repository already has, and
 `sync --check` fails where it differs, so CI holds every repository to it, in any language.
-Everything else on the page is a person's, and is never touched. The sections (SECTIONS):
+Everything else on the page is a person's, and is never touched. The same comments in a code
+block or between backticks are only shown, and mean nothing. SECURITY.md's sections (SECTIONS):
 
 - report: where to report a vulnerability, from the repository's own address
 - versions: which versions get a fix, from release.json
@@ -25,7 +27,7 @@ release carries a new job to every repository.
 
 The text holds no version and no count, so neither a release nor a new test changes a page.
 
-`pubrules pages --start` writes a SECURITY.md where there is none, `--write` makes the
+`pubrules pages --start` writes a SECURITY.md where there is none, `--write` makes every page's
 sections, and `--check` compares them: what sync does, alone.
 """
 
@@ -34,22 +36,23 @@ from __future__ import annotations
 import json
 import re
 import sys
-import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass
-from functools import cached_property
+from functools import partial
 from pathlib import Path
 from typing import Any
 
-import yaml
-
+from . import readmes
 from .ci import ENTRY, JOBS, RUN, UNTESTED
 from .ci import PATH as CI
+from .page_facts import (NAMED, WORKFLOWS, Crate, Repository, Unsaid, changelog, code, compares_api, crates_here,
+                         listed)
 
 PAGE = "SECURITY.md"
-WORKFLOWS = ".github/workflows"
 MARK = re.compile(r"^<!-- pubrules:(begin|end) ([^\s>]+) -->[ \t]*$", re.M)
-SLUG = re.compile(r"github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$")
+# A fenced code block or a code span: what is in one is shown, and is no comment. A line with
+# backticks after its opening ones is a span, and opens no block.
+SHOWN = re.compile(r"^ {0,3}(?P<fence>`{3,}(?=[^`\n]*$)|~{3,}).*?^ {0,3}(?P=fence)[`~]*[ \t]*$|`[^`\n]+`", re.M | re.S)
 # What the job workflows run where a ci block doesn't say, which pages.feature holds to them.
 DEFAULTS = {"os-matrix": '["ubuntu-latest", "macos-latest", "windows-latest"]',
             "cross-targets": '["i686-unknown-linux-gnu", "s390x-unknown-linux-gnu"]',
@@ -76,20 +79,6 @@ UNREAD = {"audit/**": "`audit/`", "docs/**": "`docs/`", "CHANGELOG.md": "the cha
           "corpus/publets/*/unreleased/*.json": "change notes"}
 # The jobs that only decide or report what the others do.
 SILENT = ("tested", "passed")
-
-
-class Unsaid(ValueError):
-    """A fact the sections need is missing, or has no words here."""
-
-
-def listed(words: list[str]) -> str:
-    """`a`, `a and b`, `a, b and c`."""
-    return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"
-
-
-def code(text: str) -> str:
-    """As code in a table's cell, where a bar would end the cell."""
-    return "`" + " ".join(text.split()).replace("|", "\\|") + "`"
 
 
 def given_list(inputs: dict[str, Any], name: str) -> list[str]:
@@ -252,78 +241,6 @@ def triggers(workflow: dict[Any, Any]) -> dict[str, Any]:
     return {e: on[e] or {} for e in on} if isinstance(on, dict) else {e: {} for e in on}
 
 
-@dataclass(frozen=True)
-class Repository:
-    """What the sections are made from, each file read when a section asks for it."""
-
-    root: Path
-    config: dict[str, Any]
-
-    def _toml(self, path: str) -> dict[str, Any]:
-        held = self.root / path
-        return tomllib.loads(held.read_text(encoding="utf-8")) if held.is_file() else {}
-
-    def _json(self, path: str) -> dict[str, Any]:
-        held = self.root / path
-        return json.loads(held.read_text(encoding="utf-8")) if held.is_file() else {}
-
-    @cached_property
-    def cargo(self) -> dict[str, Any]:
-        return self._toml("Cargo.toml")
-
-    @cached_property
-    def release(self) -> dict[str, Any]:
-        return self._json("release.json")
-
-    @cached_property
-    def packages(self) -> list[dict[str, Any]]:
-        """The packages release.json names, each with what the file says for all of them."""
-        shared = {k: v for k, v in self.release.items() if k != "packages"}
-        return [{**shared, **p} for p in self.release.get("packages") or [self.release]]
-
-    @cached_property
-    def slug(self) -> str:
-        """OWNER/NAME, as the package's own manifest says, else where `origin` points: a
-        fork's checkout then makes the same page."""
-        urls = self._toml("pyproject.toml").get("project", {}).get("urls", {})
-        npm = self._json("package.json").get("repository") or ""
-        for address in (*(v for k, v in urls.items() if k.lower() in ("repository", "source")),
-                        self.cargo.get("package", {}).get("repository"),
-                        self.cargo.get("workspace", {}).get("package", {}).get("repository"),
-                        npm.get("url") if isinstance(npm, dict) else npm):
-            if isinstance(address, str) and (found := SLUG.search(address)):
-                return found[1]
-        from .protect import origin_slug  # noqa: PLC0415
-        if slug := origin_slug(self.root):
-            return slug
-        raise Unsaid("no manifest names the repository's address on GitHub, and origin is not there")
-
-    @cached_property
-    def workflows(self) -> dict[str, dict[Any, Any]]:
-        return {path.name: yaml.safe_load(path.read_text(encoding="utf-8"))
-                for path in sorted((self.root / WORKFLOWS).glob("*.y*ml"))}
-
-    @cached_property
-    def ci(self) -> tuple[str, dict[str, Any], dict[str, Any]] | None:
-        """ci.yml's language, plan and inputs, or None where it runs no plan of pubrules'."""
-        languages = {entry: language for language, entry in ENTRY.items()}
-        for job in self.workflows.get(Path(CI).name, {}).get("jobs", {}).values():
-            entry = re.sub(r"@.*", "", job.get("uses", "")).rsplit("/", 1)[-1]
-            given = job.get("with") or {}
-            if entry in languages and "plan" in given:
-                return languages[entry], json.loads(given["plan"]), given
-        return None
-
-    def target(self, name: str) -> str:
-        """What a make target of the repository's own checks, as `make help` says it."""
-        for path in ("Makefile", "pubrules.mk"):
-            held = self.root / path
-            text = held.read_text(encoding="utf-8") if held.is_file() else ""
-            if found := re.search(rf"^{re.escape(name)}::?[^#\n]*?## (.+)$", text, re.M):
-                return f"{code('make ' + name)}: {found[1].strip().replace('|', chr(92) + '|')}"
-        return code(f"make {name}")
-
-
 def checked(repo: Repository, language: str, plan: dict[str, Any], given: dict[str, Any]) -> list[tuple[str, str]]:
     """(job, what it checks), a row each, in the order of the job table."""
     runs = {job for jobs in plan["on"].values() for job in jobs}
@@ -389,7 +306,7 @@ def ci_jobs(repo: Repository) -> list[str]:
         if called in ENTRY.values() and "plan" in (job.get("with") or {}):
             continue
         if name == "site" or (name in CI_JOBS and called == "release.yml"):
-            api = any(p.get("semver-checks") for p in repo.packages) and (job.get("with") or {}).get("semver-checks-version")
+            api = compares_api(repo, repo.packages)
             out.append("- " + CI_JOBS[name].replace("{checks}", listed([*RELEASE_CHECKS, *([API_CHECK] if api else [])])))
         elif job.get("name"):
             out.append(f"- `{name}` ({job['name']}) is this repository's own.")
@@ -498,45 +415,11 @@ def releases(repo: Repository) -> str:
                       if crates.get("crates_io") else "")
                    + (f" It also attaches programs built for {listed([f'`{t}`' for t in crates['binaries']])}, "
                       "with a build provenance attestation." if crates.get("binaries") else ""))
-    changelogs = list(dict.fromkeys(p.get("changelog") or "CHANGELOG.md" for p in repo.packages))
-    links = [f"[{c}](https://github.com/{repo.slug}/blob/main/{c})" for c in changelogs]
-    out.append(f"What each release's record holds is in {listed(links)}.")
+    changelogs = [f"[{c}](https://github.com/{repo.slug}/blob/main/{c})"
+                  for c in dict.fromkeys(changelog(p) for p in repo.packages)]
+    out.append("What each release's record holds is in "
+               + (listed(changelogs) if len(changelogs) <= NAMED else "the CHANGELOG.md beside each package's manifest") + ".")
     return "\n\n".join(out)
-
-
-# More programs than this are told of together.
-NAMED = 3
-
-
-@dataclass(frozen=True)
-class Crate:
-    """A published crate: its lints, and which ways of using it build it how."""
-
-    name: str
-    lints: dict[str, Any]
-    member: bool  # of a workspace, whose profiles aren't published with it
-    library: bool
-    program: bool
-
-
-def crates_here(repo: Repository) -> list[Crate]:
-    """Each published crate: those release.json releases, and those the crate standard holds
-    (conform.packages)."""
-    from .conform import lints  # noqa: PLC0415
-    found = []
-    members = repo.cargo.get("workspace", {}).get("members", [])
-    manifests = [repo.root / "Cargo.toml", *(p / "Cargo.toml" for m in members for p in sorted(repo.root.glob(m)))]
-    released = {(p.get("manifest") or {}).get("path") for p in repo.packages}
-    for path in dict.fromkeys(p for p in manifests if p.is_file()):
-        manifest = tomllib.loads(path.read_text(encoding="utf-8"))
-        package, names = manifest.get("package"), repo.config.get("published")
-        if package and (path.relative_to(repo.root).as_posix() in released or (
-                package["name"] in names if names is not None else package.get("publish") not in (False, []))):
-            source = path.parent / "src"
-            found.append(Crate(package["name"], lints(repo.root, path), path.parent != repo.root,
-                               "lib" in manifest or (source / "lib.rs").is_file(),
-                               "bin" in manifest or (source / "main.rs").is_file() or (source / "bin").is_dir()))
-    return found
 
 
 def overflow(repo: Repository, held: list[Crate]) -> str:
@@ -594,24 +477,32 @@ def marks(name: str) -> tuple[str, str]:
     return f"<!-- pubrules:begin {name} -->", f"<!-- pubrules:end {name} -->"
 
 
-def made(text: str, repo: Repository) -> str:
-    """The page with each section made again. Raises Unsaid with what is wrong, a line each."""
-    found = [(m[1], m[2], m) for m in MARK.finditer(text)]
+def unshown(text: str) -> str:
+    """The text with blanks for its code, each character where it was."""
+    return SHOWN.sub(lambda m: re.sub(r"[^\n]", " ", m[0]), text)
+
+
+def made(text: str, makers: dict[str, Callable[[], str]], *, whole: bool) -> str:
+    """The page with each section made again. A `whole` page has every section there is a maker
+    for, and another has those a person put there. Raises Unsaid with what is wrong, a line each."""
+    plain = unshown(text)
+    found = [(m[1], m[2], m) for m in MARK.finditer(plain)]
     opened, closed = found[::2], found[1::2]
     names = [name for _, name, _ in opened]
     # A comment that is almost one of these would otherwise be a section nobody makes again.
-    if len(found) != text.count("<!-- pubrules:") or len(found) % 2 or any(a[0] != "begin" or b[0] != "end" or a[1] != b[1]
-                             for a, b in zip(opened, closed, strict=True)):
+    if len(found) != plain.count("<!-- pubrules:") or len(found) % 2 or any(
+            a[0] != "begin" or b[0] != "end" or a[1] != b[1] for a, b in zip(opened, closed, strict=True)):
         raise Unsaid("its pubrules comments are not pairs of a begin and an end of one section, each alone on its line")
-    wanted = [name for name, section in SECTIONS.items() if section.applies(repo)]
     bad = [f"it has the section {n} {names.count(n)} times" for n in dict.fromkeys(names) if names.count(n) > 1]
-    bad += [f"pubrules makes no section {n} here; take its two comments out" for n in names if n not in wanted]
+    bad += [f"pubrules makes no section {n} here; take its two comments out" for n in names if n not in makers]
     bad += [f"it has no section {n}; put these two lines where it belongs: {' '.join(marks(n))}"
-            for n in wanted if n not in names]
+            for n in makers if whole and n not in names]
     sections = {}
-    for name in wanted:
+    for name, make in makers.items():
+        if not whole and name not in names:
+            continue
         try:
-            sections[name] = SECTIONS[name].make(repo)
+            sections[name] = make()
         except Unsaid as e:
             bad.append(f"section {name}: {e}")
     if bad:
@@ -623,23 +514,39 @@ def made(text: str, repo: Repository) -> str:
     return "".join(out) + text[at:]
 
 
-def run(root: Path, config: dict[str, Any], *, check: bool) -> tuple[list[str], bool]:
-    """Make, or with `check` compare, the page's sections: what to say, and whether it is wrong."""
-    path = root / PAGE
+def security_makers(repo: Repository) -> dict[str, Callable[[], str]]:
+    return {name: partial(section.make, repo) for name, section in SECTIONS.items() if section.applies(repo)}
+
+
+def page(path: Path, name: str, makers: Callable[[], dict[str, Callable[[], str]]], *, whole: bool,
+         check: bool) -> tuple[list[str], bool]:
+    """Make, or with `check` compare, one page's sections."""
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
-    if "<!-- pubrules:" not in text:
+    if "<!-- pubrules:" not in unshown(text):
         return [], False
     try:
-        want = made(text, Repository(root, config))
+        want = made(text, makers(), whole=whole)
     except Unsaid as e:
-        return [f"pubrules: {PAGE}: {line}" for line in str(e).splitlines()], True
+        return [f"pubrules: {name}: {line}" for line in str(e).splitlines()], True
     if want == text:
         return [], False
     if check:
-        return [f"pubrules: {PAGE}'s generated sections are out of date; run `pubrules sync`"], True
+        return [f"pubrules: {name}'s generated sections are out of date; run `pubrules sync`"], True
     # Through a symbolic link, never in its place.
     path.write_text(want, encoding="utf-8")
-    return [f"updated  {PAGE} (its generated sections)"], False
+    return [f"updated  {name} (its generated sections)"], False
+
+
+def run(root: Path, config: dict[str, Any], *, check: bool) -> tuple[list[str], bool]:
+    """Make, or with `check` compare, every page's sections: what to say, and whether one is wrong."""
+    repo = Repository(root, config)
+    lines, bad = page(root / PAGE, PAGE, lambda: security_makers(repo), whole=True, check=check)
+    for package in readmes.packages(repo):
+        path = package.dir / readmes.README
+        makers = {name: partial(make, package) for name, make in readmes.SECTIONS.items()}
+        more, wrong = page(path, path.relative_to(root).as_posix(), lambda m=makers: m, whole=False, check=check)
+        lines, bad = [*lines, *more], bad or wrong
+    return lines, bad
 
 
 def start(root: Path, config: dict[str, Any]) -> tuple[list[str], bool]:
@@ -658,7 +565,7 @@ def start(root: Path, config: dict[str, Any]) -> tuple[list[str], bool]:
         if section.applies(repo):
             parts += [f"## {section.title}", "\n".join(marks(key))]
     try:
-        text = made("\n\n".join(parts) + "\n", repo)
+        text = made("\n\n".join(parts) + "\n", security_makers(repo), whole=True)
     except Unsaid as e:
         return [f"pubrules: {PAGE}: {line}" for line in str(e).splitlines()], True
     path.write_text(text, encoding="utf-8")
@@ -671,7 +578,9 @@ def main(root: Path, config: dict[str, Any], args: Any) -> int:
     for line in lines:
         print(line, file=sys.stderr if line.startswith("pubrules:") else sys.stdout)
     if not lines:
-        print(f"{PAGE}'s generated sections are current" if MARK.search(
-            (root / PAGE).read_text(encoding="utf-8") if (root / PAGE).is_file() else "")
-              else f"{PAGE} has no generated section")
+        found = [p for p in (root / PAGE, *(r.dir / readmes.README for r in readmes.packages(Repository(root, config))))
+                 if p.is_file() and MARK.search(unshown(p.read_text(encoding="utf-8")))]
+        names = [p.relative_to(root).as_posix() for p in found]
+        print(f"the generated sections of {listed(names)} are current" if names
+              else f"neither {PAGE} nor a README has a generated section")
     return 1 if bad else 0
