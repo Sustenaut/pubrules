@@ -1358,7 +1358,7 @@ def body(pinned: list[str], updated: list[str], skipped: list[dict],
 def nightly(root: Path, pubrel: str, body_path: Path, result_path: Path | None = None) -> int:
     """The nightly's commits on the current branch, and the pull request's
     body. Prints the commits it made, in order: `pins` first when it made
-    that one, then any of `actions`, `crates`, `npm` and `python`, or nothing.
+    that one, then any of `actions`, `images`, `crates`, `npm` and `python`, or nothing.
     `result_path` gets what the run found as data, for a tool: the files no set
     of versions was found for."""
     import tempfile  # noqa: PLC0415
@@ -1378,6 +1378,12 @@ def nightly(root: Path, pubrel: str, body_path: Path, result_path: Path | None =
         others[heading] = actions(root)
         if commit(root, "Move GitHub Actions to their latest releases", others[heading]):
             made.append("actions")
+    if update["images"]:
+        from .images import run as images  # noqa: PLC0415
+        heading = "Tools in Dockerfiles and images built elsewhere"
+        others[heading] = images(root)
+        if commit(root, "Move pinned tools and images", others[heading]):
+            made.append("images")
     if update["rust"]:
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "crates.json"
