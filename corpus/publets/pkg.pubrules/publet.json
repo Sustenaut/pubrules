@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.87.2 is released as v0.87.2 from commit 8ada0a34dd8f22b0fc23a0209f28197e81e61a41.",
+      "content": "pubrules 0.88.0 is released as v0.88.0 from commit 92d5fa1788b3723e41d5b7400370997997526671.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.87.2",
+            "0.88.0",
             "pubrules --version",
-            "pubrules 0.87.2",
-            "v0.87.2",
-            "8ada0a34dd8f22b0fc23a0209f28197e81e61a41"
+            "pubrules 0.88.0",
+            "v0.88.0",
+            "92d5fa1788b3723e41d5b7400370997997526671"
           ]
         ]
       },
-      "scope": "the published release v0.87.2 of pubrules",
+      "scope": "the published release v0.88.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "8ada0a34dd8f22b0fc23a0209f28197e81e61a41"
+          "revision": "92d5fa1788b3723e41d5b7400370997997526671"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.87.2 was released on 2027-01-02 from commit 8ada0a34dd8f22b0fc23a0209f28197e81e61a41 with these changes.",
+      "content": "pubrules 0.88.0 was released on 2027-01-02 from commit 92d5fa1788b3723e41d5b7400370997997526671 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,25 +57,45 @@
         ],
         "rows": [
           [
+            "fixed",
+            "A package whose own program makes its built files, such as pubdep or pubbase, can be released. wheel.yml and job-tested.yml install the checkout after the lock, as `make venv` does. Before, they had no such program, or the released one from the lock"
+          ],
+          [
+            "fixed",
+            "A protect block may declare the environment `release-app` without reviewers. It holds the release app's key and approves nothing, and a repository that writes its own ci.yml has nowhere else to declare it"
+          ],
+          [
+            "changed",
+            "The release-wave and release-tier workflows call `pubfleet waves next` and `--output`, so the caller locks pubfleet 0.20.0 or newer in the same pull request as it moves this pin"
+          ],
+          [
             "added",
-            "From pubrel 0.13.0, ci.yml's release job asks an engine for the release app's token where the protect block names a `release_app`, and passes no key. `release.engine` in the ci block names another engine, or none; `release.app-environment` names an environment that holds the key for when the engine gives no token, and `pubrules protect` keeps it to main"
+            "`pubrules pages` and `pubrules sync` make the sections of SECURITY.md that say how to report a vulnerability, what CI checks on which events, how a release is signed and published, and what the Rust code forbids, each between `<!-- pubrules:begin NAME -->` and `<!-- pubrules:end NAME -->`. `sync --check` fails where one is out of date. A page with none of these comments is left alone, and `pubrules pages --start` writes one where there is none"
+          ],
+          [
+            "fixed",
+            "`pubrules new` starts a SECURITY.md that says on which events each check runs. It said that fuzzing, the 32-bit and big-endian tests and the oldest Rust version are checked on every pull request, which the CI it writes does not do"
+          ],
+          [
+            "added",
+            "`pubrules pages` and `pubrules sync` also make sections of a README: how to install the package, the oldest language version it runs on, what its versions mean, where to report a vulnerability, and its licence. A README has only the sections whose comments a person put in it, and one with none is left alone"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.87.2 of pubrules",
+      "scope": "the published release v0.88.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "8ada0a34dd8f22b0fc23a0209f28197e81e61a41"
+          "revision": "92d5fa1788b3723e41d5b7400370997997526671"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrules 0.87.2 passed these security checks before release on 2027-01-02.",
+      "content": "pubrules 0.88.0 passed these security checks before release on 2027-01-02.",
       "data": {
         "columns": [
           {
@@ -100,7 +120,7 @@
             "built files",
             ".venv/bin/pubrules derived --sums",
             "",
-            "src/pubrules/cublets.json sha256:f99123de87195993c1e598526f6932a21a86ec2680066c4ca90e8c5355de586f, src/pubrules/standard.json sha256:a58302dca144cd103cc925451fae12e9d2a20e8c29fd02c304106b51c54f8c03"
+            "src/pubrules/cublets.json sha256:3522c8bb19108ea19794ef974cba0cd076f4fbac5fb4f316b4f5f1cddfc40eaa, src/pubrules/standard.json sha256:a58302dca144cd103cc925451fae12e9d2a20e8c29fd02c304106b51c54f8c03"
           ],
           [
             "approval",
@@ -114,39 +134,39 @@
             "approval",
             "",
             "",
-            "https://github.com/Sustenaut/pubrules/actions/runs/53300395969"
+            "https://github.com/Sustenaut/release-controlplane/actions/runs/53321710934"
           ],
           [
             "approval",
             "approved_plan",
             "",
             "",
-            "2a3102d835c3a1fee7422e3ba2060ef25c21fd76f511d2b8e3ac9cb0da709691"
+            "939664b113e8d784f5606df116674477ce6dabdeba42ddb94ff9b5d0de1b2499"
           ],
           [
             "approval",
             "approved_sha",
             "",
             "",
-            "8ada0a34dd8f22b0fc23a0209f28197e81e61a41"
+            "92d5fa1788b3723e41d5b7400370997997526671"
           ],
           [
             "approval",
             "cut_sha",
             "",
             "",
-            "8ada0a34dd8f22b0fc23a0209f28197e81e61a41"
+            "92d5fa1788b3723e41d5b7400370997997526671"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.87.2 of pubrules",
+      "scope": "the published release v0.88.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "8ada0a34dd8f22b0fc23a0209f28197e81e61a41"
+          "revision": "92d5fa1788b3723e41d5b7400370997997526671"
         }
       ]
     }

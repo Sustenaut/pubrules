@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "`pubrules pages` and `pubrules sync` make the sections of SECURITY.md that say how to report a vulnerability, what CI checks on which events, how a release is signed and published, and what the Rust code forbids, each between `<!-- pubrules:begin NAME -->` and `<!-- pubrules:end NAME -->`. `sync --check` fails where one is out of date. A page with none of these comments is left alone, and `pubrules pages --start` writes one where there is none"
-}
