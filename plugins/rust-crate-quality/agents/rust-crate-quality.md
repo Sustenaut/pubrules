@@ -91,7 +91,7 @@ auditor: rust-crate-quality
 ---
 ```
 
-If `pubrules audit prepare` has already written that file, start from it:
+If `pubrules audit-prepare` has already written that file, start from it:
 keep its machine findings, judge each rule it marks `[needs review]` or
 `[machine-drafted ...]`, and write your verdict in that rule's block in
 place of the mark, keeping the block's `<!-- rule ... -->` lines. Move what
@@ -100,7 +100,7 @@ and count `blocking` again. Leave the rules under "Carried from VERSION"
 and the scopes block at the end as they are: the next release carries a
 verdict from them while nothing it depends on changes. If you change the
 package after `prepare` ran, judge what the change touches, then run
-`pubrules audit prepare --package NAME --rescope`.
+`pubrules audit-prepare --package NAME --rescope`.
 
 `pubrules audit --check` reads that header when the release is cut. It refuses
 a report on another version, against another version of the standard, or

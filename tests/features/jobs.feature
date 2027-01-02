@@ -135,7 +135,7 @@ Feature: The jobs a person can start for a repository
   Scenario Outline: A jobs block that is wrong is refused
     Given its jobs block is '<block>'
     When I call pubrules with "jobs"
-    Then the exit code is 1
+    Then the exit code is 78
     And stderr mentions "<says>"
 
     Examples:
@@ -167,7 +167,7 @@ Feature: The jobs a person can start for a repository
     Given its workflow "ingest.yml" starts on 'push'
     And its jobs block's "ingest" asks for nothing
     When I call pubrules with "sync --check"
-    Then the exit code is 1
+    Then the exit code is 78
     And stderr mentions "the jobs block's ingest: .github/workflows/ingest.yml is not there, or a person can't start it with those inputs"
     Given its workflow "ingest.yml" starts on 'workflow_dispatch'
     When I call pubrules with "sync"
@@ -177,5 +177,5 @@ Feature: The jobs a person can start for a repository
     Given its workflow "ingest.yml" takes a stage as free text
     And its jobs block's "ingest" asks for the stage
     When I call pubrules with "sync --check"
-    Then the exit code is 1
+    Then the exit code is 78
     And stderr mentions "a person can't start it with those inputs"

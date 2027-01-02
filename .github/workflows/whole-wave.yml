@@ -113,7 +113,7 @@ jobs:
           "$RUNNER_TEMP/pubrules/bin/pip" install --quiet --no-deps ./.pubrules-src
       - name: the engine takes the approval
         run: |
-          "$RUNNER_TEMP/pubrules/bin/pubrules" label-release whole-approve \
+          "$RUNNER_TEMP/pubrules/bin/pubrules" label-release whole-approve --yes \
             --wave "$WAVE" --sha256 "$SHA256" --engine "$ENGINE" --minutes 20
         env:
           WAVE: ${{ inputs.wave }}

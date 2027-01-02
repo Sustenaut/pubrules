@@ -70,10 +70,10 @@ Feature: pubrules cache keeps what a build fetched or made, by the repository's 
 
   Scenario: A command that fails, or does not write its output, keeps nothing
     When I run pubrules "cache" "run" "packs" "--unit" "north" "--output" "out/north.pack" "--" "false"
-    Then the exit code is 2
+    Then the exit code is 1
     And stderr mentions "the command for packs failed (exit 1); nothing kept"
     When I run pubrules "cache" "run" "packs" "--unit" "north" "--output" "out/north.pack" "--" "true"
-    Then the exit code is 2
+    Then the exit code is 1
     And stderr mentions "did not write"
 
   Scenario: A made-per-unit entry needs --unit
@@ -105,6 +105,14 @@ Feature: pubrules cache keeps what a build fetched or made, by the repository's 
     And it prints "(refresh: not restored)"
     And it prints "packs: path=.packcache key=pubrules-cache-packs-"
 
+  Scenario: actions/cache runs its module where nothing is installed
+    Given the cache entry "data" keeps "data" with refresh "week"
+    When I run the cache module's "plan" in a Python with no packages
+    Then it succeeds
+    And it prints "data: path=data key=pubrules-cache-data-"
+    When I run the cache module's "prune" in a Python with no packages
+    Then it succeeds
+
   @rule:cache.sound-block
   Rule: A cache block or run that cannot work is refused, naming what is wrong
 
@@ -117,13 +125,13 @@ Feature: pubrules cache keeps what a build fetched or made, by the repository's 
   Scenario: An entry with neither refresh nor inputs is refused
     Given the cache entry "loose" keeps "loose" with no refresh or inputs
     When I run pubrules "cache" "plan"
-    Then the exit code is 2
+    Then the exit code is 78
     And stderr mentions "cache entry loose needs refresh or inputs (or both)"
 
   Scenario Outline: A cache block that does not fit is refused, naming what is wrong
     Given the cache block is <block>
     When I run pubrules "cache" "plan"
-    Then the exit code is 2
+    Then the exit code is 78
     And stderr mentions "<reason>"
 
     Examples:

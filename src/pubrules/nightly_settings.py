@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-import sys
+
+from .stopped import Settings
 
 # The languages pubrules' settings name, each by the ecosystem pubrules works
 # with: crates, npm packages, and the hash-locked Python requirements.
@@ -35,15 +36,15 @@ def by_language(name: str, given: object, defaults: dict[str, bool]) -> dict[str
     if isinstance(given, bool):
         return dict(defaults) if given else dict.fromkeys(defaults, False)
     if not isinstance(given, dict):
-        sys.exit(f"pubrules: pubrules.json's {name} must be an object, such as "
-                 '{"rust": true, "python": false}, or true or false for every language')
+        raise Settings(f"pubrules: pubrules.json's {name} must be an object, such as "
+                       '{"rust": true, "python": false}, or true or false for every language')
     unknown = sorted(set(given) - set(defaults))
     if unknown:
-        sys.exit(f"pubrules: pubrules.json's {name} has no language {', '.join(unknown)}; "
-                 f"it takes {', '.join(defaults)}")
+        raise Settings(f"pubrules: pubrules.json's {name} has no language {', '.join(unknown)}; "
+                       f"it takes {', '.join(defaults)}")
     for key, value in given.items():
         if not isinstance(value, bool):
-            sys.exit(f"pubrules: pubrules.json's {name}.{key} must be true or false, not {value!r}")
+            raise Settings(f"pubrules: pubrules.json's {name}.{key} must be true or false, not {value!r}")
     return {**defaults, **given}
 
 
@@ -53,25 +54,25 @@ def named_crates(config: dict) -> tuple[str, ...] | None:
     from .ci import CRATE  # noqa: PLC0415
     block = config.get("nightly", {})
     if not isinstance(block, dict):
-        sys.exit('pubrules: pubrules.json\'s nightly must be an object, such as '
-                 '{"pins": {"crates": ["some-crate"]}}')
+        raise Settings('pubrules: pubrules.json\'s nightly must be an object, such as '
+                       '{"pins": {"crates": ["some-crate"]}}')
     unknown = sorted(set(block) - {"pins"})
     if unknown:
-        sys.exit(f"pubrules: pubrules.json's nightly has no setting {', '.join(unknown)}; "
-                 "it takes pins")
+        raise Settings(f"pubrules: pubrules.json's nightly has no setting {', '.join(unknown)}; "
+                       "it takes pins")
     pinned = block.get("pins", {})
     if not isinstance(pinned, dict):
-        sys.exit('pubrules: pubrules.json\'s nightly.pins must be an object, such as '
-                 '{"crates": ["some-crate"]}')
+        raise Settings('pubrules: pubrules.json\'s nightly.pins must be an object, such as '
+                       '{"crates": ["some-crate"]}')
     unknown = sorted(set(pinned) - {"crates"})
     if unknown:
-        sys.exit(f"pubrules: pubrules.json's nightly.pins has no setting {', '.join(unknown)}; "
-                 "it takes crates")
+        raise Settings(f"pubrules: pubrules.json's nightly.pins has no setting {', '.join(unknown)}; "
+                       "it takes crates")
     if "crates" not in pinned:
         return None
     names = pinned["crates"]
     if not isinstance(names, list) or not all(isinstance(n, str) and CRATE.fullmatch(n)
                                               for n in names):
-        sys.exit("pubrules: pubrules.json's nightly.pins.crates must list crate names, "
-                 f"not {names!r}")
+        raise Settings("pubrules: pubrules.json's nightly.pins.crates must list crate names, "
+                       f"not {names!r}")
     return tuple(names)

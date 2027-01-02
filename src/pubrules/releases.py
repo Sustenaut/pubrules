@@ -35,7 +35,6 @@ import functools
 import json
 import os
 import re
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -43,6 +42,7 @@ from integrations.calls import Caller, Unavailable
 from integrations.clients.gh import GhRefused, gh_api
 
 from .refs import COMMIT, OWNER
+from .stopped import Bad, NoAnswer
 
 # The variable naming the release-state file, and the block it is read from.
 STATE = "PUBRULES_RELEASES"
@@ -64,7 +64,7 @@ def _entry(block: str, name: str) -> tuple[str | None, Any]:
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
-        sys.exit(f"pubrules: {STATE} names {path}, which cannot be read as JSON: {e}")
+        raise Bad(f"pubrules: {STATE} names {path}, which cannot be read as JSON: {e}")
     found = data.get(block) if isinstance(data, dict) else None
     return path, found.get(name) if isinstance(found, dict) else None
 
@@ -76,7 +76,7 @@ def stated_latest(slug: str) -> tuple[str | None, str | None]:
         return None, None
     if (not isinstance(entry, dict) or not RELEASE.fullmatch(str(entry.get("version")))
             or not COMMIT.fullmatch(str(entry.get("commit")))):
-        sys.exit(f'pubrules: {path}\'s {LATEST}.{slug} must be {{"version": "1.2.3", "commit": "..."}}, the whole commit')
+        raise Bad(f'pubrules: {path}\'s {LATEST}.{slug} must be {{"version": "1.2.3", "commit": "..."}}, the whole commit')
     return f"v{RELEASE.fullmatch(entry['version'])['version']}", entry["commit"]
 
 
@@ -91,8 +91,8 @@ def stated(name: str) -> dict[str, str] | None:
             or not RELEASE.fullmatch(entry["version"])
             or not isinstance(entry.get("sha256", ""), str)
             or not isinstance(entry.get("wheel", ""), str)):
-        sys.exit(f'pubrules: {path}\'s {BLOCK}.{name} must be a version, such as "1.2.3", '
-                 f'or {{"version": "1.2.3", "sha256": "...", "wheel": "..."}}')
+        raise Bad(f'pubrules: {path}\'s {BLOCK}.{name} must be a version, such as "1.2.3", '
+                  f'or {{"version": "1.2.3", "sha256": "...", "wheel": "..."}}')
     return {**entry, "version": RELEASE.fullmatch(entry["version"])["version"]}
 
 
@@ -104,8 +104,8 @@ def version(name: str, owner: str = OWNER) -> str:
     tag = latest_release(f"{owner}/{name}")
     m = RELEASE.fullmatch(tag or "")
     if not m:
-        sys.exit(f"pubrules: no release of {name} to pin: neither {STATE}'s {BLOCK} block nor "
-                 f"{owner}/{name}'s latest GitHub release names one")
+        raise NoAnswer(f"pubrules: no release of {name} to pin: neither {STATE}'s {BLOCK} block nor "
+                       f"{owner}/{name}'s latest GitHub release names one")
     return m["version"]
 
 

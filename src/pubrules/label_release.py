@@ -49,12 +49,10 @@ on the pull request, and the job summary. Nothing printed holds an email.
 
 from __future__ import annotations
 
-import argparse
 import base64
 import json
 import os
 import re
-import sys
 import tempfile
 import urllib.parse
 from collections.abc import Callable
@@ -66,7 +64,6 @@ from .engine_calls import call, took  # noqa: F401 - the stages' calls; tests re
 from .paths import confined
 from .release_cut import CutFailed, Run, cut
 from .service_needs import (
-    ENGINE,
     EVERY,
     Http,
     Refused,
@@ -259,69 +256,10 @@ def _read_json(path: str, what: str) -> Any:
         return None
 
 
-def main(argv: list[str], env: dict[str, str] | None = None,
-         http: Http | None = None, run: Run | None = None, lookup: Callable[[str], int] | None = None,
-         read: Callable[[str], str | None] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="pubrules label-release", description=__doc__.split("\n")[0])
-    stages = parser.add_subparsers(dest="stage", required=True)
-    one = stages.add_parser("label", help="the merged pull request's release label")
-    one.add_argument("--pulls", required=True, help="GitHub's pull requests of the commit, as JSON")
-    one.add_argument("--sha", default="", help="the merge commit (GITHUB_SHA)")
-    one.add_argument("--release-json", default="release.json")
-    two = stages.add_parser("plan", help="what `pubrel ready --json` said")
-    two.add_argument("--ready", required=True)
-    two.add_argument("--package", required=True)
-    two.add_argument("--pubrel", default="", help="the pubrel that printed it, as `pubrel --version` says")
-    three = stages.add_parser("ask", help="ask the engine to cut the approved release, and wait")
-    three.add_argument("--package", required=True)
-    three.add_argument("--plan", required=True, help="the plan's SHA-256 the check job printed")
-    three.add_argument("--engine", default=ENGINE)
-    three.add_argument("--minutes", type=float, default=60.0)
-    three.add_argument("--hand-off", default="", help="write a cut the engine hands this run here, and stop")
-    four = stages.add_parser("bundle", help="hand the engine the cut this run made")
-    four.add_argument("--package", required=True)
-    four.add_argument("--release", required=True, help="the release's id, the ask step's output")
-    four.add_argument("--cut", required=True, help="the file the ask step wrote with --hand-off")
-    four.add_argument("--ready", required=True, help="what `pubrel ready --json` printed")
-    four.add_argument("--bundle", required=True, help="the git bundle of the release commit")
-    four.add_argument("--engine", default=ENGINE)
-    five = stages.add_parser("cut", help="cut the release the engine handed this run, on this runner")
-    five.add_argument("--package", required=True, action="append", help="a package to cut; repeat for several")
-    five.add_argument("--plan", required=True, help="the approved plan's SHA-256")
-    five.add_argument("--release", required=True, help="the release's id, the ask step's output")
-    five.add_argument("--cut", required=True, help="the file the ask step wrote with --hand-off")
-    five.add_argument("--approval", required=True, help="the approving run's address")
-    five.add_argument("--approved-sha", required=True, help="the approved commit")
-    five.add_argument("--ready", required=True, help="write what `pubrel ready --json` prints here")
-    five.add_argument("--bundle", required=True, help="write the git bundle of the release commit here")
-    five.add_argument("--engine", default=ENGINE)
-    six = stages.add_parser("wave-plan", help="post the next wave to the engine (release-wave.yml)")
-    six.add_argument("--wave", required=True, help="the wave `pubfleet waves next` wrote")
-    seven = stages.add_parser("wave-approve", help="post the approved wave's SHA-256 (release-wave.yml)")
-    seven.add_argument("--wave", required=True, help="the wave's id, the plan job's output")
-    seven.add_argument("--sha256", required=True, help="the wave's SHA-256, the plan job's output")
-    eight = stages.add_parser("wave-take", help="take a release's cut, once, in a cut leg (release-wave.yml)")
-    eight.add_argument("--release", required=True, help="the release's id, from the approve job's legs")
-    eight.add_argument("--hand-off", required=True, help="write the cut here")
-    nine = stages.add_parser("wave-done", help="wait for the wave's tags and registries, and post them")
-    nine.add_argument("--wave", required=True, help="the wave's id, the plan job's output")
-    ten = stages.add_parser("whole-list", help="show the list one approval releases (whole-wave.yml)")
-    eleven = stages.add_parser("whole-approve", help="post the approved list's SHA-256 (whole-wave.yml)")
-    for each in (ten, eleven):
-        each.add_argument("--sha256", required=True, help="the list's SHA-256, the run's input")
-    twelve = stages.add_parser("tier-look", help="what is left of the wave, for its next tier (release-tier.yml)")
-    thirteen = stages.add_parser("tier-plan", help="open the wave's next tier (release-tier.yml)")
-    thirteen.add_argument("--tier", required=True, type=int, help="its number, the look job's output")
-    thirteen.add_argument("--found", required=True, help="the tier `pubfleet waves next --wave` wrote")
-    whole = (ten, eleven, twelve, thirteen)
-    for each in whole:
-        each.add_argument("--wave", required=True, help="the whole wave's id, the run's input")
-    for each in (six, seven, eight, nine, *whole):
-        each.add_argument("--engine", default=ENGINE)
-        each.add_argument("--minutes", type=float, default=30.0)
-    for each in (one, two, three, four, five, six, seven, eight, nine, *whole):
-        each.add_argument("--comment", default="", help="write the pull request's comment here")
-    args = parser.parse_args(argv)
+def run_stage(stage: str, args: Any, env: dict[str, str] | None = None,
+              http: Http | None = None, run: Run | None = None, lookup: Callable[[str], int] | None = None,
+              read: Callable[[str], str | None] | None = None) -> int:
+    """One step of the release workflows, by its name after `label-release`, with the options cli.py declares."""
     env = dict(os.environ) if env is None else env
 
     def appender(path: str | None) -> Callable[[str], None]:
@@ -332,16 +270,16 @@ def main(argv: list[str], env: dict[str, str] | None = None,
         return write
     summary, output = appender(env.get("GITHUB_STEP_SUMMARY")), appender(env.get("GITHUB_OUTPUT"))
 
-    if args.stage == "label":
+    if stage == "label":
         release_json = _read_json(args.release_json, "the --release-json file")
         if not isinstance(release_json, dict):
             print(f"label-release: no {args.release_json} to read the packages from")
             return 1
         code, outputs, comment = label(_read_json(args.pulls, "the --pulls file"), args.sha or env.get("GITHUB_SHA", ""), release_json)
-    elif args.stage == "plan":
+    elif stage == "plan":
         code, outputs, comment = plan(_read_json(args.ready, "the --ready file"), args.package,
                                       env.get("GITHUB_REPOSITORY_OWNER", ""), args.pubrel)
-    elif args.stage == "cut":
+    elif stage == "cut":
         handed = _read_json(args.cut, "the --cut file")
         try:
             if not isinstance(handed, dict):
@@ -357,32 +295,32 @@ def main(argv: list[str], env: dict[str, str] | None = None,
             code = 1
             comment = f"{TOP} of {clean(', '.join(args.package))}: not cut\n\nThe cut on this runner stopped: {e}.\n"
         outputs = {}
-    elif args.stage.startswith(("wave-", "whole-", "tier-")):
+    elif stage.startswith(("wave-", "whole-", "tier-")):
         from . import release_wave, whole_wave  # noqa: PLC0415
         if http is None:  # pragma: no cover - the network
             http = Http(send=send, token=actions_token(env))
         http.output = lambda name, value: output(f"{name}={value}")
         outputs = {}
-        if args.stage == "wave-plan":
+        if stage == "wave-plan":
             code, outputs, comment = release_wave.plan(http, args.engine, _read_json(args.wave, "the --wave file"),
                                                        args.minutes)
-        elif args.stage == "wave-approve":
+        elif stage == "wave-approve":
             code, outputs, comment = release_wave.approve(http, args.engine, args.wave, args.sha256, args.minutes)
-        elif args.stage in ("whole-list", "whole-approve"):
-            stage = whole_wave.listing if args.stage == "whole-list" else whole_wave.approve
+        elif stage in ("whole-list", "whole-approve"):
+            stage = whole_wave.listing if stage == "whole-list" else whole_wave.approve
             code, outputs, comment = stage(http, args.engine, args.wave, args.sha256, args.minutes)
-        elif args.stage == "tier-look":
+        elif stage == "tier-look":
             code, outputs, comment = whole_wave.look(http, args.engine, args.wave, args.minutes)
-        elif args.stage == "tier-plan":
+        elif stage == "tier-plan":
             code, outputs, comment = whole_wave.plan(http, args.engine, args.wave, args.tier,
                                                      _read_json(args.found, "the --found file"), args.minutes)
-        elif args.stage == "wave-take":
+        elif stage == "wave-take":
             code, comment = release_wave.take(http, args.engine, args.release, args.hand_off, args.minutes)
         else:
             code, comment = release_wave.done(http, lookup or release_wave.github_lookup(env), args.engine,
                                               args.wave, args.minutes,
                                               read or release_wave.github_read(env))
-    elif args.stage == "bundle":
+    elif stage == "bundle":
         if http is None:  # pragma: no cover - the network: the engine checks, pushes and opens before it answers
             http = Http(send=lambda *call: send(*call, timeout=BUNDLE_SECONDS), token=lambda _audience: "")
         data = confined(args.bundle, "the --bundle file")
@@ -404,6 +342,3 @@ def main(argv: list[str], env: dict[str, str] | None = None,
             confined(args.comment, "the --comment file").write_text(comment, encoding="utf-8")
     return code
 
-
-if __name__ == "__main__":  # pragma: no cover
-    sys.exit(main(sys.argv[1:]))

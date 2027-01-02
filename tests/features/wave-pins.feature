@@ -3,7 +3,7 @@ Feature: Between two tiers of a release wave, a repository moves to what the wav
   between its tiers. So `pubrules wave-pins` moves only the packages it is
   given, to exactly the versions it is given. Every other version a lock has
   stays, unless a new version of ours needs another one. Where that can't be
-  done it exits 3, commits nothing, and the repository goes on as it is.
+  done it exits 1, commits nothing, and the repository goes on as it is.
   The time in these scenarios is noon of 2026-12-27.
 
   Background:
@@ -98,7 +98,7 @@ Feature: Between two tiers of a release wave, a repository moves to what the wav
     And PyPI also has "pubtestrules" 0.9.2 of "2026-12-27", which needs "helper>=2"
     And the requirements "pubtestrules==0.9.1, helper", locked as "pubtestrules==0.9.1, helper==1.0"
     When the wave released "o/pubtest" 0.9.2, whose wheel is "pubtestrules", and the pins move
-    Then the exit code is 3
+    Then the exit code is 1
     And stderr mentions "no set of versions was found"
     And nothing was committed
 
@@ -117,7 +117,7 @@ Feature: Between two tiers of a release wave, a repository moves to what the wav
     And the requirements "pubtestrules==0.9.1, pubint==0.30.0", locked as "pubtestrules==0.9.1, pubint==0.30.0"
     And the package index lists "pubtestrules" 0.9.2 only after 3 pauses
     When the wave released "o/pubtest" 0.9.2 as "pubtestrules" and "o/integrations" 0.31.0 as "pubint", and the pins move
-    Then the exit code is 3
+    Then the exit code is 1
     And stderr mentions "pip did not find pubint 0.31.0 within 8 minutes"
     And it paused 4 times
 
@@ -126,7 +126,7 @@ Feature: Between two tiers of a release wave, a repository moves to what the wav
     And the requirements "pubtestrules==0.9.1", locked as "pubtestrules==0.9.1"
     And the package index lists "pubtestrules" 0.9.2 only after 100 pauses
     When the wave released "o/pubtest" 0.9.2, whose wheel is "pubtestrules", and the pins move
-    Then the exit code is 3
+    Then the exit code is 1
     And stderr mentions "pip did not find pubtestrules 0.9.2 within 8 minutes: No matching distribution found for pubtestrules==0.9.2"
     And nothing was committed
 
@@ -162,7 +162,7 @@ Feature: Between two tiers of a release wave, a repository moves to what the wav
     And PyPI also has "pubtestrules" 0.9.2 of "2026-12-27", which needs "pubbase>=0.3"
     And the requirements "pubtestrules==0.9.1, pubbase", locked as "pubtestrules==0.9.1, pubbase==0.2.0"
     When the wave released "o/pubtest" 0.9.2, whose wheel is "pubtestrules", and the pins move
-    Then the exit code is 3
+    Then the exit code is 1
     And stderr mentions "pubbase would move from 0.2.0 to 0.3.0, and this wave did not release it"
     And nothing was committed
 
@@ -171,7 +171,7 @@ Feature: Between two tiers of a release wave, a repository moves to what the wav
     And the requirements "pubtestrules==0.9.1", locked as "pubtestrules==0.9.1"
     And "other.lock" takes "<package>" 0.29.3 from "<repository>", and the pins' move takes it to 0.30.0
     When the wave released "o/pubtest" 0.9.2, whose wheel is "pubtestrules", and the pins move
-    Then the exit code is 3
+    Then the exit code is 1
     And stderr mentions "<package> would move from 0.29.3 to 0.30.0, and this wave did not release it"
 
     Examples:
@@ -198,14 +198,14 @@ Feature: Between two tiers of a release wave, a repository moves to what the wav
     Given PyPI has "pubtestrules" 0.9.1 of "2026-11-01" and 0.9.2 of "2026-12-27"
     And the requirements "pubtestrules==0.9.1", locked by a "uv pip compile", and no uv installed
     When the wave released "o/pubtest" 0.9.2, whose wheel is "pubtestrules", and the pins move
-    Then the exit code is 3
+    Then the exit code is 1
     And stderr mentions "can't be compiled again: no uv installed"
     And nothing was committed
 
   Scenario: A wheel with no sha256 would leave its pin behind
     Given a requirement of "somelib" 0.1.0 from the release of "o/somelib"
     When the wave released "o/somelib" 0.2.0, whose wheel is "somelib", without a sha256, and the pins move
-    Then the exit code is 3
+    Then the exit code is 1
     And stderr mentions "no sha256 to be had of somelib-0.2.0-py3-none-any.whl"
 
   Scenario: Two locks that move one package to different versions are both seen
@@ -215,20 +215,20 @@ Feature: Between two tiers of a release wave, a repository moves to what the wav
   Scenario: A workflow already at a newer version is not moved back
     Given a workflow that uses "o/somelib" and "o/other" at v0.3.0
     When the wave released "o/somelib" 0.2.0, whose wheel is "somelib", and the pins move
-    Then the exit code is 3
+    Then the exit code is 1
     And stderr mentions "0.3.0 -> 0.2.0 would go backwards"
     And nothing was committed
 
   Scenario: A release GitHub says nothing of could be left behind unseen, so nothing moves
     Given a workflow that uses "o/somelib" and "o/other" at v0.1.0
     When the wave released "o/somelib" 0.2.0, which GitHub can't read, and the pins move
-    Then the exit code is 3
+    Then the exit code is 1
     And stderr mentions "GitHub does not say what release v0.2.0 of o/somelib carries"
 
   Scenario Outline: Another pubrules than this one would write its own files: <case>
     Given a lock that pins pubrules <runs>
     When the wave released "<slug>" <version>, whose wheel is "<wheel>", and the pins move
-    Then the exit code is 3
+    Then the exit code is 1
     And stderr mentions "<why>"
 
     Examples:
@@ -238,7 +238,7 @@ Feature: Between two tiers of a release wave, a repository moves to what the wav
 
   Scenario Outline: Versions that can't be read move nothing: <text>
     When the pins move to the versions '<text>'
-    Then the exit code is 3
+    Then the exit code is 1
     And stderr mentions "<why>"
 
     Examples:

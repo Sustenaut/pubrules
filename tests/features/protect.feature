@@ -47,30 +47,30 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
     Given the working directory is a clone of "o/site" whose pubrules.json requires "ci / passed"
     And its pubrules.json's protect block is {"checks": ["ci / passed"], "release_app": 5925482}
     And GitHub has no ruleset in "o/site"
-    When I run pubrules "protect"
+    When I run pubrules "protect" "--yes"
     Then it succeeds
     And GitHub was sent a tag ruleset only app 5925482 may bypass
 
   Scenario: --release-app names the release app for the repositories --require protects
     Given GitHub has no ruleset in "o/foo"
-    When I run pubrules "protect" "--require" "ci / passed" "--release-app" "5925482" "o/foo"
+    When I run pubrules "protect" "--yes" "--require" "ci / passed" "--release-app" "5925482" "o/foo"
     Then it succeeds
     And GitHub was sent a tag ruleset only app 5925482 may bypass
 
   Scenario: --require keeping release tags without --release-app is refused before GitHub is asked
-    When I run pubrules "protect" "--require" "ci / passed" "o/foo"
+    When I run pubrules "protect" "--yes" "--require" "ci / passed" "o/foo"
     Then it fails
     And stderr mentions "name the release app with --release-app ID, or leave the tag ruleset out with --no-tags"
     And GitHub was sent nothing
 
   Scenario: --release-app without --require is refused, since a pubrules.json names its own
-    When I run pubrules "protect" "--release-app" "5925482" "o/foo"
+    When I run pubrules "protect" "--yes" "--release-app" "5925482" "o/foo"
     Then it fails
     And stderr mentions "--release-app goes with --require"
 
   Scenario: A repository's block on GitHub keeping tags without a release app is reported, and nothing sent
     Given "o/site"'s pubrules.json on GitHub is "{"protect": {"checks": ["build"]}}"
-    When I run pubrules "protect" "o/site"
+    When I run pubrules "protect" "--yes" "o/site"
     Then it fails
     And it prints "no "release_app" is named"
     And GitHub was sent nothing
@@ -94,7 +94,7 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
   Scenario: protect creates the ruleset where there is none
     Given "o/foo"'s pubrules.json on GitHub requires "ci / passed, release / release"
     And GitHub has no ruleset in "o/foo"
-    When I run pubrules "protect" "o/foo"
+    When I run pubrules "protect" "--yes" "o/foo"
     Then it succeeds
     And it prints "o/foo: created "main changes by pull request, after CI""
     And it prints "o/foo: created "release tags only from CI""
@@ -104,8 +104,8 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
   Scenario: protect a second time changes nothing, against GitHub's own defaults too
     Given "o/foo"'s pubrules.json on GitHub requires "ci / passed, release / release"
     And GitHub has no ruleset in "o/foo"
-    When I run pubrules "protect" "o/foo"
-    And I run pubrules "protect" "o/foo" again
+    When I run pubrules "protect" "--yes" "o/foo"
+    And I run pubrules "protect" "--yes" "o/foo" again
     Then it succeeds
     And it prints "o/foo: "main changes by pull request, after CI" up to date"
     And it prints "o/foo: "release tags only from CI" up to date"
@@ -125,7 +125,7 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
   Scenario: protect updates the ruleset already on main, and renames it
     Given "o/foo"'s pubrules.json on GitHub requires "ci / passed"
     And GitHub has the ruleset "main" in "o/foo" requiring "test"
-    When I run pubrules "protect" "o/foo"
+    When I run pubrules "protect" "--yes" "o/foo"
     Then it succeeds
     And it prints "o/foo: updated "main""
     And GitHub was sent the ruleset for "o/foo" requiring "ci / passed", replacing "main"
@@ -152,7 +152,7 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
 
   Scenario: A repository carrying no protect block is not protected
     Given GitHub has no ruleset in "o/bar"
-    When I run pubrules "protect" "o/bar"
+    When I run pubrules "protect" "--yes" "o/bar"
     Then it fails
     And it prints "o/bar: no pubrules.json on its default branch"
     And GitHub was sent nothing
@@ -160,7 +160,7 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
   Scenario: The named repositories' own pubrules.json are read
     Given "o/site"'s pubrules.json on GitHub requires "ci / passed, build"
     And GitHub has no ruleset in "o/site"
-    When I run pubrules "protect" "o/site"
+    When I run pubrules "protect" "--yes" "o/site"
     Then it succeeds
     And GitHub was sent the ruleset for "o/site" requiring "ci / passed, build"
     And GitHub was sent the tag ruleset for "o/site"
@@ -168,7 +168,7 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
   Scenario: Inside a repository, with nothing named, protect reads ./pubrules.json
     Given the working directory is a clone of "o/site" whose pubrules.json requires "ci / passed", without tags
     And GitHub has no ruleset in "o/site"
-    When I run pubrules "protect"
+    When I run pubrules "protect" "--yes"
     Then it succeeds
     And it prints "o/site: created "main changes by pull request, after CI""
     And GitHub was sent no tag ruleset
@@ -176,19 +176,19 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
   Scenario: A pubrules.json without a protect block says what to add
     Given the working directory is a clone of "o/site" whose pubrules.json requires "ci / passed"
     And its pubrules.json has no protect block
-    When I run pubrules "protect"
+    When I run pubrules "protect" "--yes"
     Then it fails
     And stderr mentions "./pubrules.json has no protect block"
 
   Scenario: protect says who may change a ruleset when GitHub refuses
     Given "o/foo"'s pubrules.json on GitHub requires "ci / passed"
     And GitHub refuses to change rulesets in "o/foo"
-    When I run pubrules "protect" "o/foo"
+    When I run pubrules "protect" "--yes" "o/foo"
     Then it fails
     And it prints "needs a repository admin"
 
   Scenario: With nothing named and no ./pubrules.json, protect says what to give it
-    When I run pubrules "protect"
+    When I run pubrules "protect" "--yes"
     Then it fails
     And stderr mentions "pass --repos FILE, or name the repositories with --require"
 
@@ -198,7 +198,7 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
   Scenario: A repository whose block has "tags": false gets only main's ruleset
     Given "o/site"'s pubrules.json on GitHub requires "ci / passed", without tags
     And GitHub has no ruleset in "o/site"
-    When I run pubrules "protect" "o/site"
+    When I run pubrules "protect" "--yes" "o/site"
     Then it succeeds
     And it prints "o/site: created "main changes by pull request, after CI""
     And GitHub was sent the ruleset for "o/site" requiring "ci / passed"
@@ -207,20 +207,20 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
   Scenario: A repository whose block has "queue": false gets main's ruleset without the merge queue
     Given "o/site"'s pubrules.json on GitHub requires "ci / passed", without the merge queue
     And GitHub has no ruleset in "o/site"
-    When I run pubrules "protect" "o/site"
+    When I run pubrules "protect" "--yes" "o/site"
     Then it succeeds
     And GitHub was sent the ruleset for "o/site" requiring "ci / passed", without the merge queue
 
   Scenario: --no-queue leaves out the merge queue
     Given GitHub has no ruleset in "o/baz"
-    When I run pubrules "protect" "--no-queue" "--require" "ci / passed" "--release-app" "5925482" "o/baz"
+    When I run pubrules "protect" "--yes" "--no-queue" "--require" "ci / passed" "--release-app" "5925482" "o/baz"
     Then it succeeds
     And GitHub was sent the ruleset for "o/baz" requiring "ci / passed", without the merge queue
 
   Scenario: A private repository off Enterprise Cloud gets main's ruleset without the merge queue
     Given "o/private" is a private repository of an organization on the "team" plan
     And GitHub has no ruleset in "o/private"
-    When I run pubrules "protect" "--require" "ci / passed" "--release-app" "5925482" "o/private"
+    When I run pubrules "protect" "--yes" "--require" "ci / passed" "--release-app" "5925482" "o/private"
     Then it succeeds
     And it prints "o/private: no merge queue: GitHub offers a merge queue to a private repository only on Enterprise Cloud, and o is on team"
     And it prints "main merges only after its required checks pass on a branch up to date with main"
@@ -229,7 +229,7 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
   Scenario: A private repository on Enterprise Cloud keeps the merge queue
     Given "o/private" is a private repository of an organization on the "enterprise" plan
     And GitHub has no ruleset in "o/private"
-    When I run pubrules "protect" "--require" "ci / passed" "--release-app" "5925482" "o/private"
+    When I run pubrules "protect" "--yes" "--require" "ci / passed" "--release-app" "5925482" "o/private"
     Then it succeeds
     And it prints nothing about a merge queue
     And GitHub was sent the ruleset for "o/private" requiring "ci / passed"
@@ -237,7 +237,7 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
   Scenario: A personal account's repository gets main's ruleset without the merge queue
     Given "o/example-site" is a public repository of a personal account
     And GitHub has no ruleset in "o/example-site"
-    When I run pubrules "protect" "--require" "ci / passed" "--release-app" "5925482" "o/example-site"
+    When I run pubrules "protect" "--yes" "--require" "ci / passed" "--release-app" "5925482" "o/example-site"
     Then it succeeds
     And it prints "o/example-site: no merge queue: GitHub offers a merge queue only to an organization's repositories"
     And GitHub was sent the ruleset for "o/example-site" requiring "ci / passed", without the merge queue
@@ -245,7 +245,7 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
   Scenario: Where GitHub still refuses the merge queue, protect tries once more without it
     Given GitHub refuses the merge queue in "o/foo"
     And GitHub has no ruleset in "o/foo"
-    When I run pubrules "protect" "--require" "ci / passed" "--release-app" "5925482" "o/foo"
+    When I run pubrules "protect" "--yes" "--require" "ci / passed" "--release-app" "5925482" "o/foo"
     Then it succeeds
     And it prints "o/foo: warning: GitHub refused the merge_queue rule, so main goes without the queue"
     And GitHub was sent the ruleset for "o/foo" requiring "ci / passed", without the merge queue
@@ -271,7 +271,7 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
     Given the working directory is a clone of "o/site" whose pubrules.json requires "ci / passed"
     And its pubrules.json's protect block is {"checks": ["ci / passed"], "queue": false, "release_app": 5925482}
     And GitHub has no ruleset in "o/site"
-    When I run pubrules "protect"
+    When I run pubrules "protect" "--yes"
     Then it succeeds
     And GitHub was sent the ruleset for "o/site" requiring "ci / passed", without the merge queue
 
@@ -282,7 +282,7 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
     Given "o/site"'s pubrules.json on GitHub requires "ci / passed", with auto-merge
     And GitHub has only main's ruleset in "o/site" requiring "ci / passed"
     And "o/site" does not allow auto-merge
-    When I run pubrules "protect" "o/site"
+    When I run pubrules "protect" "--yes" "o/site"
     Then it succeeds
     And it prints "o/site: auto-merge now allowed"
     And GitHub was asked to allow auto-merge in "o/site"
@@ -307,7 +307,7 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
   Scenario: Without auto_merge, protect leaves the setting alone
     Given "o/site"'s pubrules.json on GitHub requires "ci / passed", without tags
     And GitHub has only main's ruleset in "o/site" requiring "ci / passed"
-    When I run pubrules "protect" "o/site"
+    When I run pubrules "protect" "--yes" "o/site"
     Then it succeeds
     And it prints nothing about auto-merge
     And GitHub was sent nothing
@@ -317,7 +317,7 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
     And its pubrules.json's protect block is {"checks": ["ci / passed"], "tags": false, "auto_merge": true}
     And GitHub has only main's ruleset in "o/site" requiring "ci / passed"
     And "o/site" does not allow auto-merge
-    When I run pubrules "protect"
+    When I run pubrules "protect" "--yes"
     Then it succeeds
     And GitHub was asked to allow auto-merge in "o/site"
 
@@ -326,7 +326,7 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
 
   Scenario: --no-tags leaves out the tag ruleset
     Given GitHub has no ruleset in "o/baz"
-    When I run pubrules "protect" "--no-tags" "--require" "ci / passed" "o/baz"
+    When I run pubrules "protect" "--yes" "--no-tags" "--require" "ci / passed" "o/baz"
     Then it succeeds
     And GitHub was sent the ruleset for "o/baz" requiring "ci / passed"
     And GitHub was sent no tag ruleset
@@ -334,7 +334,7 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
   Scenario: When GitHub rejects only the tag ruleset, main's is still reported
     Given GitHub has no ruleset in "o/foo"
     And GitHub rejects the tag ruleset for "o/foo" because "Actor GitHub Actions integration must be part of the ruleset source or owner organization"
-    When I run pubrules "protect" "--require" "ci / passed" "--release-app" "5925482" "o/foo"
+    When I run pubrules "protect" "--yes" "--require" "ci / passed" "--release-app" "5925482" "o/foo"
     Then it fails
     And it prints "o/foo: created "main changes by pull request, after CI""
     And it prints "Actor GitHub Actions integration must be part of the ruleset source"
@@ -342,26 +342,26 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
   Scenario: protect shows why GitHub rejected a ruleset
     Given "o/foo"'s pubrules.json on GitHub requires "ci / passed, SonarCloud Code Analysis"
     And GitHub rejects the ruleset for "o/foo" because "Invalid rule 'required_status_checks': integration 12526 is not installed"
-    When I run pubrules "protect" "o/foo"
+    When I run pubrules "protect" "--yes" "o/foo"
     Then it fails
     And it prints "Validation Failed (HTTP 422); Invalid rule 'required_status_checks': integration 12526 is not installed"
     And it prints nothing about a repository admin
 
   Scenario: --require protects one repository with the checks it names, without a list
     Given GitHub has no ruleset in "o/baz"
-    When I run pubrules "protect" "--require" "ci / passed" "--require" "build" "--release-app" "5925482" "o/baz"
+    When I run pubrules "protect" "--yes" "--require" "ci / passed" "--require" "build" "--release-app" "5925482" "o/baz"
     Then it succeeds
     And GitHub was sent the ruleset for "o/baz" requiring "ci / passed, build"
 
   Scenario: --require needs the repositories it applies to
-    When I run pubrules "protect" "--require" "ci / passed"
+    When I run pubrules "protect" "--yes" "--require" "ci / passed"
     Then it fails
     And stderr mentions "name the repositories too"
 
   Scenario Outline: A protect block that is not sound is refused before GitHub is asked
     Given the working directory is a clone of "o/site" whose pubrules.json requires "ci / passed"
     And its pubrules.json's protect block is <block>
-    When I run pubrules "protect"
+    When I run pubrules "protect" "--yes"
     Then it fails
     And stderr mentions "<reason>"
     And GitHub was sent nothing
@@ -386,26 +386,26 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
   Scenario: A ./pubrules.json that is not JSON is refused
     Given the working directory is a clone of "o/site" whose pubrules.json requires "ci / passed"
     And its pubrules.json is "{not json"
-    When I run pubrules "protect"
+    When I run pubrules "protect" "--yes"
     Then it fails
     And stderr mentions "./pubrules.json is not JSON"
 
   Scenario: A repository's pubrules.json on GitHub that is not JSON is reported, and nothing sent
     Given "o/site"'s pubrules.json on GitHub is "{not json"
-    When I run pubrules "protect" "o/site"
+    When I run pubrules "protect" "--yes" "o/site"
     Then it fails
     And it prints "o/site: its pubrules.json is not JSON"
     And GitHub was sent nothing
 
   Scenario: A repository's unsound protect block on GitHub is reported, and nothing sent
     Given "o/site"'s pubrules.json on GitHub is "{"protect": {"checks": ["build"], "tags": 0, "release_app": 5925482}}"
-    When I run pubrules "protect" "o/site"
+    When I run pubrules "protect" "--yes" "o/site"
     Then it fails
     And it prints "its pubrules.json's protect block: "tags" must be true or false, not 0"
     And GitHub was sent nothing
 
   Scenario: protect refuses a named repository that is not OWNER/NAME
-    When I run pubrules "protect" "o/foo/../bar"
+    When I run pubrules "protect" "--yes" "o/foo/../bar"
     Then it fails
     And stderr mentions "o/foo/../bar is not OWNER/NAME"
 
@@ -429,7 +429,7 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
     Given "o/site"'s pubrules.json on GitHub requires "ci / passed"
     And GitHub has no ruleset in "o/site"
     And "o/site" has secret scanning "disabled" and push protection "disabled"
-    When I run pubrules "protect" "o/site"
+    When I run pubrules "protect" "--yes" "o/site"
     Then it succeeds
     And it prints "o/site: turned on secret scanning, push protection"
     And GitHub was asked to turn on "secret_scanning, secret_scanning_push_protection" in "o/site"
@@ -438,7 +438,7 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
     Given "o/site"'s pubrules.json on GitHub requires "ci / passed"
     And GitHub has no ruleset in "o/site"
     And "o/site" has secret scanning "enabled" and push protection "disabled"
-    When I run pubrules "protect" "o/site"
+    When I run pubrules "protect" "--yes" "o/site"
     Then it succeeds
     And GitHub was asked to turn on "secret_scanning_push_protection" in "o/site"
 
@@ -455,7 +455,7 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
     Given "o/site"'s pubrules.json on GitHub requires "ci / passed"
     And GitHub has no ruleset in "o/site"
     And "o/site" has secret scanning "enabled" and push protection "enabled"
-    When I run pubrules "protect" "o/site"
+    When I run pubrules "protect" "--yes" "o/site"
     Then it prints "secret scanning and push protection on, up to date"
     And GitHub was asked to turn on nothing in "o/site"
 
@@ -463,7 +463,7 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
     Given "o/site"'s pubrules.json on GitHub requires "ci / passed"
     And GitHub has no ruleset in "o/site"
     And "o/site" has its dependency graph off
-    When I run pubrules "protect" "o/site"
+    When I run pubrules "protect" "--yes" "o/site"
     Then it succeeds
     And it prints "o/site: turned on the dependency graph and Dependabot alerts"
     And GitHub was asked to turn on the dependency graph in "o/site"
@@ -482,7 +482,7 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
     Given "o/site"'s pubrules.json on GitHub requires "ci / passed"
     And GitHub has no ruleset in "o/site"
     And "o/site" is a private repository of an organization on the "team" plan
-    When I run pubrules "protect" "o/site"
+    When I run pubrules "protect" "--yes" "o/site"
     Then it prints "secret scanning left alone"
     And GitHub was asked to turn on nothing in "o/site"
     And it prints "o/site: turned on the dependency graph and Dependabot alerts"
@@ -501,5 +501,5 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
     Given "o/site"'s pubrules.json on GitHub says secret_scanning is false, requiring "ci / passed"
     And GitHub has no ruleset in "o/site"
     And "o/site" has secret scanning "disabled" and push protection "disabled"
-    When I run pubrules "protect" "o/site"
+    When I run pubrules "protect" "--yes" "o/site"
     Then GitHub was asked to turn on nothing in "o/site"

@@ -24,7 +24,7 @@ It prints one JSON object:
 
 `moved` is empty where the repository pins none of them. `waived` has the rules a new pubrules
 brings that the repository fails, `no_wheel` the releases with no wheel, which are looked for by the
-repository's name alone. It exits 3, with why on stderr and nothing
+repository's name alone. It exits 1, with why on stderr and nothing
 committed, where it can't be done within those bounds: the repository then goes on as it is.
 
 What it leaves: `deploy.providers` and what goes with it, which pubdeploy's own bump moves, and npm
@@ -45,8 +45,8 @@ from . import __version__, age, nightly, releases
 from .freshness import pinned
 from .locking import LOCK, NoVersions, locked_versions, normal, pip
 from .paths import confined
+from .stopped import Stopped
 
-CANT = 3
 TITLE = "Move to the versions this release wave released"
 SLUG = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+")
 PUBRULES = "pubrules"
@@ -183,8 +183,7 @@ def run(root: Path, versions: Path, body_path: Path) -> int:
         body_path = confined(body_path, "the --body file")
         did = move(root, read(confined(versions, "the --versions file")))
     except Cannot as e:
-        print(f"pubrules: wave-pins: {e}", file=sys.stderr)
-        return CANT
+        raise Stopped(f"pubrules: wave-pins: {e}") from None
     for release in did["no_wheel"]:
         print(f"pubrules: wave-pins: release {release} carries no wheel, so a pin of its package by another name "
               "than the repository's would stay", file=sys.stderr)

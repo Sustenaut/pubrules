@@ -10,11 +10,11 @@ import stat
 import subprocess
 from pathlib import Path
 
+import label_stages
 import pytest
 import yaml
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from pubrules import label_release as lr
 from pubrules.service_needs import Http
 
 scenarios("release-wave.feature")
@@ -282,7 +282,7 @@ def out_on(stage, package, version, places, late):
 
 def _run(stage, argv):
     env = {"GITHUB_OUTPUT": str(stage.dir / "output"), "GITHUB_STEP_SUMMARY": str(stage.dir / "summary")}
-    stage.code = lr.main([*argv, "--engine", ENGINE], env=env, http=stage.http(), lookup=stage.lookup,
+    stage.code = label_stages.run([*argv, "--engine", ENGINE], env=env, http=stage.http(), lookup=stage.lookup,
                          read=stage.read)
 
 

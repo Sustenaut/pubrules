@@ -8,12 +8,13 @@ elsewhere.
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 from pubbase.errors import Outside
 from pubbase.paths import bases as bases  # the working directory, the temporary directory and RUNNER_TEMP, resolved
 from pubbase.paths import confined as _confined
+
+from .stopped import Usage
 
 
 def confined(path: Path | str, what: str, also: tuple[Path, ...] = ()) -> Path:
@@ -22,4 +23,4 @@ def confined(path: Path | str, what: str, also: tuple[Path, ...] = ()) -> Path:
     try:
         return _confined(path, what, also)
     except Outside as refusal:
-        sys.exit(f"pubrules: {refusal}")
+        raise Usage(f"pubrules: {refusal}")

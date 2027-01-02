@@ -225,7 +225,7 @@ def cached_wheel(repo, tmp_path, cached, version):
     nothing is downloaded."""
     import hashlib  # noqa: PLC0415
 
-    from pubrules.cli import render, templates, values  # noqa: PLC0415
+    from pubrules.repository import render, templates, values  # noqa: PLC0415
     data = b"a stand-in for pubsec's wheel"
     sha = hashlib.sha256(data).hexdigest()
     wheel = f"https://github.com/example-org/pubsec/releases/download/v{version}/pubsec-{version}-py3-none-any.whl"

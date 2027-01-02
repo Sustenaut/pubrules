@@ -89,7 +89,7 @@ def reusable(shipped):
     assert job["permissions"] == {"contents": "read", "id-token": "write"}
     assert "secrets" not in flow[True]["workflow_call"]
     asked, waited = job["steps"][-2], job["steps"][-1]
-    assert asked["id"] == "ask" and "pubrules service-needs --stage ask --unit \"$UNIT\"" in asked["run"]
+    assert asked["id"] == "ask" and "pubrules service-needs --yes --stage ask --unit \"$UNIT\"" in asked["run"]
     assert "--stage wait --request \"$REQUEST\"" in waited["run"]
     assert waited["env"]["REQUEST"] == "${{ steps.ask.outputs.request }}"
     assert waited["env"]["MINUTES"] == "${{ steps.ask.outputs.minutes }}"

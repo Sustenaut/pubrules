@@ -11,7 +11,7 @@ Feature: A repository's pubrules.json names the GitHub variables it reads, and t
     Given a repository initialised as "utility"
     And its pubrules.json's variables block is "<block>"
     When I run pubrules "sync" "--check"
-    Then the exit code is 1
+    Then the exit code is 78
     And it warns "<message>"
 
     Examples:

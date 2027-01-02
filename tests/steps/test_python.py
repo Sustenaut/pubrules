@@ -9,7 +9,7 @@ import subprocess
 
 from pytest_bdd import given, parsers, scenarios, then
 
-from pubrules import cli
+from pubrules import repository
 
 scenarios("python.feature")
 
@@ -31,7 +31,7 @@ def coverage_run(repo, run):
 
 @then("the Makefile includes pubrules-python.mk")
 def includes(repo):
-    assert cli.INCLUDES_PYTHON_MK.search((repo / "Makefile").read_text())
+    assert repository.INCLUDES_PYTHON_MK.search((repo / "Makefile").read_text())
 
 
 def _make(repo, words):

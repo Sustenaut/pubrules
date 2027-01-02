@@ -8,7 +8,7 @@ import tomllib
 
 from pytest_bdd import given, parsers, scenarios, then
 
-from pubrules import __version__, cli
+from pubrules import __version__, repository
 
 scenarios("lint.feature")
 
@@ -44,7 +44,7 @@ def ruff_block(repo, ruff):
 def lock(repo, ruff):
     lines = [f"pubrules=={__version__} \\\n    {HASH}\n"]
     if ruff.startswith("the"):
-        lines.append(f"ruff=={cli.RUFF} \\\n    {HASH}\n")
+        lines.append(f"ruff=={repository.RUFF} \\\n    {HASH}\n")
     (repo / "tests").mkdir(exist_ok=True)
     (repo / "tests" / "requirements.lock").write_text("".join(lines))
 
@@ -61,7 +61,7 @@ def shared_standard(repo, path):
 @then("tests/requirements-pubrules.txt pins the Ruff pubrules-ruff.toml is written for")
 def pins_ruff(repo):
     text = (repo / "tests" / "requirements-pubrules.txt").read_text()
-    assert re.search(rf"^ruff=={re.escape(cli.RUFF)}$", text, re.M), text
+    assert re.search(rf"^ruff=={re.escape(repository.RUFF)}$", text, re.M), text
 
 
 @then("tests/requirements-pubrules.txt names no Ruff")

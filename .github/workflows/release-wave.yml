@@ -261,7 +261,7 @@ jobs:
       - name: post it to the engine
         id: post
         run: |
-          "$RUNNER_TEMP/pubrules/bin/pubrules" label-release wave-plan \
+          "$RUNNER_TEMP/pubrules/bin/pubrules" label-release wave-plan --yes \
             --wave "$RUNNER_TEMP/wave.json" --engine "$ENGINE"
         env: { ENGINE: '${{ inputs.engine }}' }
 
@@ -306,7 +306,7 @@ jobs:
       - name: the engine releases the wave
         id: approve
         run: |
-          "$RUNNER_TEMP/pubrules/bin/pubrules" label-release wave-approve \
+          "$RUNNER_TEMP/pubrules/bin/pubrules" label-release wave-approve --yes \
             --wave "$WAVE" --sha256 "$SHA256" --engine "$ENGINE"
         env:
           WAVE: ${{ needs.plan.outputs.wave }}
@@ -352,7 +352,7 @@ jobs:
       - name: take the release's cut, once
         id: take
         run: |
-          "$RUNNER_TEMP/pubrules/bin/pubrules" label-release wave-take \
+          "$RUNNER_TEMP/pubrules/bin/pubrules" label-release wave-take --yes \
             --release "$RELEASE" --hand-off "$RUNNER_TEMP/cut.json" --engine "$ENGINE"
         env:
           RELEASE: ${{ matrix.leg.release }}
@@ -410,7 +410,7 @@ jobs:
       - name: cut the release on this runner, each object signed by the engine
         working-directory: work
         run: >-
-          "$RUNNER_TEMP/pubrules/bin/pubrules" label-release cut --package "$PACKAGE"
+          "$RUNNER_TEMP/pubrules/bin/pubrules" label-release cut --yes --package "$PACKAGE"
           --plan "$PLAN" --release "$RELEASE" --engine "$ENGINE" --cut "$RUNNER_TEMP/cut.json"
           --approval "$APPROVAL" --approved-sha "$APPROVED_SHA" --ready "$RUNNER_TEMP/ready.json"
           --bundle "$RUNNER_TEMP/cut.bundle"
@@ -424,7 +424,7 @@ jobs:
       - name: hand the cut to the engine
         working-directory: work
         run: >-
-          "$RUNNER_TEMP/pubrules/bin/pubrules" label-release bundle --package "$PACKAGE"
+          "$RUNNER_TEMP/pubrules/bin/pubrules" label-release bundle --yes --package "$PACKAGE"
           --release "$RELEASE" --engine "$ENGINE" --cut "$RUNNER_TEMP/cut.json" --ready "$RUNNER_TEMP/ready.json"
           --bundle "$RUNNER_TEMP/cut.bundle"
         env:
@@ -469,7 +469,7 @@ jobs:
           "$RUNNER_TEMP/pubrules/bin/pip" install --quiet --no-deps ./.pubrules-src
       - name: the wave's tags and registries
         run: |
-          "$RUNNER_TEMP/pubrules/bin/pubrules" label-release wave-done \
+          "$RUNNER_TEMP/pubrules/bin/pubrules" label-release wave-done --yes \
             --wave "$WAVE" --engine "$ENGINE" --minutes "$MINUTES"
         env:
           WAVE: ${{ needs.plan.outputs.wave }}

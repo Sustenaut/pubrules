@@ -184,7 +184,7 @@ jobs:
       - name: the engine cuts the release
         id: ask
         run: >-
-          .pubrules/bin/pubrules label-release ask --package "$PACKAGE" --plan "$PLAN" --engine "$ENGINE"
+          .pubrules/bin/pubrules label-release ask --yes --package "$PACKAGE" --plan "$PLAN" --engine "$ENGINE"
           --minutes "$MINUTES" --hand-off "$RUNNER_TEMP/cut.json" --comment "$RUNNER_TEMP/comment.md"
         env:
           PACKAGE: ${{ needs.check.outputs.package }}
@@ -244,7 +244,7 @@ jobs:
         id: cut
         if: steps.ask.outputs.cut == 'true'
         run: >-
-          .pubrules/bin/pubrules label-release cut --package "$PACKAGE" --plan "$PLAN" --release "$RELEASE"
+          .pubrules/bin/pubrules label-release cut --yes --package "$PACKAGE" --plan "$PLAN" --release "$RELEASE"
           --engine "$ENGINE" --cut "$RUNNER_TEMP/cut.json" --approval "$APPROVAL" --approved-sha "$GITHUB_SHA"
           --ready "$RUNNER_TEMP/ready.json" --bundle "$RUNNER_TEMP/cut.bundle" --comment "$RUNNER_TEMP/comment.md"
         env:
@@ -257,7 +257,7 @@ jobs:
         id: bundle
         if: steps.ask.outputs.cut == 'true'
         run: >-
-          .pubrules/bin/pubrules label-release bundle --package "$PACKAGE" --release "$RELEASE" --engine "$ENGINE"
+          .pubrules/bin/pubrules label-release bundle --yes --package "$PACKAGE" --release "$RELEASE" --engine "$ENGINE"
           --cut "$RUNNER_TEMP/cut.json" --ready "$RUNNER_TEMP/ready.json" --bundle "$RUNNER_TEMP/cut.bundle"
           --comment "$RUNNER_TEMP/comment.md"
         env:
@@ -270,7 +270,7 @@ jobs:
       - name: the engine merges the release
         if: steps.bundle.outcome == 'success'
         run: >-
-          .pubrules/bin/pubrules label-release ask --package "$PACKAGE" --plan "$PLAN" --engine "$ENGINE"
+          .pubrules/bin/pubrules label-release ask --yes --package "$PACKAGE" --plan "$PLAN" --engine "$ENGINE"
           --minutes "$MINUTES" --comment "$RUNNER_TEMP/comment.md"
         env:
           PACKAGE: ${{ needs.check.outputs.package }}

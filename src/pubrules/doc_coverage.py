@@ -28,6 +28,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from .stopped import Usage
+
 # What may stand between `pub` and `fn`, as in `pub async fn`.
 QUALIFIERS = r"(?:(?:const|async|unsafe|safe|extern(?: \"[^\"]*\")?) )*"
 FN = re.compile(rf"\s*pub {QUALIFIERS}fn (\w+)")
@@ -97,7 +99,7 @@ def crates(root: Path, names: list[str]) -> list[Crate]:
     packages = {pkg["name"] for pkg in meta["packages"]}
     unknown = set(names) - packages
     if unknown:
-        sys.exit(f"pubrules: no crate here named {', '.join(sorted(unknown))}")
+        raise Usage(f"pubrules: no crate here named {', '.join(sorted(unknown))}")
     for pkg in meta["packages"]:
         lib = next((t for t in pkg["targets"] if "lib" in t["kind"]), None)
         # A named crate with no library, a command-line tool, has no

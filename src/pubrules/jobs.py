@@ -49,6 +49,7 @@ from pathlib import Path
 from typing import Any
 
 from . import crates, publishing, wheel
+from .stopped import Settings
 
 BLOCK = "jobs"
 WORKFLOWS = ".github/workflows"
@@ -272,7 +273,7 @@ def run(root: Path, config: dict[str, Any]) -> int:
     """`pubrules jobs`: the checkout's jobs, as JSON."""
     import sys  # noqa: PLC0415
     if bad := problems(config.get(BLOCK, {})):
-        sys.exit(f"pubrules: pubrules.json: {'; '.join(bad)}")
+        raise Settings(f"pubrules: pubrules.json: {'; '.join(bad)}")
     found, said = offered(config, texts(root))
     print(json.dumps(found, indent=2))
     for line in said:

@@ -13,6 +13,8 @@ pubint[github-app,testing]==0.30.0
 coverage==7.16.2
 # Tier 0: confined paths, canonical JSON and versioned blocks (pubrules depends on it).
 pubbase==0.3.0
+# The command line (pubrules depends on it), one of ours: `pubrules lock` takes its version from here.
+pubcli==0.3.0
 # The steps and plugin the suite runs with, as every suite gets them.
 pubtestrules==0.9.4
 # pubdep, which the functional job runs as `pubdep cublets --check` on pubrules'

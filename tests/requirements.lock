@@ -544,6 +544,8 @@ pluggy==1.7.0 \
     --hash=sha256:d1eaa46ebb595891b860ab086b4d09c8588af65ebd4361b8e8f4bb8920b90ba8
 pubbase==0.3.0 \
     --hash=sha256:c02e38cbd63b93464e8520414e72b82eeae604a3769d4140c87a0db1c30490c6
+pubcli==0.3.0 \
+    --hash=sha256:1f576a64db9355c98e697cce75359db7e054f4177501c02efb82aad62e62fcbe
 pubdep==0.4.2 \
     --hash=sha256:3466b98f468fa20ac6b0cdf7c43d72b24371298d3f4ae2137f77a750f5017b99
 pubint==0.30.0 \

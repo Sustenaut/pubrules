@@ -6,6 +6,15 @@ and people the same rules. Repository-specific guidance lives in the
 README. The standard behind these rules is pubrules' README:
 <https://github.com/Sustenaut/pubrules#readme>.
 
+## Finding your way
+
+- `./pubrules --help` lists what pubrules can do here, and `./pubrules COMMAND
+  --help` says what one command takes and changes. `make help` lists the
+  repository's own targets. The other pub* programs answer `--help` the same way.
+- `corpus/` holds signed records, one file per object, with names no one reads:
+  leave it out of a listing or a search (`git ls-files ':!corpus'`, `git grep
+  TEXT -- ':!corpus'`), or it is most of what comes back.
+
 ## Pull requests: ready, or draft
 
 - Open a pull request **ready for review** by default. Merging is gated by
@@ -35,7 +44,7 @@ README. The standard behind these rules is pubrules' README:
 - Once pushed, add commits and don't rewrite. Only a branch nobody has
   reviewed may be tidied once more and pushed with `--force-with-lease`.
 - An audit names a commit of its branch: after any rewrite, judge it again or
-  rescope it (`pubrules audit prepare --rescope`).
+  rescope it (`pubrules audit-prepare --rescope`).
 
 ## Branches: up to date with main
 

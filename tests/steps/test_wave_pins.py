@@ -11,7 +11,7 @@ import subprocess
 from pytest_bdd import given, parsers, scenarios, then, when
 from test_age import noon, on_pypi, pypi_has, pypi_needing, times
 
-from pubrules import age, nightly, releases, wave_pins
+from pubrules import age, cli, nightly, releases, wave_pins
 
 scenarios("wave-pins.feature")
 
@@ -133,7 +133,7 @@ def moves(pubtest_ctx, repo, tmp_path, env, monkeypatch, ages, text):
     (tmp_path / "versions.json").write_text(text)
 
     def run():
-        raise SystemExit(wave_pins.run(repo, tmp_path / "versions.json", tmp_path / "body.md"))
+        raise SystemExit(cli.main(["wave-pins", "--versions", str(tmp_path / "versions.json"), "--body", str(tmp_path / "body.md")]))
     pubtest_ctx.attempt(run)
     return pubtest_ctx.outcome
 

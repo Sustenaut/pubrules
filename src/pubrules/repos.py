@@ -17,9 +17,10 @@ from __future__ import annotations
 
 import json
 import re
-import sys
 from pathlib import Path
 from typing import Any
+
+from .stopped import Bad
 
 REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 KEYS = {"repo", "protect", "govern", "queue", "project"}
@@ -65,4 +66,4 @@ def read(path: Path, command: str) -> list[dict]:
     try:
         return entries(path.read_text(encoding="utf-8"), str(path))
     except (OSError, ValueError) as e:
-        sys.exit(f"pubrules {command}: {e}")
+        raise Bad(f"pubrules {command}: {e}")

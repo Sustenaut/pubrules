@@ -21,6 +21,8 @@ import textwrap
 import tomllib
 from pathlib import Path
 
+from .stopped import Missing, Usage
+
 # The organisations whose audit sets cargo vet imports, by import name.
 ORGANISATIONS = {
     "bytecode-alliance": "the Bytecode Alliance",
@@ -58,7 +60,7 @@ def dependencies(root, meta, crate):
     name = next((p["name"] for p in meta["packages"]
                  if p.get("source") is None and p["name"] == crate), None)
     if name is None:
-        sys.exit(f"pubrules: {crate!r} is not a crate in this workspace")
+        raise Usage(f"pubrules: {crate!r} is not a crate in this workspace")
     out = subprocess.run(
         ["cargo", "tree", "--locked", "-q", f"--package={name}", "-e", "normal,build", "--target", "all",
          "--prefix", "none", "--format", "{p}"],
@@ -157,9 +159,7 @@ def report(crate, deps, config, audits, imports):
 def run(root: Path, crates: list[str], check: bool) -> int:
     """Write, or with `check` compare, each crate's SUPPLY-CHAIN.md."""
     if not (root / "supply-chain" / "config.toml").exists():
-        print("pubrules: no supply-chain/config.toml here; run `cargo vet init` first",
-              file=sys.stderr)
-        return 1
+        raise Missing("pubrules: no supply-chain/config.toml here; run `cargo vet init` first")
     config = load(root, "config.toml")
     audits, imports = load(root, "audits.toml"), load(root, "imports.lock")
     meta = metadata(root)
@@ -167,8 +167,7 @@ def run(root: Path, crates: list[str], check: bool) -> int:
             for p in meta["packages"] if p.get("source") is None}
     unknown = [c for c in crates if c not in dirs]
     if unknown:
-        print(f"pubrules: no crate here named {', '.join(unknown)}", file=sys.stderr)
-        return 1
+        raise Usage(f"pubrules: no crate here named {', '.join(unknown)}")
     stale = []
     for crate in crates:
         text = report(crate, dependencies(root, meta, crate), config, audits, imports)

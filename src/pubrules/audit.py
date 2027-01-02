@@ -22,9 +22,9 @@ no release without one, and the release's signed security record cites the
 report. `pubrules audit --standard` prints the standard's sha256, for the
 header.
 
-`pubrules audit prepare` writes a report with every machine-decidable rule
+`pubrules audit-prepare` writes a report with every machine-decidable rule
 decided and each rule that needs judgement marked `[needs review]`;
-`pubrules audit draft` marks what Claude drafts for those rules
+`pubrules audit-draft` marks what Claude drafts for those rules
 `[machine-drafted by MODEL: needs human review]`. Either mark fails the
 check, so no report passes until a person has judged every rule. A report
 `prepare` wrote ends in a scopes block: the hashes of what each judged rule
@@ -45,6 +45,7 @@ from pathlib import Path
 
 from . import standard
 from .audit_report import DIR, FIELDS, PENDING, current, header  # noqa: F401
+from .stopped import Usage
 
 
 def check(root: Path, package: str, version: str) -> tuple[str | None, str]:
@@ -52,7 +53,7 @@ def check(root: Path, package: str, version: str) -> tuple[str | None, str]:
     rel = f"{DIR}/{package}-{version}.md"
     path = root / rel
     if not path.is_file():
-        return (f"no {rel}: run `pubrules audit prepare --package {package}`, which writes it "
+        return (f"no {rel}: run `pubrules audit-prepare --package {package}`, which writes it "
                 f"with every rule a machine can decide, then review the rules it marks (or have "
                 f"the rust-crate-quality agent write it)"), rel
     text = path.read_text(encoding="utf-8")
@@ -72,7 +73,7 @@ def check(root: Path, package: str, version: str) -> tuple[str | None, str]:
                     f"({fields['standard'][:12]}, not {current()[:12]}): audit again"), rel
         if reworded:
             return (f"{rel} judged {len(reworded)} rule(s) whose words in the standard have changed "
-                    f"since: {', '.join(reworded)}. Run `pubrules audit prepare --package {package} "
+                    f"since: {', '.join(reworded)}. Run `pubrules audit-prepare --package {package} "
                     f"--version {version} --force`, which keeps every other verdict the last release "
                     f"carried, and judge those again"), rel
     try:
@@ -93,7 +94,7 @@ def check(root: Path, package: str, version: str) -> tuple[str | None, str]:
         return (f"{rel} is stale: what {len(changed)} of its judged rule(s) depend on changed after "
                 f"the commit it audited ({fields.get('commit', '?')[:12]}): {'; '.join(changed[:10])}"
                 f"{'; ...' if len(changed) > 10 else ''}. Judge those rules again for the change, then "
-                f"`pubrules audit prepare --package {package} --version {version} --rescope` records "
+                f"`pubrules audit-prepare --package {package} --version {version} --rescope` records "
                 f"the tree as audited (or prepare the report anew)"), rel
     return None, (f"{rel}: {package} {version} audited on {fields['date']} by "
                   f"{fields['auditor']} against the current standard ({current()[:12]}); "
@@ -121,7 +122,7 @@ def unreachable_commit(root: Path, named: str, text: str) -> str | None:
         return (f"audited commit {commit[:12]}, which is not an ancestor of HEAD: a rebase, or a "
                 f"squash or rebase merge, put another commit in its place (main takes merge commits "
                 f"only, by the ruleset `pubrules protect` applies). Check that what was judged still "
-                f"holds, then `pubrules audit prepare --rescope` with this report's --package and "
+                f"holds, then `pubrules audit-prepare --rescope` with this report's --package and "
                 f"--version records the commit at HEAD")
     return None
 
@@ -148,7 +149,7 @@ def reworded_rules(text: str) -> list[str] | None:
 
 def stale_scopes(root: Path, package: str, version: str, text: str) -> list[str]:
     """Each judged rule whose scope changed after the report was made, from
-    the scopes block `pubrules audit prepare` writes; none for a report
+    the scopes block `pubrules audit-prepare` writes; none for a report
     without one."""
     from . import audit_scope
     if audit_scope.parse(text) is None:
@@ -164,9 +165,8 @@ def run(root: Path, args: list[str], show_standard: bool) -> int:
     if not args:
         args = [os.environ.get("PUBREL_PACKAGE", ""), os.environ.get("PUBREL_VERSION", "")]
     if len(args) != 2 or not all(args):
-        print("pubrules: audit --check takes PACKAGE VERSION, or runs as a security check of "
-              "`pubrel prepare`, which sets PUBREL_PACKAGE and PUBREL_VERSION", file=sys.stderr)
-        return 1
+        raise Usage("pubrules: audit --check takes PACKAGE VERSION, or runs as a security check of "
+                    "`pubrel prepare`, which sets PUBREL_PACKAGE and PUBREL_VERSION")
     problem, line = check(root, args[0], args[1])
     if problem:
         print(f"pubrules: {problem}", file=sys.stderr)

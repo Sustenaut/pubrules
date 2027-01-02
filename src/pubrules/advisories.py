@@ -7,11 +7,12 @@ from __future__ import annotations
 
 import json
 import re
-import sys
 from collections.abc import Iterable
 from pathlib import Path
 
 from pubbase.blocks import upgrade
+
+from .stopped import Bad
 
 VERSION = 1
 ECOSYSTEMS = ("crates", "npm", "pypi")
@@ -132,10 +133,10 @@ def read(path: Path) -> list[dict]:
     try:
         block = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
-        sys.exit(f"pubrules: {path} can't be read as JSON: {e}")
+        raise Bad(f"pubrules: {path} can't be read as JSON: {e}")
     found = problems(block)
     if found:
-        sys.exit(f"pubrules: {path} is not a floors file:\n  " + "\n  ".join(found))
+        raise Bad(f"pubrules: {path} is not a floors file:\n  " + "\n  ".join(found))
     return upgraded(block)["floors"]
 
 

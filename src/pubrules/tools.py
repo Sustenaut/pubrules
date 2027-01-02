@@ -15,7 +15,6 @@ restored cache costs nothing. A version or target with no pin is built as before
 
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
 import platform
@@ -31,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from .again import again
+from .stopped import Bad, Stopped, Usage
 
 DEFAULT_TARGET = "x86_64-unknown-linux-musl"
 NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")  # a crate's or a binary's name
@@ -109,17 +109,17 @@ def downloaded(name: str, version: str, pin: dict[str, Any], dest: Path) -> None
             check = subprocess.run(["gh", "attestation", "verify", str(archive), "--repo", repository],
                                    capture_output=True, text=True, check=False)
             if check.returncode != 0:
-                raise SystemExit(f"pubrules tools: {name} {version}: {archive.name} has no build provenance from "
-                                 f"{repository} that gh accepts, so it is not installed: "
-                                 f"{(check.stderr or check.stdout).strip()}")
+                raise Stopped(f"pubrules tools: {name} {version}: {archive.name} has no build provenance from "
+                              f"{repository} that gh accepts, so it is not installed: "
+                              f"{(check.stderr or check.stdout).strip()}")
         digest = hashlib.sha256(archive.read_bytes()).hexdigest()
         if digest != pin["sha256"]:
-            raise SystemExit(f"pubrules tools: {name} {version}: {archive.name} is sha256 {digest}, not the "
-                             f"{pin['sha256']} pubrules pins, so it is not installed")
+            raise Stopped(f"pubrules tools: {name} {version}: {archive.name} is sha256 {digest}, not the "
+                          f"{pin['sha256']} pubrules pins, so it is not installed")
         with tarfile.open(archive) as tar:
             member = tar.getmember(pin["path"])
             if not member.isfile():
-                raise SystemExit(f"pubrules tools: {name} {version}: {pin['path']} in {archive.name} is no file")
+                raise Bad(f"pubrules tools: {name} {version}: {pin['path']} in {archive.name} is no file")
             source = tar.extractfile(member)
             assert source is not None
             staged = Path(tmp) / "staged"
@@ -128,8 +128,8 @@ def downloaded(name: str, version: str, pin: dict[str, Any], dest: Path) -> None
         staged.chmod(0o755)
         dest.mkdir(parents=True, exist_ok=True)
         if not says(staged, pin["bin"], version):
-            raise SystemExit(f"pubrules tools: {name} {version}: the binary in {archive.name} does not say "
-                             f"{version}, so it is not installed")
+            raise Stopped(f"pubrules tools: {name} {version}: the binary in {archive.name} does not say "
+                          f"{version}, so it is not installed")
         shutil.move(str(staged), dest / pin["bin"])
 
 
@@ -139,8 +139,8 @@ def install(specs: list[str], tools: dict[str, Any], dest: Path, tgt: str) -> in
         name, _, version = spec.partition("@")
         tool = tools.get(name)
         if tool is None or not VERSION.fullmatch(version):
-            raise SystemExit(f"pubrules tools: {spec} is no NAME@VERSION of a tool tools.json lists "
-                             f"({', '.join(sorted(tools))})")
+            raise Usage(f"pubrules tools: {spec} is no NAME@VERSION of a tool tools.json lists "
+                        f"({', '.join(sorted(tools))})")
         binary = dest / tool["bin"]
         if says(binary, tool["bin"], version):
             print(f"{name} {version}: installed already")
@@ -157,22 +157,16 @@ def install(specs: list[str], tools: dict[str, Any], dest: Path, tgt: str) -> in
     return 0
 
 
-def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="pubrules tools", description=__doc__.split("\n")[0])
-    commands = parser.add_subparsers(dest="command", required=True)
-    p = commands.add_parser("install", help="install NAME@VERSION ..., downloaded where pinned, else cargo install")
-    p.add_argument("specs", nargs="+", metavar="NAME@VERSION")
-    p.add_argument("--dir", default=str(Path.home() / ".cargo" / "bin"), help="where the binaries go (~/.cargo/bin)")
-    p.add_argument("--target", default=None, help=f"the target whose pins apply ({DEFAULT_TARGET} on x86_64 Linux)")
-    p.add_argument("--tools", help=argparse.SUPPRESS)
-    p = commands.add_parser("check", help="check tools.json")
-    p.add_argument("--tools", help=argparse.SUPPRESS)
-    args = parser.parse_args(argv)
-    tools = table(args.tools)
-    if bad := problems(tools, ("https://", "file://") if args.tools else ("https://",)):
-        print("pubrules tools: tools.json: " + "; ".join(bad), file=sys.stderr)
-        return 1
-    if args.command == "check":
-        print(f"tools.json: {sum(len(v) for t in tools.values() for v in t['versions'].values())} pin(s), all well formed")
-        return 0
-    return install(args.specs, tools, Path(args.dir), args.target if args.target is not None else target())
+def checked(path: str | None) -> dict:
+    """The table of pins, refused where a pin is malformed."""
+    tools = table(path)
+    if bad := problems(tools, ("https://", "file://") if path else ("https://",)):
+        raise Bad("pubrules tools: tools.json: " + "; ".join(bad))
+    return tools
+
+
+def check(path: str | None) -> int:
+    """Say how many pins there are, all of them well formed."""
+    tools = checked(path)
+    print(f"tools.json: {sum(len(v) for t in tools.values() for v in t['versions'].values())} pin(s), all well formed")
+    return 0

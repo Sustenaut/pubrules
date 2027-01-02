@@ -41,6 +41,7 @@ from pathlib import Path
 
 from . import cbor
 from .refs import OWNER_NAME
+from .stopped import Stopped, Usage
 
 # The releases a new package's pipeline needs on this machine: pubrel 0.6.0
 # records each unreleased change in a file of its own (0.5.3 gave security
@@ -102,7 +103,7 @@ def check_tools() -> list[str]:
 def run_in(where: Path, *argv: str) -> str:
     out = subprocess.run(argv, cwd=where, capture_output=True, text=True, check=False)
     if out.returncode != 0:
-        sys.exit(f"pubrules: `{' '.join(argv)}` failed in {where}:\n{out.stdout}{out.stderr}")
+        raise Stopped(f"pubrules: `{' '.join(argv)}` failed in {where}:\n{out.stdout}{out.stderr}")
     return out.stdout
 
 
@@ -113,7 +114,7 @@ def export_object(corpus: Path, cid: str) -> None:
     data = cbor.encode(shown)
     made = cbor.cid(data, cid.split(":")[1])
     if made != cid:
-        sys.exit(f"pubrules: re-encoding {cid} gave {made}; not writing it")
+        raise Stopped(f"pubrules: re-encoding {cid} gave {made}; not writing it")
     objects = corpus / "objects"
     objects.mkdir(exist_ok=True)
     (objects / f"{cid.replace(':', '_')}.cbor").write_bytes(data)
@@ -162,20 +163,20 @@ def run(root: Path, name: str, tag: str, description: str, *, owner: str | None 
     root = root.resolve()
     named = NAME.fullmatch(name)
     if not named:
-        sys.exit(f"pubrules: --name must be lower-case letters, digits and hyphens: {name}")
+        raise Usage(f"pubrules: --name must be lower-case letters, digits and hyphens: {name}")
     name = named.group(0)
     if not TAG.fullmatch(tag):
-        sys.exit(f"pubrules: --tag must be a Section 9.1 tag, PKG-XXXXXX-MM-YYYY: {tag}")
+        raise Usage(f"pubrules: --tag must be a Section 9.1 tag, PKG-XXXXXX-MM-YYYY: {tag}")
     owner = owner or remote_owner(root)
     if not owner:
-        sys.exit("pubrules: origin is not a GitHub repository; name the package's owner with "
-                 "--owner=OWNER")
+        raise Usage("pubrules: origin is not a GitHub repository; name the package's owner with "
+                    "--owner=OWNER")
     if not OWNER_NAME.fullmatch(owner):
-        sys.exit(f"pubrules: --owner must be a GitHub owner: {owner}")
+        raise Usage(f"pubrules: --owner must be a GitHub owner: {owner}")
     for there in (CONFIG, "Cargo.toml", "release.json"):
         if (root / there).exists():
-            sys.exit(f"pubrules: {there} already exists; `pubrules new` starts a package, "
-                     f"`pubrules init` adds pubrules to one")
+            raise Stopped(f"pubrules: {there} already exists; `pubrules new` starts a package, "
+                          f"`pubrules init` adds pubrules to one")
     problems = check_tools()
     if problems:
         for p in problems:
@@ -206,8 +207,8 @@ def run(root: Path, name: str, tag: str, description: str, *, owner: str | None 
         printed = next(line.split()[1] for line in out.splitlines() if line.startswith("key"))
         cid = CID.fullmatch(printed)
         if not cid:
-            sys.exit(f"pubrules: `pub sign` printed {printed!r} for the key, which is not an "
-                     f"object's identifier; not using it")
+            raise Stopped(f"pubrules: `pub sign` printed {printed!r} for the key, which is not an "
+                          f"object's identifier; not using it")
         key_cid = cid.group(0)
         run_in(corpus, "pub", "policy", f"--root={key_cid}")
         export_object(corpus, key_cid)

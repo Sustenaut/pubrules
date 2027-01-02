@@ -24,6 +24,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from .stopped import Settings
+
 BLOCK = "bitwarden"
 VERSION = 1
 OLD_FILE = "with-secrets.json"
@@ -139,10 +141,10 @@ def moved(root: Path, config: dict) -> dict:
         try:
             held = json.loads(old.read_text(encoding="utf-8"))
         except ValueError:
-            raise SystemExit(f"pubrules: {OLD_FILE} is not JSON: fix it, so sync can move it into "
-                             f"pubrules.json's {BLOCK} block") from None
+            raise Settings(f"pubrules: {OLD_FILE} is not JSON: fix it, so sync can move it into "
+                           f"pubrules.json's {BLOCK} block") from None
         if not isinstance(held, dict):
-            raise SystemExit(f"pubrules: {OLD_FILE} is not a JSON object")
+            raise Settings(f"pubrules: {OLD_FILE} is not a JSON object")
         taken.update({k: v for k, v in held.items() if k != "comment"})
     for key, new in OLD_KEYS.items():
         if key in config:
@@ -151,8 +153,8 @@ def moved(root: Path, config: dict) -> dict:
     block = dict(config.get(BLOCK) or {}) if isinstance(config.get(BLOCK), dict) else {}
     for key, value in taken.items():
         if key in block and block[key] != value:
-            raise SystemExit(f"pubrules: pubrules.json's {BLOCK} block already has {key}, and another one is "
-                             f"kept outside it: keep one, in the block")
+            raise Settings(f"pubrules: pubrules.json's {BLOCK} block already has {key}, and another one is "
+                           f"kept outside it: keep one, in the block")
         block[key] = value
     block = {"version": VERSION, **{k: v for k, v in block.items() if k != "version"}}
     out: dict[str, Any] = {}

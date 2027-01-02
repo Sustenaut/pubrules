@@ -34,11 +34,9 @@ text taken out.
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import re
-import sys
 import time
 import urllib.error
 import urllib.parse
@@ -47,7 +45,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .refs import ENGINE
+from .stopped import NotAllowed, Settings
 
 EVERY = 15.0  # seconds between polls
 LONGEST_WAIT = 120.0  # the most a poll waits after a failed call
@@ -78,7 +76,7 @@ def renamed_block(text: str) -> str:
     if OLD_BLOCK not in data:
         return text
     if BLOCK in data:
-        raise SystemExit(f"pubrules: pubrules.json has both a {OLD_BLOCK} and a {BLOCK} block: keep {BLOCK}")
+        raise Settings(f"pubrules: pubrules.json has both a {OLD_BLOCK} and a {BLOCK} block: keep {BLOCK}")
     out = re.sub(r'"go-live"(\s*:)', r'"service-needs"\1', text, count=1)
     if json.loads(out) != {(BLOCK if k == OLD_BLOCK else k): v for k, v in data.items()}:
         return json.dumps({(BLOCK if k == OLD_BLOCK else k): v for k, v in data.items()}, indent=2) + "\n"
@@ -436,7 +434,7 @@ def actions_token(env: dict[str, str], get: Callable[..., tuple[int, bytes]] = s
     masked in the log the first time it is seen."""
     url, bearer = env.get("ACTIONS_ID_TOKEN_REQUEST_URL"), env.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
     if not url or not bearer:
-        raise SystemExit("service-needs: no OIDC token: the job needs `permissions: id-token: write`")
+        raise NotAllowed("service-needs: no OIDC token: the job needs `permissions: id-token: write`")
 
     def token(audience: str) -> str:
         joined = "&" if "?" in url else "?"
@@ -453,18 +451,8 @@ def actions_token(env: dict[str, str], get: Callable[..., tuple[int, bytes]] = s
     return token
 
 
-def main(argv: list[str], env: dict[str, str] | None = None) -> int:  # pragma: no cover - the workflow's
-    parser = argparse.ArgumentParser(prog="pubrules service-needs", description=__doc__.split("\n")[0])
-    parser.add_argument("--unit", required=True, help="the deploy unit (a fulfil), or what the gate is for")
-    parser.add_argument("--kind", choices=KINDS, default="check")
-    parser.add_argument("--minutes", type=float, default=300.0, help="how long the run waits (300)")
-    parser.add_argument("--engine", default=ENGINE, help=f"the convergence engine's address ({ENGINE})")
-    parser.add_argument("--plan", default="", help="a gate's plan, which the approver reads (8 KB at most)")
-    parser.add_argument("--stage", choices=("both", "ask", "wait"), default="both",
-                        help="ask: ask, and follow it until its plan is walked (the approval box, and the "
-                             "request's id as the step output `request`); wait: follow --request to its end")
-    parser.add_argument("--request", default="", help="wait: the request `ask` made")
-    args = parser.parse_args(argv)
+def run(args: Any, env: dict[str, str] | None = None) -> int:  # pragma: no cover - the workflow's
+    """Ask the engine, wait for it, or both, as `args.stage` says."""
     env = dict(os.environ) if env is None else env
 
     def appender(path: str | None) -> Callable[[str], None]:
@@ -480,11 +468,6 @@ def main(argv: list[str], env: dict[str, str] | None = None) -> int:  # pragma: 
         asked = ask(http, args.engine, args.unit, args.kind, http.clock() + args.minutes * 60, args.plan)
         return asked if isinstance(asked, int) else 0
     if args.stage == "wait":
-        if not args.request:
-            parser.error("--stage wait needs --request, the id `--stage ask` gave")
         return wait(http, args.engine, args.unit, args.kind, args.minutes, args.request)
     return service_needs(http, args.engine, args.unit, args.kind, args.minutes, args.plan)
 
-
-if __name__ == "__main__":  # pragma: no cover
-    sys.exit(main(sys.argv[1:]))

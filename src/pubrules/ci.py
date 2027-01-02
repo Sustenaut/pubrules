@@ -161,7 +161,6 @@ from __future__ import annotations
 
 import json
 import re
-import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -169,6 +168,7 @@ from typing import Any, NoReturn
 
 from . import __version__
 from .refs import ENGINE, owner, ref, release_commit
+from .stopped import Settings, Stopped
 
 EVENTS = ("pr", "queue", "main", "nightly")
 DEFAULT_EVENTS = ("pr", "queue", "main")
@@ -458,7 +458,7 @@ LANGUAGE_EVENTS = {"rust": EVENTS}
 
 
 def stop(text: str) -> NoReturn:
-    sys.exit(f"pubrules: pubrules.json's ci {text}")
+    raise Settings(f"pubrules: pubrules.json's ci {text}")
 
 
 def is_node(root: Path) -> bool:
@@ -620,15 +620,15 @@ def data_repo(config: dict[str, Any]) -> bool:
     if block is None:
         return False
     if not isinstance(block, dict):
-        sys.exit('pubrules: pubrules.json\'s pubtest block must be an object, such as {"cassettes": true}')
+        raise Settings('pubrules: pubrules.json\'s pubtest block must be an object, such as {"cassettes": true}')
     cassettes = block.get("cassettes", False)
     if isinstance(cassettes, str):
         rel = Path(cassettes)
         if not cassettes.strip() or "\n" in cassettes or rel.is_absolute() or ".." in rel.parts:
-            sys.exit(f"pubrules: pubrules.json's pubtest {CASSETTES}, not {json.dumps(cassettes)}")
+            raise Settings(f"pubrules: pubrules.json's pubtest {CASSETTES}, not {json.dumps(cassettes)}")
         return False
     if not isinstance(cassettes, bool):
-        sys.exit(f"pubrules: pubrules.json's pubtest {CASSETTES}, not {json.dumps(cassettes)}")
+        raise Settings(f"pubrules: pubrules.json's pubtest {CASSETTES}, not {json.dumps(cassettes)}")
     return cassettes
 
 
@@ -950,7 +950,7 @@ def site(config: dict[str, Any], root: Path) -> dict[str, str] | None:
         return None
 
     def refuse(text: str) -> None:
-        sys.exit(f"pubrules: pubrules.json's site {text}")
+        raise Settings(f"pubrules: pubrules.json's site {text}")
 
     given = {} if given is None else given
     if not isinstance(given, dict):
@@ -1584,9 +1584,9 @@ def generated(config: dict[str, Any], root: Path) -> list[tuple[str, str]]:
         return []
     held = root / PATH
     if held.is_file() and not is_generated(held.read_text(encoding="utf-8")):
-        sys.exit(f"pubrules: {PATH} is the repository's own, and pubrules.json's ci block writes it now: "
-                 "move what it runs that the ci block does not into a workflow of another name, "
-                 "delete it, and run `pubrules sync`")
+        raise Stopped(f"pubrules: {PATH} is the repository's own, and pubrules.json's ci block writes it now: "
+                      "move what it runs that the ci block does not into a workflow of another name, "
+                      "delete it, and run `pubrules sync`")
     ci["owner"] = owner(config)
     ci["commit"] = release_commit()
     if ci["release"] and not ci["release"].get("local"):
@@ -1669,8 +1669,8 @@ def moved_triggers(config: dict[str, Any], root: Path) -> list[tuple[str, str]]:
             continue
         moved = to_ci(text)
         if after_main(moved):
-            sys.exit(f"pubrules: {name} runs after the workflow named main (workflow_run), which ci.yml (named ci) "
-                 "replaces, in a form sync cannot rewrite: name ci in its workflows in place of main")
+            raise Settings(f"pubrules: {name} runs after the workflow named main (workflow_run), which ci.yml (named ci) "
+                       "replaces, in a form sync cannot rewrite: name ci in its workflows in place of main")
         out.append((name, moved))
     return out
 

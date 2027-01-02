@@ -6,13 +6,18 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import sys
+from pathlib import Path
 
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from conftest import pubrules
+from pubtest.core import Result
 
 scenarios("../features/cache.feature")
+
+ROOT = Path(__file__).resolve().parents[2]
 
 # The build: copies a unit's data and build.py into its pack, and counts
 # its runs in runs.txt.
@@ -156,3 +161,13 @@ def github_output(repo, env, path):
 @then(parsers.parse('"{path}" has the line "{line}"'))
 def has_line(repo, path, line):
     assert line in (repo / path).read_text().splitlines(), (repo / path).read_text()
+
+
+@when(parsers.parse('I run the cache module\'s "{command}" in a Python with no packages'), target_fixture="result")
+def bare_cache(pubtest_ctx, repo, command):
+    """-I and -S: neither the environment's packages nor the user's are there, as in a fresh runner."""
+    code = f"import runpy, sys; sys.path.insert(0, {str(ROOT / 'src')!r}); sys.argv = ['cache', {command!r}]; " \
+           "runpy.run_module('pubrules.cache', run_name='__main__')"
+    argv = [sys.executable, "-I", "-S", "-c", code]
+    done = subprocess.run(argv, cwd=repo, capture_output=True, text=True, check=False, timeout=60)
+    return pubtest_ctx.ran(Result(argv=argv, code=done.returncode, stdout=done.stdout, stderr=done.stderr))

@@ -1,8 +1,8 @@
-"""Steps for `pubrules audit prepare` and `pubrules audit draft`, against the
+"""Steps for `pubrules audit-prepare` and `pubrules audit-draft`, against the
 fixture crates in tests/fixtures/audit, each copied into a scratch git
 repository with a release tag and a change after it.
 
-`audit draft` talks to a fake Claude API: an HTTP server on 127.0.0.1 that
+`audit-draft` talks to a fake Claude API: an HTTP server on 127.0.0.1 that
 records each request and answers in the Messages API's event stream, so
 nothing here reaches the network.
 """
@@ -274,7 +274,7 @@ def asked_nothing(fake_api):
 def prepared(repo, run, env, package):
     from conftest import pubrules
     variables = {k: v for k, v in env.items() if k != "resolved"}
-    done = run(pubrules(), "audit", "prepare", "--package", package, "--quick", cwd=repo, env=variables)
+    done = run(pubrules(), "audit-prepare", "--package", package, "--quick", cwd=repo, env=variables)
     assert done.code == 0, done
 
 
@@ -422,7 +422,7 @@ jobs:
 def prepare_report(repo, run, env, package, version):
     from conftest import pubrules
     variables = {k: v for k, v in env.items() if k != "resolved"}
-    done = run(pubrules(), "audit", "prepare", "--package", package, "--version", version, "--quick",
+    done = run(pubrules(), "audit-prepare", "--package", package, "--version", version, "--quick",
                "--force", cwd=repo, env=variables)
     assert done.code == 0, done
 

@@ -23,6 +23,7 @@ from .locking import (
     reads_crates,
 )
 from .refs import PUBRULES_PIN, owner_of, ref, release_commit, repin, stale_pins
+from .stopped import Settings, Usage
 
 KINDS = ("rust", "utility", "service", "content")
 
@@ -31,10 +32,6 @@ def bin_var(name: str) -> str:
     """The variable naming the directory that holds `name`: pub -> PUB_BIN_DIR,
     as pubtest's binary() reads it."""
     return re.sub(r"[^A-Za-z0-9]", "_", name).upper() + "_BIN_DIR"
-
-
-# The commands that hold a secret, pubsec's now: each prints where it went.
-MOVED = ("app-secrets", "github-app", "service-account-key", "signing-key")
 
 
 # Kinds pubrules no longer has, and what each became. Not accepted: a
@@ -238,14 +235,14 @@ def read_config(root: Path) -> dict[str, str]:
     try:
         config = json_object(root / CONFIG)
     except Missing:
-        sys.exit(f"pubrules: no {CONFIG} here; run `pubrules init --kind={'|'.join(KINDS)}` first")
+        raise Settings(f"pubrules: no {CONFIG} here; run `pubrules init --kind={'|'.join(KINDS)}` first")
     except Refused as error:
-        sys.exit(f"pubrules: {error}")
+        raise Settings(f"pubrules: {error}")
     if config.get("kind") in RENAMED_KINDS:
-        sys.exit(f"pubrules: the kind \"{config['kind']}\" is now \"{RENAMED_KINDS[config['kind']]}\" "
-                 f"(pubrules 0.10.0); change it in {CONFIG}")
+        raise Settings(f"pubrules: the kind \"{config['kind']}\" is now \"{RENAMED_KINDS[config['kind']]}\" "
+                       f"(pubrules 0.10.0); change it in {CONFIG}")
     if config.get("kind") not in KINDS:
-        sys.exit(f"pubrules: {CONFIG} must give a kind: one of {', '.join(KINDS)}")
+        raise Settings(f"pubrules: {CONFIG} must give a kind: one of {', '.join(KINDS)}")
     return config
 
 
@@ -339,8 +336,8 @@ def mirrors(config: dict) -> dict[str, str]:
     if not isinstance(mirror, dict) or set(mirror) - set(MIRRORS) or not all(
             isinstance(url, str) and re.fullmatch(r"https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+)*", url)
             for url in mirror.values()):
-        sys.exit(f'pubrules: {CONFIG}\'s mirror is {{"wheels": "https://host/path", "terraform": "https://host/path", "pypi": "https://host/path"}}, '
-                 f"each an https base with no / at its end ({known})")
+        raise Settings(f'pubrules: {CONFIG}\'s mirror is {{"wheels": "https://host/path", "terraform": "https://host/path", "pypi": "https://host/path"}}, '
+                       f"each an https base with no / at its end ({known})")
     return mirror
 
 
@@ -438,7 +435,7 @@ def init(root: Path, kind: str, binary: str | None, project: str | None = None) 
     if binary:
         config["bin"] = binary
     if kind == "service" and not project:
-        sys.exit("pubrules: a service names the Bitwarden Secrets Manager project its secrets are in: --project=NAME")
+        raise Usage("pubrules: a service names the Bitwarden Secrets Manager project its secrets are in: --project=NAME")
     # The CI is generated from the ci block (ci.py): a utility's is Node's
     # for a package.json without a pyproject.toml, Python's otherwise.
     config["ci"] = {}
@@ -462,7 +459,7 @@ def sync(root: Path, check: bool) -> int:
         try:
             check_cache(config["cache"])
         except CacheError as e:
-            sys.exit(f"pubrules: {e}")
+            raise Settings(f"pubrules: {e}")
     if "site" in config:
         from .ci import site  # noqa: PLC0415
         site(config, root)
@@ -473,7 +470,7 @@ def sync(root: Path, check: bool) -> int:
         try:
             entry("", config, CONFIG)
         except ValueError as e:
-            sys.exit(f"pubrules: {e}")
+            raise Settings(f"pubrules: {e}")
     # with-secrets.json and the top-level signing_keys, github_app, secrets and
     # org_secrets of earlier releases: sync moves them into the bitwarden block,
     # which pubsec reads, and --check says they are left.
@@ -492,23 +489,23 @@ def sync(root: Path, check: bool) -> int:
         config = read_config(root)
     if bitwarden_block.BLOCK in config:
         if bad := bitwarden_block.problems(config[bitwarden_block.BLOCK]):
-            sys.exit(f"pubrules: {CONFIG}'s {bitwarden_block.BLOCK} block: {'; '.join(bad)}")
+            raise Settings(f"pubrules: {CONFIG}'s {bitwarden_block.BLOCK} block: {'; '.join(bad)}")
     secrets = config.get(bitwarden_block.BLOCK) or {}
     cassettes = (config.get("pubtest") or {}).get("cassettes") if isinstance(config.get("pubtest"), dict) else None
     if cassettes is True and not bitwarden_block.needs_project(secrets) and not left:
-        sys.exit(f"pubrules: {CONFIG}'s pubtest block records cassettes, and `pubtest record-branch` runs the suite "
-                 f"through ./with-secrets for the recorder app's credentials: name the Bitwarden project in "
-                 f"{CONFIG}'s {bitwarden_block.BLOCK} block (\"project\")")
+        raise Settings(f"pubrules: {CONFIG}'s pubtest block records cassettes, and `pubtest record-branch` runs the suite "
+                       f"through ./with-secrets for the recorder app's credentials: name the Bitwarden project in "
+                       f"{CONFIG}'s {bitwarden_block.BLOCK} block (\"project\")")
     from . import publishing  # noqa: PLC0415
     if publishing.BLOCK in config:
         if bad := publishing.problems(config[publishing.BLOCK]):
-            sys.exit(f"pubrules: {CONFIG}'s {publishing.BLOCK} block: {'; '.join(bad)}")
+            raise Settings(f"pubrules: {CONFIG}'s {publishing.BLOCK} block: {'; '.join(bad)}")
         if bad := publishing.deploy_problems(config):
-            sys.exit(f"pubrules: {CONFIG}'s {publishing.BLOCK} block: {'; '.join(bad)}")
+            raise Settings(f"pubrules: {CONFIG}'s {publishing.BLOCK} block: {'; '.join(bad)}")
     if "variables" in config:
         from .variables import block_problems  # noqa: PLC0415
         if bad := block_problems(config["variables"]):
-            sys.exit(f"pubrules: {CONFIG}'s variables block: {'; '.join(bad)}")
+            raise Settings(f"pubrules: {CONFIG}'s variables block: {'; '.join(bad)}")
     # pubrules 0.43.2's go-live block is the service-needs block, with the same keys: sync
     # renames the key in pubrules.json, as the rest of it reads, and --check says it is stale.
     from .service_needs import OLD_BLOCK, renamed_block  # noqa: PLC0415
@@ -525,7 +522,7 @@ def sync(root: Path, check: bool) -> int:
             block_problems as service_needs_problems,  # noqa: PLC0415
         )
         if bad := service_needs_problems(config["service-needs"]):
-            sys.exit(f"pubrules: {CONFIG}'s service-needs block: {'; '.join(bad)}")
+            raise Settings(f"pubrules: {CONFIG}'s service-needs block: {'; '.join(bad)}")
     deploy_failed = False
     if "deploy" in config:
         # pubsec and pubdeploy, whose types and walk a deploy block needs, in
@@ -590,7 +587,7 @@ def sync(root: Path, check: bool) -> int:
     wheel_block, wheel_missing = wheel.block(config, root, python)
     if wheel_block is not None:
         if bad := wheel.problems(wheel_block, config, root):
-            sys.exit(f"pubrules: {CONFIG}: {'; '.join(bad)}")
+            raise Settings(f"pubrules: {CONFIG}: {'; '.join(bad)}")
         if wheel_missing and check:
             print(f"pubrules: {CONFIG} has no wheel block, and pubrules writes {wheel.PATH} now; run `pubrules sync`, "
                   f"which adds {json.dumps(wheel_block)} as the wheel.yml here does", file=sys.stderr)
@@ -609,17 +606,17 @@ def sync(root: Path, check: bool) -> int:
     wanted += workflows(config, root)
     from . import derived  # noqa: PLC0415
     if bad := derived.problems(config.get(derived.BLOCK, {})):
-        sys.exit(f"pubrules: {CONFIG}: {'; '.join(bad)}")
+        raise Settings(f"pubrules: {CONFIG}: {'; '.join(bad)}")
     built = [d.path for d in derived.files(root, config) if d.built]
     from . import jobs  # noqa: PLC0415
     if bad := jobs.problems(config.get(jobs.BLOCK, {})) or jobs.stopped(config, root):
-        sys.exit(f"pubrules: {CONFIG}: {'; '.join(bad)}")
+        raise Settings(f"pubrules: {CONFIG}: {'; '.join(bad)}")
     if wheel_block is not None:
         wanted.append((wheel.PATH, wheel.render(wheel_block, built, default_switch(config))))
     from . import crates  # noqa: PLC0415
     if (crates_block := crates.block(config)) is not None:
         if bad := crates.problems(crates_block, config, root):
-            sys.exit(f"pubrules: {CONFIG}: {'; '.join(bad)}")
+            raise Settings(f"pubrules: {CONFIG}: {'; '.join(bad)}")
         wanted.append((crates.PATH, crates.render(crates_block, config.get("published"))))
     from .refs import owner, ref, release_commit  # noqa: PLC0415
     from .service_needs import CALLER, OLD_CALLER, caller, is_caller  # noqa: PLC0415
@@ -869,9 +866,9 @@ def floor_in(text: str) -> str:
     sync must not guess which pubtest its steps need."""
     found = FLOOR_LINE.findall(text)
     if len(found) != 1:
-        sys.exit("pubrules: this pubrules' requirements-pubrules.txt template must name the pubtest floor on "
-                 f"one line `# pubtest floor: X.Y.Z`, and names {len(found) or 'no'} such line"
-                 f"{'s' if len(found) > 1 else ''}; this pubrules is broken, so sync does not guess")
+        raise Settings("pubrules: this pubrules' requirements-pubrules.txt template must name the pubtest floor on "
+                       f"one line `# pubtest floor: X.Y.Z`, and names {len(found) or 'no'} such line"
+                       f"{'s' if len(found) > 1 else ''}; this pubrules is broken, so sync does not guess")
     return found[0]
 
 
@@ -990,7 +987,7 @@ def conform(root: Path) -> int:
     from . import conform as checks
     config = read_config(root)
     if config["kind"] != "rust":
-        sys.exit("pubrules: conform checks the Rust crate standard; this is not a Rust repository")
+        raise Settings("pubrules: conform checks the Rust crate standard; this is not a Rust repository")
     lines, problems = checks.run(root, config)
     for problem in problems:
         print(f"pubrules: {problem}", file=sys.stderr)
@@ -1011,7 +1008,7 @@ def required(root: Path, github_output: bool, event: str = "", head_ref: str = "
     from . import standard
     config = read_config(root)
     if config["kind"] != "rust":
-        sys.exit("pubrules: required checks come from the Rust crate standard; this is not a Rust repository")
+        raise Settings("pubrules: required checks come from the Rust crate standard; this is not a Rust repository")
     rules = standard.load()
     waived, _, _ = checks.exceptions(config, {r["id"] for r in rules["rules"]})
     plan = standard.required(rules, standard.has_library(root), frozenset(waived))
@@ -1036,7 +1033,7 @@ def required(root: Path, github_output: bool, event: str = "", head_ref: str = "
     if github_output:
         path = os.environ.get("GITHUB_OUTPUT")
         if not path:
-            sys.exit("pubrules: --github-output needs GITHUB_OUTPUT set, as in a GitHub Actions step")
+            raise Settings("pubrules: --github-output needs GITHUB_OUTPUT set, as in a GitHub Actions step")
         with open(path, "a", encoding="utf-8") as out:
             out.write("\n".join(lines) + "\n")
     print("\n".join(lines))
