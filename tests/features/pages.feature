@@ -340,6 +340,11 @@ Feature: The generated sections of SECURITY.md
     When I run pubrules "pages" "--check" "--programs"
     Then it succeeds
 
+  Scenario: What counts as shared is what the pinned pubcli gives a program that declares nothing itself
+    When a program with one command of each kind is built with pubcli
+    Then interface.json would have none of its options but those for what each command changes
+    And none of those options would be in the section
+
   Scenario: sync makes the section from interface.json, with no program installed
     Given a Python package "demo" on GitHub as "example-org/demo"
     And its program "demo" describes itself

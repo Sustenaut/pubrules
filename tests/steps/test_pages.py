@@ -7,11 +7,12 @@ import re
 from pathlib import Path
 from types import SimpleNamespace
 
+import pubcli
 import pytest
 import yaml
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from pubrules import audit_prepare, ci, pages, standard
+from pubrules import audit_prepare, ci, pages, programs, standard
 
 scenarios("pages.feature")
 
@@ -364,6 +365,29 @@ def newer_pubcli(repo, name):
     said["options"][0]["default"] = said["commands"][0]["options"][0]["default"] = None
     said["commands"][0]["exit_codes"] = [0, 1]
     answer(repo, name, said)
+
+
+@when("a program with one command of each kind is built with pubcli", target_fixture="plain")
+def plain_program():
+    program = pubcli.Program("demo", "1", summary="Demo.")
+    for kind in (None, "local", "remote", "severe"):
+        program.command(f"do-{kind or 'read'}", help="Do it.", writes=kind, examples=["demo"], audience=("person",),
+                        **({"confirm": "NAME"} if kind == "severe" else {}))(lambda ctx: 0)
+    program.commands["do-read"].json().plain()
+    return program.describe()
+
+
+@then("interface.json would have none of its options but those for what each command changes")
+def only_by_change(plain):
+    assert not programs.does(plain)["options"]
+    assert not programs.variables_of(plain)
+    for command in plain["commands"]:
+        assert {tuple(o["flags"]) for o in programs.does(command)["options"]} <= programs.shared_options(command), command["path"]
+
+
+@then("none of those options would be in the section")
+def none_told(plain):
+    assert all("help" not in o for c in plain["commands"] for o in programs.does(c)["options"])
 
 
 @given(parsers.parse('the program "{name}" is gone'))

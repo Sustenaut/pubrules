@@ -1,0 +1,4 @@
+{
+  "category": "internal",
+  "change": "A test compares what interface.json leaves out as shared with what the pinned pubcli gives every program"
+}
