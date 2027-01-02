@@ -322,7 +322,7 @@ Feature: The generated sections of SECURITY.md
     When I run pubrules "pages" "--write" "--programs"
     Then it succeeds
     And the file "README.md" includes "| `demo paint [COLOUR...]` | Paint a \*wall\*, `a\|b` at a time. | files on this computer |"
-    And the file "README.md" includes "| `demo shared wash` | Wash it. | something others share, once you say yes |"
+    And the file "README.md" includes "| `demo shared wash` | Wash it. | something beyond this computer, once you say yes |"
     And the file "README.md" includes "Only CI and other programs run `demo tick`."
     And the file "README.md" includes "| `-s`, `--size OLD NEW` | how large (required) |"
     And the file "README.md" includes "| `DEMO_HOME` | where paint is |"

@@ -33,8 +33,8 @@ SECONDS = 60
 CODES = "https://github.com/Sustenaut/pubcli/blob/main/RULES.md"
 # What a person reads, which may change without breaking a caller.
 WORDS = {"help", "summary", "examples", "version", "docs", "issues"}
-CHANGES = {False: "nothing", "local": "files on this computer", "remote": "something others share, once you say yes",
-           "severe": "something others share, once you type its name"}
+CHANGES = {False: "nothing", "local": "files on this computer", "remote": "something beyond this computer, once you say yes",
+           "severe": "something beyond this computer, once you type its name"}
 
 
 def tool_env(root: Path) -> dict[str, str]:
