@@ -61,6 +61,15 @@ test, the tests job, which runs the checks its own tooling makes; it has
 no scan. `{"uses": "local"}` calls the repository's own
 .github/workflows/release.yml instead, as pubrel does, so a change to its
 release workflow is tested before it ships.
+From pubrel 0.13.0 that workflow can ask an engine for the release app's token
+in place of holding its key, so the job passes no secret: `release.engine` is
+the engine's address, the convergence engine's where the protect block names a
+`release_app`, or false for none, and then the key is passed as before.
+`release.app-environment` names an environment, which main alone may enter, that
+holds RELEASE_APP_KEY for the day the engine is broken (environments.py makes
+it); the secrets line stays there, since GitHub gives a called workflow its
+environment's secret only where the caller names it. `{"uses": "local"}` has no
+pubrel version to go by, so there the engine is only what `release.engine` says.
 `release.label: true` adds the label-release job: on a push to main, after
 `ci` and `release` passed, it calls pubrules' own release workflow at this
 pubrules' tag (never a commit: the convergence engine takes a release only
@@ -153,12 +162,13 @@ from __future__ import annotations
 import json
 import re
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 from . import __version__
-from .refs import owner, ref, release_commit
+from .refs import ENGINE, owner, ref, release_commit
 
 EVENTS = ("pr", "queue", "main", "nightly")
 DEFAULT_EVENTS = ("pr", "queue", "main")
@@ -379,6 +389,10 @@ DEPLOY_DIR = re.compile(r"""^\s*(?:with:\s*\{[^}\n]*?\b)?dir:\s*['"]?([^'"\s,}]+
 # secret a reusable workflow does not declare fails the caller.
 RELEASE_APP_FROM = (0, 6, 1)
 RELEASE_CLIENT_ID_FROM = (0, 9, 0)
+# The first whose release workflow takes an engine's address and app-environment, and whose
+# job on main asks for id-token: write. GitHub starts nothing where a called workflow's job
+# asks for more than its caller allows, so the right comes with the pin.
+RELEASE_ENGINE_FROM = (0, 13, 0)
 # A client id is no secret: an organization secret, or the variable a
 # github_app block's client_id sends.
 RELEASE_SECRETS = ("    secrets: { RELEASE_APP_CLIENT_ID: '${{ secrets.RELEASE_APP_CLIENT_ID || vars.RELEASE_APP_CLIENT_ID }}', "
@@ -402,6 +416,25 @@ def takes_app(pubrel: str) -> bool:
     return pubrel_from(pubrel, RELEASE_APP_FROM)
 
 
+def release_engine(release: dict[str, Any], config: dict[str, Any], stop: Callable[[str], NoReturn]) -> dict[str, str]:
+    """The inputs a release workflow that can ask an engine is given: the engine's address and
+    the environment that holds the app's key, each where there is one."""
+    app = (config.get("protect") or {}).get("release_app") if isinstance(config.get("protect"), dict) else None
+    engine = release.get("engine", ENGINE if app and "uses" not in release else False)
+    if engine is not False and not (isinstance(engine, str) and ENGINE_URL.fullmatch(engine)):
+        stop("release.engine must be an https address, or false")
+    environment = release.get("app-environment", "")
+    if "app-environment" in release and not (engine and isinstance(environment, str) and ENVIRONMENT.fullmatch(environment)):
+        stop("release.app-environment must be an environment's name, beside an engine")
+    return {**({"engine": engine} if engine else {}), **({"app-environment": environment} if environment else {})}
+
+
+def engine_job(asks: dict[str, str]) -> str:
+    """The secrets and permissions of a release job whose workflow can ask an engine."""
+    keeps = "" if asks.get("engine") and not asks.get("app-environment") else RELEASE_SECRETS
+    return keeps + "    permissions:\n      contents: write\n      id-token: write\n"
+
+
 def release_secrets(pubrel: str) -> str:
     """The secrets line pubrel `pubrel`'s release workflow takes: the app's
     client id and key from 0.9.0, its id and key from 0.6.1, none before."""
@@ -409,6 +442,9 @@ def release_secrets(pubrel: str) -> str:
         return RELEASE_SECRETS
     return RELEASE_ID_SECRETS if takes_app(pubrel) else ""
 
+
+ENGINE_URL = re.compile(r"https://[A-Za-z0-9.-]+(:\d+)?")  # no path: it is the OIDC token's audience too
+ENVIRONMENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 # The first pubrel whose release workflow takes runs-on.
 RELEASE_RUNS_ON_FROM = (0, 7, 0)
@@ -421,7 +457,7 @@ RELEASE_WITH = {"rust": {"semver-checks-version": "0.51.0"}}
 LANGUAGE_EVENTS = {"rust": EVENTS}
 
 
-def stop(text: str) -> None:
+def stop(text: str) -> NoReturn:
     sys.exit(f"pubrules: pubrules.json's ci {text}")
 
 
@@ -532,7 +568,7 @@ def settings(config: dict[str, Any], root: Path) -> dict[str, Any] | None:
     if release is True:
         release = {}
     if release is not False:
-        if not isinstance(release, dict) or set(release) - {"pubrel", "with", "uses", "label"}:
+        if not isinstance(release, dict) or set(release) - {"pubrel", "with", "uses", "label", "engine", "app-environment"}:
             stop('release must be true, false or {"pubrel": "0.5.4", "with": {...}}')
         label = release.get("label", False)
         if not isinstance(label, bool):
@@ -540,17 +576,20 @@ def settings(config: dict[str, Any], root: Path) -> dict[str, Any] | None:
         extra = release.get("with", {})
         if not isinstance(extra, dict):
             stop("release.with must be an object of the release workflow's inputs")
+        asks = release_engine(release, config, stop)
         if "uses" in release:
             # pubrel itself: its own release workflow, from the checkout.
             if release["uses"] != "local" or "pubrel" in release:
                 stop('release.uses can only be "local", the repository\'s own '
                      '.github/workflows/release.yml, and then names no pubrel')
-            release = {"local": True, "with": extra, "label": label}
+            release = {"local": True, "with": {**extra, **asks}, "label": label, "asks": asks}
         else:
             pubrel = release["pubrel"] if "pubrel" in release else pinned_pubrel(config, root)
             if not isinstance(pubrel, str) or not pubrel[:1].isdigit():
                 stop('release.pubrel must be a version, such as "0.5.4"')
-            release = {"pubrel": pubrel, "with": {**RELEASE_WITH.get(language, {}), **extra}, "label": label}
+            release = {"pubrel": pubrel, "label": label, "asks": asks,
+                       "with": {**RELEASE_WITH.get(language, {}), **extra,
+                                **(asks if pubrel_from(pubrel, RELEASE_ENGINE_FROM) else {})}}
     return {"language": language, "events": [e for e in EVENTS if e in events], "cron": cron,
             "with": inputs, "jobs": jobs, "release": release, "layout": layout(language, root, kind),
             "site": site(config, root), "tools": listed, "runs-on": runners,
@@ -1108,8 +1147,7 @@ def ci_workflow(ci: dict[str, Any]) -> str:
                 "  # anyone else.\n"
                 "  release:\n    needs: ci\n" + condition + "    uses: ./.github/workflows/release.yml\n"
                 + (f"    with: {flow(release['with'])}\n" if release["with"] else "")
-                + RELEASE_SECRETS
-                + "    permissions:\n      contents: write\n")
+                + engine_job(release["asks"]))
         else:
             pubrel = release["pubrel"]
             out.append(
@@ -1120,8 +1158,8 @@ def ci_workflow(ci: dict[str, Any]) -> str:
                 f"    uses: {ci['owner']}/pubrel/.github/workflows/release.yml"
                 f"@{ref(pubrel, release['commit'])}\n"
                 f"    with: {flow({'pubrel-version': f'v{pubrel}', **release['with'], **release_runner(ci, pubrel)})}\n"
-                + release_secrets(pubrel)
-                + "    permissions:\n      contents: write\n")
+                + (engine_job(release["asks"]) if pubrel_from(pubrel, RELEASE_ENGINE_FROM)
+                   else release_secrets(pubrel) + "    permissions:\n      contents: write\n"))
         if release.get("label") and "main" in events:
             out.append(label_release_job(ci))
     return "".join(out)
@@ -1460,9 +1498,9 @@ def declared(root: Path, wanted: list[tuple[str, str]], gone: frozenset[str] = f
         if not any(str(u.get("plugin", "")).startswith("bitwarden.") and CONFIG_FILE in (u.get("paths") or [])
                    for u in uses):
             bitwarden = [CONFIG_FILE]
-    # The service-needs and make-public callers' OIDC token (id-token: write), under GitHub's OIDC use.
+    # ci.yml's release job's, where it can ask an engine, and the service-needs and make-public callers' OIDC token (id-token: write), under GitHub's OIDC use.
     oidc = [p for u in uses if u.get("plugin") == OIDC for p in u.get("paths") or [] if isinstance(p, str)]
-    identity = [name for name, body in wanted if name in (SERVICE_NEEDS, WHEEL, CRATES, MAKE_PUBLIC) and "id-token: write" in body
+    identity = [name for name, body in wanted if name in (PATH, SERVICE_NEEDS, WHEEL, CRATES, MAKE_PUBLIC) and "id-token: write" in body
                 and not any(name == p or fnmatch(name, p) for p in oidc)]
     # The wheel workflow's gh, under the GitHub use the scan finds it by.
     ops = [p for u in uses if u.get("plugin") == REPO_OPS for p in u.get("paths") or [] if isinstance(p, str)]

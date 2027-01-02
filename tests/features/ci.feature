@@ -459,8 +459,42 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
 
   Scenario: The repository's own release workflow gets the release app's client id and key
     Given a Rust repository whose ci block is '{"release": {"uses": "local"}}'
+    And pubrules.json's protect block is {"checks": ["ci / passed"], "release_app": 5925482}
     When I run pubrules "sync"
     Then ci's release is given the app's client id and key
+    And ci's release is given no engine
+
+  Scenario Outline: From pubrel 0.13.0 the release job asks the engine for its token, and is passed no key
+    Given a Node repository whose ci block is '{"release": {"pubrel": "<pubrel>"<more>}}'
+    And pubrules.json's protect block is {"checks": ["ci / passed"]<app>}
+    When I run pubrules "sync"
+    Then it succeeds
+    And ci's release is given <secrets>
+    And ci's release is given <engine>
+    And ci's release may <rights>
+
+    Examples:
+      | pubrel | more                                    | app                      | secrets                     | engine                                                                     | rights                                  |
+      | 0.12.0 |                                         | , "release_app": 5925482 | the app's client id and key | no engine                                                                  | write contents                          |
+      | 0.12.0 | , "app-environment": "release-app"      | , "release_app": 5925482 | the app's client id and key | no engine                                                                  | write contents                          |
+      | 0.13.0 |                                         | , "release_app": 5925482 | no secrets                  | the engine "https://convergence.sustenaut.eu"                              | write contents and ask for an OIDC token |
+      | 0.13.0 | , "app-environment": "release-app"      | , "release_app": 5925482 | the app's client id and key | the engine "https://convergence.sustenaut.eu" and the environment "release-app" | write contents and ask for an OIDC token |
+      | 0.13.0 | , "engine": "https://engine.example"    | , "tags": false          | no secrets                  | the engine "https://engine.example"                                        | write contents and ask for an OIDC token |
+      | 0.13.0 | , "engine": false                       | , "release_app": 5925482 | the app's client id and key | no engine                                                                  | write contents and ask for an OIDC token |
+      | 1.0.0  |                                         | , "tags": false          | the app's client id and key | no engine                                                                  | write contents and ask for an OIDC token |
+
+  Scenario: The repository's own release workflow asks the engine release.engine names
+    Given a Rust repository whose ci block is '{"release": {"uses": "local", "engine": "https://engine.example", "app-environment": "release-app"}}'
+    When I run pubrules "sync"
+    Then ci's release is given the app's client id and key
+    And ci's release is given the engine "https://engine.example" and the environment "release-app"
+
+  Scenario: The release job's OIDC token is declared on ci.yml
+    Given a Node repository whose ci block is '{"release": {"pubrel": "0.13.0"}, "jobs": {"sonar": false}}'
+    And a file "integrations.json" holding "{"uses": []}"
+    When I run pubrules "sync"
+    Then it succeeds
+    And the file "integrations.json" includes ""plugin": "github.actions-oidc""
 
   Scenario: The release workflow comes at the pubrel the ci block names
     Given a Node repository whose ci block is '{"release": {"pubrel": "0.5.4", "with": {"semver-checks-version": "0.51.0"}}}'
@@ -828,6 +862,10 @@ Feature: pubrules sync writes a repository's CI from pubrules.json: one ci.yml, 
       | {"matrix": {}}                             | block has no setting matrix                     |
       | {"cron": "daily"}                          | cron must be a schedule of five fields          |
       | {"release": {"pubrel": "latest"}}          | release.pubrel must be a version                |
+      | {"release": {"pubrel": "0.13.0", "engine": "http://engine.example"}} | release.engine must be an https address, or false |
+      | {"release": {"pubrel": "0.13.0", "engine": true}} | release.engine must be an https address, or false |
+      | {"release": {"pubrel": "0.13.0", "app-environment": "release-app"}} | beside an engine |
+      | {"release": {"pubrel": "0.13.0", "engine": "https://e.example", "app-environment": ""}} | release.app-environment must be an environment's name |
       | {"release": {"uses": "remote"}}            | release.uses can only be "local"                |
       | {"release": {"uses": "local", "pubrel": "0.5.4"}} | and then names no pubrel                 |
 
