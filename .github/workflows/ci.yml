@@ -93,8 +93,11 @@ jobs:
     # The release app's token tags the release: the tag ruleset lets only
     # it through.
     secrets: { RELEASE_APP_CLIENT_ID: '${{ secrets.RELEASE_APP_CLIENT_ID || vars.RELEASE_APP_CLIENT_ID }}', RELEASE_APP_KEY: '${{ secrets.RELEASE_APP_KEY }}' }
+    # id-token: for pubrel 0.13.0, whose job on main asks for it: GitHub starts nothing
+    # where a caller does not allow it.
     permissions:
       contents: write
+      id-token: write
 
   # A merged pull request labelled release-pubrules: its release, checked, and cut by
   # the convergence engine once a member of package-release-squad approves it. As

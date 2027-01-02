@@ -1139,7 +1139,10 @@ a release is due (the ci block's `release.engine`, an https address, the
 convergence engine's by default, or false to pass the two secrets as before).
 A repository the engine is built with names an environment that holds the key
 for the day the engine is broken, `release.app-environment`, and `pubrules
-protect` keeps that environment to main. A tag pushed by hand is refused. A repository
+protect` keeps that environment to main. The convergence engine takes a job in
+no other environment than `release-app`, so call it that. A repository that
+writes its own ci.yml allows the release job `id-token: write` before its
+pubrel reaches 0.13.0, or GitHub starts nothing there. A tag pushed by hand is refused. A repository
 that releases no tags, such as a site, goes without the tag ruleset:
 `"tags": false` in its entry, or `--no-tags`. It calls the GitHub API through
 `gh`, signed in as the repositories' owner, since only an admin may change
