@@ -111,6 +111,31 @@ def other_workflow(repo, file, name, on):
     path.write_text(f"{named}on: {on}\njobs: {{}}\n")
 
 
+def add_job(repo, name, job):
+    path = repo / ".github" / "workflows" / "ci.yml"
+    path.write_text(path.read_text() + f"\n  {name}: {json.dumps(job)}\n")
+
+
+@given("its ci.yml has the release job too")
+def release_job(repo):
+    add_job(repo, "release", {"needs": "ci", "uses": "example-org/pubrel/.github/workflows/release.yml@v0.12.0"})
+
+
+@when(parsers.re(r'its ci.yml has the job "(?P<job>[^"]+)" named "(?P<name>[^"]*)" too'))
+def own_job(repo, job, name):
+    add_job(repo, job, {"runs-on": "ubuntu-latest", "steps": [], **({"name": name} if name else {})})
+
+
+@given(parsers.parse('its workspace has the library "{library}" and the program "{program}"'))
+def workspace(repo, library, program):
+    with (repo / "Cargo.toml").open("a") as f:
+        f.write('\n[workspace]\nmembers = ["crates/*"]\n')
+    for name, file in ((library, "lib.rs"), (program, "main.rs")):
+        (repo / "crates" / name / "src").mkdir(parents=True)
+        (repo / "crates" / name / "src" / file).write_text("")
+        (repo / "crates" / name / "Cargo.toml").write_text(f'[package]\nname = "{name}"\nversion = "0.1.0"\n')
+
+
 @when(parsers.parse('a person writes "{text}" in the page'))
 def person_writes(repo, text):
     page(repo).write_text(page(repo).read_text().replace("## Supported", f"{text}\n\n## Supported", 1))
@@ -178,6 +203,15 @@ def audit_finds_nothing(repo):
 def jobs_described():
     assert {k: set(v) for k, v in pages.WORDS.items()} == {k: set(v) for k, v in ci.JOBS.items()}
     assert {job for job, words in pages.WORDS["rust"].items() if words is None} <= set(standard.JOBS)
+
+
+@then("each job pubrules writes into ci.yml beside the plan's is described, and no other")
+def ci_jobs_described():
+    """Every job ci_workflow writes, by the keys its source gives them."""
+    source = (HERE / "src" / "pubrules" / "ci.py").read_text()
+    writer = source[source.index("def ci_workflow("):source.index("# What each kind's entry workflow is for")]
+    written = set(re.findall(r'(?:"|\\n)  ([a-z-]+):\\n', writer))
+    assert written == {"ci", *pages.CI_JOBS}
 
 
 @then("each make target of the Rust standard that CI runs is described, and no other")

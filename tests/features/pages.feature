@@ -92,12 +92,45 @@ Feature: The generated sections of SECURITY.md
       | on                                         | line                                                   |
       | pull_request                               | - `other.yml` runs on a pull request.                  |
       | {"push": {"branches": ["main"]}}           | - `other.yml` runs on a push to `main`.                |
-      | {"push": {"tags": ["v*"]}}                 | - `other.yml` runs on a push to tags like `v*`.        |
+      | {"push": {"tags": ["v*"]}}                 | - `other.yml` runs on a push of tags like `v*`.        |
+      | {"push": {"branches": ["main"], "paths": ["src/**"]}} | - `other.yml` runs on a push to `main` that changes certain files. |
+      | {"push": {"branches": "main", "tags": ["v*"], "paths": ["src/**"]}} | - `other.yml` runs on a push to `main` that changes certain files and on a push of tags like `v*`. |
+      | {"push": {"paths-ignore": ["docs/**"]}}    | - `other.yml` runs on every push that changes certain files. |
+      | {"push": {"branches-ignore": ["main"]}}    | - `other.yml` runs on a push to any branch but `main`. |
+      | {"pull_request": {"branches": ["main"], "paths": ["src/**"]}} | - `other.yml` runs on a pull request into `main` that changes certain files. |
+      | {"pull_request": {"types": ["opened", "labeled"]}} | - `other.yml` runs on a pull request (opened, labeled). |
+      | {"release": {"types": ["published"]}}      | - `other.yml` runs when a release is published.        |
+      | {"release": {}}                            | - `other.yml` runs on any change to a release.         |
+      | {"merge_group": {"types": ["checks_requested"]}} | - `other.yml` runs in the merge queue.           |
       | {"schedule": [{"cron": "5 4 * * *"}]}      | - `other.yml` runs every day.                          |
       | {"schedule": [{"cron": "5 4 * * 1"}]}      | - `other.yml` runs on a schedule.                      |
       | {"workflow_run": {"workflows": ["ci"]}}    | - `other.yml` runs after `ci` has run.                 |
       | ["workflow_dispatch", "merge_group"]       | - `other.yml` runs when a person starts it and in the merge queue. |
       | workflow_call                              | Only other workflows start `other.yml`.                |
+
+  Scenario: The jobs of ci.yml that the table doesn't have are told under it
+    Given a Rust package "demo" on GitHub as "example-org/demo"
+    And its ci.yml has the release job too
+    When I run pubrules "pages" "--start"
+    Then it succeeds
+    And the file "SECURITY.md" includes "- `release`, on a pull request and in the merge queue, runs `pubrel check`, which holds that a change to the code records what it changes and a release is signed, as the version its changes require."
+    And the file "SECURITY.md" includes "On a push to `main` it tags the version that was released, which it has the right to do."
+    When its ci.yml has the job "smoke" named "ci / smoke" too
+    And I run pubrules "pages" "--write"
+    Then the file "SECURITY.md" includes "- `smoke` (ci / smoke) is this repository's own."
+    When its ci.yml has the job "probe" named "" too
+    And I run pubrules "pages" "--check"
+    Then it fails
+    And stderr mentions "the job probe of .github/workflows/ci.yml has no name"
+
+  Scenario: Overflow checks are told for each way a crate is built
+    Given a Rust package "demo" on GitHub as "example-org/demo"
+    And its workspace has the library "demo-core" and the program "demo-cli"
+    When I run pubrules "pages" "--start"
+    Then it succeeds
+    And the file "SECURITY.md" includes "`unsafe` code is not forbidden in `demo-cli` and `demo-core`, and is in every other published crate's own code."
+    And the file "SECURITY.md" includes "Programs built in this repository keep integer overflow checks in a release build. `cargo install` builds `demo-cli` without them"
+    And the file "SECURITY.md" includes "A program that uses a crate from here as a library sets that itself."
 
   Scenario: The quality audit finds no claim on a new page that the workflows don't bear out
     Given a Rust package "demo" on GitHub as "example-org/demo"
@@ -162,6 +195,7 @@ Feature: The generated sections of SECURITY.md
 
   Scenario: Every job, make target and default of pubrules' CI has its words
     Then each CI job pubrules has is described, and no other
+    And each job pubrules writes into ci.yml beside the plan's is described, and no other
     And each make target of the Rust standard that CI runs is described, and no other
     And what a job runs where the ci block doesn't say is what its workflow runs
     And each kind of file CI's plan leaves unread is described, and no other
@@ -178,6 +212,9 @@ Feature: The generated sections of SECURITY.md
       | name  | on           | message                                        |
       |       | pull_request | .github/workflows/other.yml has no name        |
       | other | gollum       | no words for the event gollum                  |
+      | other | {"push": {"tags-ignore": ["v*"]}} | no words for tags-ignore under push |
+      | other | {"push": {"branches": ["!old"]}}  | no words for branches under push    |
+      | other | {"workflow_run": {"workflows": ["ci"], "types": ["requested"]}} | no words for types under workflow_run |
 
   Scenario: A repository whose address nothing names is told
     Given a Rust package "demo" with no address

@@ -148,10 +148,58 @@ COLUMNS = {"pull_request": "Pull request", "merge_group": "Merge queue", "push":
 DAILY = re.compile(r"\d+ \d+ \* \* \*")
 
 
+# What each event's entry may say: a filter the words leave out would claim more than what
+# runs, so one that isn't here stops the page. What a workflow takes and gives is no filter.
+FILTERS: dict[str, set[str]] = {
+    "pull_request": {"branches", "paths", "paths-ignore", "types"},
+    "pull_request_target": {"branches", "paths", "paths-ignore", "types"},
+    "merge_group": {"branches"},
+    "push": {"branches", "branches-ignore", "tags", "paths", "paths-ignore"},
+    "release": {"types"},
+    "workflow_run": {"workflows", "branches"},
+    "workflow_call": {"inputs", "outputs", "secrets"},
+    "repository_dispatch": {"types"},
+    "workflow_dispatch": {"inputs"},
+}
+# The only kind of these events that is worth no word: the one GitHub has, and "has run".
+PLAIN = {"merge_group": ["checks_requested"], "workflow_run": ["completed"]}
+
+
+def values(given: dict[str, Any], name: str) -> list[str]:
+    """A filter's values, which GitHub takes as a list or as one."""
+    found = given.get(name) or []
+    return [found] if isinstance(found, str) else [str(v) for v in found]
+
+
+def coded(given: dict[str, Any], name: str) -> list[str]:
+    return [f"`{v}`" for v in values(given, name)]
+
+
+def files_of(given: dict[str, Any]) -> str:
+    return " that changes certain files" if given.get("paths") or given.get("paths-ignore") else ""
+
+
+def on_pull_request(given: dict[str, Any]) -> str:
+    into = coded(given, "branches")
+    kinds = values(given, "types")
+    return ("on a pull request" + (f" into {listed(into)}" if into else "") + files_of(given)
+            + (f" ({', '.join(kinds)})" if kinds else ""))
+
+
 def on_push(given: dict[str, Any]) -> str:
-    branches, tags = given.get("branches") or [], given.get("tags") or []
-    places = [*(f"`{b}`" for b in branches), *(f"tags like `{t}`" for t in tags)]
-    return f"on a push to {listed(places)}" if places else "on every push"
+    """A filter on files holds for branches, never for tags."""
+    but, tags = coded(given, "branches-ignore"), [f"tags like {t}" for t in coded(given, "tags")]
+    to = coded(given, "branches") or ([f"any branch but {listed(but)}"] if but else [])
+    if not to and not tags:
+        return f"on every push{files_of(given)}"
+    said = ([f"on a push to {listed(to)}{files_of(given)}"] if to else []) + (
+        [f"on a push of {listed(tags)}"] if tags else [])
+    return listed(said)
+
+
+def on_release(given: dict[str, Any]) -> str:
+    kinds = values(given, "types")
+    return f"when a release is {listed(kinds)}" if kinds else "on any change to a release"
 
 
 def on_schedule(given: list[dict[str, str]]) -> str:
@@ -159,25 +207,41 @@ def on_schedule(given: list[dict[str, str]]) -> str:
 
 
 def on_run(given: dict[str, Any]) -> str:
-    return f"after {listed([f'`{n}`' for n in given['workflows']])} has run"
+    where = coded(given, "branches")
+    return f"after {listed(coded(given, 'workflows'))} has run" + (f" on {listed(where)}" if where else "")
 
 
 # When a workflow runs, by its event and what the workflow says of it.
 EVENTS: dict[str, Words] = {
-    "pull_request": lambda g: "on a pull request" + (" that changes certain files" if g.get("paths") else ""),
-    "pull_request_target": "on a pull request, with `main`'s own copy of the workflow",
-    "merge_group": "in the merge queue",
+    "pull_request": on_pull_request,
+    "pull_request_target": lambda g: f"{on_pull_request(g)}, with `main`'s own copy of the workflow",
+    "merge_group": lambda g: "in the merge queue" + (f" of {listed(coded(g, 'branches'))}" if g.get("branches") else ""),
     "push": on_push,
-    "release": "when a release is published",
+    "release": on_release,
     "workflow_run": on_run,
     "workflow_call": "when another workflow calls it",
-    "repository_dispatch": "when another program asks for it",
+    "repository_dispatch": lambda g: "when another program asks for it" + (
+        f" ({', '.join(coded(g, 'types'))})" if g.get("types") else ""),
     "workflow_dispatch": "when a person starts it",
 }
 
 
 def says(words: Words, given: Any) -> str:
     return words if isinstance(words, str) else words(given)
+
+
+def told(name: str, event: str, given: Any) -> str:
+    """When the workflow `name` runs by this event, or Unsaid."""
+    if event == "schedule":
+        return on_schedule(given)
+    if event not in EVENTS:
+        raise Unsaid(f"no words for the event {event} of {WORKFLOWS}/{name}")
+    given = {k: v for k, v in given.items() if not (k == "types" and values(given, k) == PLAIN.get(event))}
+    left_out = sorted(set(given) - FILTERS[event])
+    left_out += sorted({k for k in ("branches", "branches-ignore", "tags") for v in values(given, k) if v.startswith("!")})
+    if left_out:
+        raise Unsaid(f"no words for {listed(left_out)} under {event} of {WORKFLOWS}/{name}")
+    return says(EVENTS[event], given)
 
 
 def triggers(workflow: dict[Any, Any]) -> dict[str, Any]:
@@ -303,6 +367,36 @@ def skipped(on: dict[str, dict[str, str]], plan: dict[str, Any]) -> list[str]:
     return out
 
 
+# The jobs of ci.yml that aren't in the plan: pubrel's release job, the release a label asks
+# for, and the site's check. Each is pubrules' to write (ci.ci_workflow), or a copy of it.
+RELEASE_CHECKS = ["a change to the code records what it changes", "a release is signed, as the version its changes require"]
+API_CHECK = "a library's public API is compared with its last release"
+CI_JOBS: dict[str, str] = {
+    "release": "`release`, on a pull request and in the merge queue, runs `pubrel check`, which holds that {checks}. On a push to `main` "
+               "it tags the version that was released, which it has the right to do.",
+    "label-release": "`label-release`, on a push to `main`, starts the release that a merged pull request's label asks for.",
+    "site": "`site`, on a pull request and in the merge queue, builds the site and checks it as a deploy would. "
+            "It deploys nothing.",
+}
+
+
+def ci_jobs(repo: Repository) -> list[str]:
+    """A line for each job of ci.yml beside the one the plan is for."""
+    out = []
+    for name, job in repo.workflows.get(Path(CI).name, {}).get("jobs", {}).items():
+        called = re.sub(r"@.*", "", job.get("uses", "")).rsplit("/", 1)[-1]
+        if called in ENTRY.values() and "plan" in (job.get("with") or {}):
+            continue
+        if name == "site" or (name in CI_JOBS and called == "release.yml"):
+            api = any(p.get("semver-checks") for p in repo.packages) and (job.get("with") or {}).get("semver-checks-version")
+            out.append("- " + CI_JOBS[name].replace("{checks}", listed([*RELEASE_CHECKS, *([API_CHECK] if api else [])])))
+        elif job.get("name"):
+            out.append(f"- `{name}` ({job['name']}) is this repository's own.")
+        else:
+            raise Unsaid(f"the job {name} of {CI} has no name, which says what it is for")
+    return out
+
+
 def checks(repo: Repository) -> str:
     out = []
     others = dict(repo.workflows)
@@ -321,18 +415,19 @@ def checks(repo: Repository) -> str:
             rest.append("A person can also start the nightly run by hand.")
         if rest:
             out += ["", " ".join(rest)]
+    jobs = ci_jobs(repo)
+    if jobs:
+        out += ["", "`ci.yml` has these jobs too:" if repo.ci else "The jobs of `ci.yml`:", "", *jobs]
     called, lines = [], []
     for name, workflow in others.items():
         when = triggers(workflow)
-        if unknown := [e for e in when if e not in EVENTS and e != "schedule"]:
-            raise Unsaid(f"no words for the event {listed(unknown)} of {WORKFLOWS}/{name}")
         if list(when) == ["workflow_call"]:
             called.append(f"`{name}`")
             continue
         title = workflow.get("name")
         if not title:
             raise Unsaid(f"{WORKFLOWS}/{name} has no name, which says what it is for")
-        said = [on_schedule(g) if e == "schedule" else says(EVENTS[e], g) for e, g in when.items()]
+        said = [told(name, e, g) for e, g in when.items()]
         lines.append(f"- `{name}`{'' if title == Path(name).stem else f' ({title})'} runs {listed(said)}.")
     if lines:
         out += ["", "The other workflows:" if repo.ci else "The workflows:", "", *lines]
@@ -345,8 +440,7 @@ def report(repo: Repository) -> str:
     return ("Report it privately through GitHub: "
             f"[report a vulnerability](https://github.com/{repo.slug}/security/advisories/new) "
             "(the repository's Security tab, \"Report a vulnerability\"). Please don't open a public issue for it.\n\n"
-            "Say which version is affected, how to reproduce it, and what an attacker could do. "
-            "You'll get a reply in the advisory.")
+            "Say which version is affected, how to reproduce it, and what an attacker could do.")
 
 
 def versions(repo: Repository) -> str:
@@ -409,32 +503,67 @@ def releases(repo: Repository) -> str:
     return "\n\n".join(out)
 
 
-def crates_here(repo: Repository) -> dict[str, dict[str, Any]]:
-    """Each published crate's lints, by its name."""
+# More programs than this are told of together.
+NAMED = 3
+
+
+@dataclass(frozen=True)
+class Crate:
+    """A published crate: its lints, and which ways of using it build it how."""
+
+    name: str
+    lints: dict[str, Any]
+    member: bool  # of a workspace, whose profiles aren't published with it
+    library: bool
+    program: bool
+
+
+def crates_here(repo: Repository) -> list[Crate]:
+    """Each published crate: those release.json releases, and those the crate standard holds
+    (conform.packages)."""
     from .conform import lints  # noqa: PLC0415
-    found = {}
+    found = []
     members = repo.cargo.get("workspace", {}).get("members", [])
     manifests = [repo.root / "Cargo.toml", *(p / "Cargo.toml" for m in members for p in sorted(repo.root.glob(m)))]
-    for manifest in dict.fromkeys(p for p in manifests if p.is_file()):
-        package = tomllib.loads(manifest.read_text(encoding="utf-8")).get("package")
-        names = repo.config.get("published")
-        if package and (package["name"] in names if names is not None else package.get("publish") not in (False, [])):
-            found[package["name"]] = lints(repo.root, manifest)
+    released = {(p.get("manifest") or {}).get("path") for p in repo.packages}
+    for path in dict.fromkeys(p for p in manifests if p.is_file()):
+        manifest = tomllib.loads(path.read_text(encoding="utf-8"))
+        package, names = manifest.get("package"), repo.config.get("published")
+        if package and (path.relative_to(repo.root).as_posix() in released or (
+                package["name"] in names if names is not None else package.get("publish") not in (False, []))):
+            source = path.parent / "src"
+            found.append(Crate(package["name"], lints(repo.root, path), path.parent != repo.root,
+                               "lib" in manifest or (source / "lib.rs").is_file(),
+                               "bin" in manifest or (source / "main.rs").is_file() or (source / "bin").is_dir()))
     return found
+
+
+def overflow(repo: Repository, held: list[Crate]) -> str:
+    """Cargo takes the release profile of what is being built: never a dependency's, and a
+    workspace's isn't in the crates it publishes."""
+    if not repo.cargo.get("profile", {}).get("release", {}).get("overflow-checks"):
+        return "Release builds don't check integer overflow."
+    out = ["Programs built in this repository keep integer overflow checks in a release build."]
+    if without := [f"`{c.name}`" for c in held if c.member and c.program]:
+        which = listed(without) if len(without) <= NAMED else "the programs published from its workspace"
+        out.append(f"`cargo install` builds {which} without them, since a workspace's settings "
+                   "are not published with its crates.")
+    if any(c.library for c in held):
+        out.append("A program that uses a crate from here as a library sets that itself.")
+    return " ".join(out)
 
 
 def code_rules(repo: Repository) -> str:
     from .conform import level  # noqa: PLC0415
     held = crates_here(repo)
-    allowed = [f"`{name}`" for name, table in held.items() if level(table, "rust", "unsafe_code") != "forbid"]
+    allowed = [f"`{c.name}`" for c in held if level(c.lints, "rust", "unsafe_code") != "forbid"]
     if allowed:
         unsafe = f"`unsafe` code is not forbidden in {listed(allowed)}" + (
-            "." if len(allowed) == len(held) else ", and is in every other published crate.")
+            "." if len(allowed) == len(held) else ", and is in every other published crate's own code.")
     else:
-        unsafe = "`unsafe` code is forbidden" + (" in every published crate" if len(held) > 1 else "") + \
-                 " (`unsafe_code = \"forbid\"`)."
-    overflow = repo.cargo.get("profile", {}).get("release", {}).get("overflow-checks")
-    out = [unsafe, "Release builds " + ("keep integer overflow checks." if overflow else "don't check integer overflow.")]
+        unsafe = ("`unsafe` code is forbidden in " + ("every published crate's" if len(held) > 1 else "the crate's")
+                  + " own code (`unsafe_code = \"forbid\"`). Its dependencies may have some.")
+    out = [unsafe, overflow(repo, held)]
     targets = [f"`{p.stem}`" for p in sorted((repo.root / "fuzz" / "fuzz_targets").glob("*.rs"))]
     if targets:
         out.append(f"The fuzz targets are {listed(targets)}." if len(targets) > 1 else f"The fuzz target is {targets[0]}.")
@@ -532,7 +661,8 @@ def start(root: Path, config: dict[str, Any]) -> tuple[list[str], bool]:
     except Unsaid as e:
         return [f"pubrules: {PAGE}: {line}" for line in str(e).splitlines()], True
     path.write_text(text, encoding="utf-8")
-    return [f"wrote    {PAGE}; write its part \"{THREATS.format(name=name)}\""], False
+    return [f"wrote    {PAGE}; write its part \"{THREATS.format(name=name)}\"",
+            "its report link works once \"Private vulnerability reporting\" is on in the repository's security settings"], False
 
 
 def main(root: Path, config: dict[str, Any], args: Any) -> int:

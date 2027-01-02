@@ -1605,7 +1605,7 @@ between two comments that a reader doesn't see:
 - A page with none of these comments is left alone. With one, it must have every section that
   applies, once: `sync` names the two lines each missing one needs, and writes nothing until
   the page has them.
-- A workflow that has no `name`, or runs on an event the rules have no words for, stops the
+- A workflow or a job of ci.yml with no `name`, or an event or filter the rules have no words for, stops the
   page and is named. The page has no version and no count, so a release doesn't change it.
 
 ## Jobs
