@@ -33,7 +33,6 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
 import sys
 import tomllib
 from collections.abc import Callable
@@ -224,14 +223,15 @@ class Repository:
         fork's checkout then makes the same page."""
         urls = self._toml("pyproject.toml").get("project", {}).get("urls", {})
         npm = self._json("package.json").get("repository") or ""
-        origin = subprocess.run(["git", "remote", "get-url", "origin"], cwd=self.root, capture_output=True,
-                                text=True, check=False).stdout.strip()
         for address in (*(v for k, v in urls.items() if k.lower() in ("repository", "source")),
                         self.cargo.get("package", {}).get("repository"),
                         self.cargo.get("workspace", {}).get("package", {}).get("repository"),
-                        npm.get("url") if isinstance(npm, dict) else npm, origin):
+                        npm.get("url") if isinstance(npm, dict) else npm):
             if isinstance(address, str) and (found := SLUG.search(address)):
                 return found[1]
+        from .protect import origin_slug  # noqa: PLC0415
+        if slug := origin_slug(self.root):
+            return slug
         raise Unsaid("no manifest names the repository's address on GitHub, and origin is not there")
 
     @cached_property

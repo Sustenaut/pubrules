@@ -272,6 +272,12 @@ def has(repo, paths):
         assert (repo / path.strip('"')).is_file(), path
 
 
+@given(parsers.parse('the origin remote is "{url}"'))
+def origin_remote(repo, url):
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "remote", "add", "origin", url], check=True)
+
+
 @given("PUBRULES_ANY_VERSION is set")
 def any_version(env):
     env["PUBRULES_ANY_VERSION"] = "1"

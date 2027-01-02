@@ -32,6 +32,7 @@
         "src/pubrules/crates.py",
         "src/pubrules/jobs.py",
         "src/pubrules/nightly.py",
+        "src/pubrules/pages.py",
         "src/pubrules/release_wave.py"
       ],
       "mode": "required"

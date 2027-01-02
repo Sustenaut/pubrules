@@ -184,3 +184,10 @@ Feature: The generated sections of SECURITY.md
     When I run pubrules "pages" "--start"
     Then it fails
     And stderr mentions "section report: no manifest names the repository's address on GitHub"
+
+  Scenario: Without an address in the manifest, the page names the repository it was cloned from
+    Given a Rust package "demo" with no address
+    And the origin remote is "git@github.com:example-org/demo.git"
+    When I run pubrules "pages" "--start"
+    Then it succeeds
+    And the file "SECURITY.md" includes "https://github.com/example-org/demo/security/advisories/new"
