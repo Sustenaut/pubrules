@@ -28,7 +28,7 @@ def shape(value) -> str:
         bases = ", ".join(b.__name__ for b in value.__bases__)
         own = [f"{name}{inspect.signature(member)}" for name, member in sorted(vars(value).items())
                if inspect.isfunction(member) and (name == "__init__" or not name.startswith("_"))]
-        return f"class({bases}) " + "; ".join(own)
+        return f"class({bases}) {'; '.join(own)}".rstrip()
     if inspect.isfunction(value):
         return f"function{inspect.signature(value)}"
     if isinstance(value, (str, int, float, bool)):

@@ -260,6 +260,12 @@ def user_repo(ctx, slug):
     written(ctx, slug)
 
 
+@given(parsers.parse('GitHub refuses to give "{slug}"\'s pubrules.json'))
+def refuses_file(ctx, slug):
+    tape(ctx).fault("github", "status 403", where=f"GET repos/{slug}/contents/pubrules.json",
+                    body=json.dumps({"message": "Resource not accessible by integration"}))
+
+
 @given(parsers.parse('GitHub refuses the merge queue in "{slug}"'))
 def refuses_queue(ctx, slug):
     tape(ctx).fault("github", "status 422", nth="first", where=f"POST repos/{slug}/rulesets",
@@ -284,6 +290,11 @@ def sent_ruleset(ctx, slug, checks, old, queue):
     sent = _sent(ctx, request, "branch")
     assert sent, f"GitHub was sent no {request} for main"
     assert sent[-1]["body"][1] == protect.ruleset(_checks(checks), not queue)
+
+
+@then(parsers.parse('GitHub was sent no ruleset for "{slug}"'))
+def sent_no_ruleset(ctx, slug):
+    assert not asked(ctx, "github", f"POST repos/{slug}/rulesets")
 
 
 @then(parsers.parse('GitHub was sent the tag ruleset for "{slug}"'))

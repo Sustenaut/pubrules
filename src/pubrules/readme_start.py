@@ -21,7 +21,12 @@ TITLES = {"install": "Installing", "versioning": "Versioning", "minimum": "Minim
 # A heading a person may have given the same part.
 THEIRS = {"install": r"install(?:ing|ation)?", "versioning": r"versioning", "security": r"security",
           "minimum": r"(?:minimum|supported) (?:supported )?(?:(?:python|rust|node(?:\.js)?) )?versions?", "licence": r"licen[cs]e"}
-HEADING = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t#]*$", re.M)
+HEADING = re.compile(r"^(#{1,6})[ \t]+(\S.*)$", re.M)
+
+
+def words(heading: re.Match[str]) -> str:
+    """A heading's text, without the `#` it may close with."""
+    return heading[2].rstrip(" \t#")
 
 
 def lacks(package: Package, held: set[str]) -> list[str]:
@@ -45,7 +50,7 @@ def opened(text: str, plain: str, names: list[str], marks: Callable[[str], tuple
     puts: list[tuple[int, int, str]] = []  # where, and at one place a heading's own section first
     for name in names:
         pair = "\n".join(marks(name))
-        theirs = next((m for m in below if re.fullmatch(THEIRS[name], m[2], re.I)), None)
+        theirs = next((m for m in below if re.fullmatch(THEIRS[name], words(m), re.I)), None)
         if theirs:
             puts.append((theirs.end(), 0, f"\n\n{pair}"))
         elif name == "install" and below:
@@ -106,11 +111,11 @@ def under(plain: str, text: str, names: list[str]) -> list[tuple[str, str]]:
     """The first line a person wrote under each heading that one of `names` now stands under."""
     out = []
     for name in names:
-        theirs = next((m for m in HEADING.finditer(plain) if len(m[1]) > 1 and re.fullmatch(THEIRS[name], m[2], re.I)), None)
+        theirs = next((m for m in HEADING.finditer(plain) if len(m[1]) > 1 and re.fullmatch(THEIRS[name], words(m), re.I)), None)
         if theirs:
             first = text[theirs.end():].lstrip().split("\n", 1)[0].strip()
             if first and not re.match(r"#{1,6}\s", first):
-                out.append((first, f"it stands under \"{theirs[2]}\", where the section {name} is now"))
+                out.append((first, f"it stands under \"{words(theirs)}\", where the section {name} is now"))
     return out
 
 

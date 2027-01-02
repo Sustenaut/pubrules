@@ -1220,6 +1220,12 @@ fails without them, and GitHub leaves them off on a new repository. An archived
 repository is left alone, since GitHub refuses to change one. `protect --check` reports
 them off.
 
+A new repository gets these settings before it has a `pubrules.json` on its default
+branch, because the pull request that brings the file can't pass its review job without
+them. `protect` says that the rulesets and environments wait for the file, and doesn't
+fail for that. A repository that has a ruleset but no `pubrules.json` has lost the file:
+`protect` changes nothing there, and fails.
+
 `auto_merge` is the repository's "Allow auto-merge" setting, which lets a
 pull request be set to merge by itself once the ruleset's required checks
 pass (`gh pr merge --auto`). It loosens nothing: the ruleset still decides
