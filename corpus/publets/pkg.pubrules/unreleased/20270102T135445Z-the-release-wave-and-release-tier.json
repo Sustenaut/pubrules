@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "The release-wave and release-tier workflows call `pubfleet waves next` and `--output`, so the caller locks pubfleet 0.20.0 or newer in the same pull request as it moves this pin"
-}
