@@ -62,6 +62,7 @@ tier = 2
 [tool.pubdep.cublets]
 audit_package = {programs = ["pubrel"]}
 derived = {programs = ["pubdep"]}
+programs = {programs = []}  # a package's own, by the names in its pyproject.toml
 floors = {programs = ["cargo", "npm"]}
 integrations_file = {programs = ["integrations"]}
 locking = {programs = ["pip", "pubdep"]}

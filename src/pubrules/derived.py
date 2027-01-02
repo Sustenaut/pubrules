@@ -10,6 +10,8 @@ The files pubrules knows (`files`):
 
 - the cublets record, `src/PKG/cublets.json`, where pyproject.toml has a `[tool.pubdep]` table:
   `pubdep cublets --write` makes it and `pubdep cublets --check` holds it to its rules
+- `interface.json` beside a README with the section `commands`, from what the package's programs
+  answer to `--describe` (programs.py); always committed, since `sync` makes the section from it
 - each file pubrules.json's `derived` block names, `{"path": ..., "write": [...]}`, with an
   optional `"check": [...]` that also holds it to rules of its own.
 
@@ -24,13 +26,14 @@ command failed, or a built one is missing, and puts each committed one back as i
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 import sys
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, TextIO
+
+from .programs import tool_env
 
 BLOCK = "derived"
 KEYS = {"built", "files"}
@@ -106,23 +109,20 @@ def files(root: Path, config: dict[str, Any]) -> list[Derived]:
     out: list[Derived] = []
     if (record := record_path(root)) is not None:
         out.append(Derived(record, ("pubdep", "cublets", "--write"), ("pubdep", "cublets", "--check"), built))
+    from . import pages  # noqa: PLC0415
+    for package in pages.describing(pages.Repository(root, config)):
+        out.append(Derived(pages.programs.interface_path(package).relative_to(root).as_posix(),
+                           ("pubrules", "pages", "--write", "--programs")))
     for entry in (given.get("files", []) if isinstance(given, dict) else []):
         out.append(Derived(entry["path"], tuple(entry["write"]), tuple(entry.get("check") or ()), built))
     return out
 
 
-def _env(root: Path) -> dict[str, str]:
-    """The environment the commands run in: the repository's .venv first on PATH, as `make` runs them."""
-    venv = root / ".venv" / "bin"
-    env = dict(os.environ)
-    if venv.is_dir():
-        env["PATH"] = f"{venv}{os.pathsep}{env.get('PATH', '')}"
-    return env
-
-
 def _run(root: Path, command: tuple[str, ...], say: TextIO | None = None) -> bool:
+    # This pubrules, not whichever PATH has.
+    words = [sys.executable, "-m", "pubrules.cli", *command[1:]] if command[0] == "pubrules" else list(command)
     try:
-        return subprocess.run(list(command), cwd=root, env=_env(root), check=False, stdout=say).returncode == 0
+        return subprocess.run(words, cwd=root, env=tool_env(root), check=False, stdout=say).returncode == 0
     except OSError as e:
         print(f"pubrules: {command[0]}: {e.strerror}", file=sys.stderr)
         return False

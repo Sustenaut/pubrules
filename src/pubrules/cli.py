@@ -303,11 +303,15 @@ def pages(ctx: Context) -> int:
     a = ctx.args
     if a.start + a.write + a.check != 1:
         raise UsageError("pages takes one of --start, --write, --check")
+    if a.start and a.programs:
+        raise UsageError("pages --programs goes with --write or --check")
     return run(Path.cwd(), read_config(Path.cwd()), a)
 
 
 pages.option("--start", action="store_true", help="write a SECURITY.md where there is none, with every section that applies")
 pages.option("--write", action="store_true", help="make the generated sections again")
+pages.option("--programs", action="store_true",
+             help="with --write or --check: interface.json instead, from the installed programs; --write makes the README's commands from it too")
 
 
 @command("supply-chain", help="Write each crate's SUPPLY-CHAIN.md, or with --check verify it.", audience=ANYONE, writes="local",

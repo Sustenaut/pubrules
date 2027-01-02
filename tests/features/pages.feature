@@ -309,5 +309,96 @@ Feature: The generated sections of SECURITY.md
       | minimum    | section minimum: no manifest beside this README          |
       | security   | section security: there is no SECURITY.md to point to    |
       | licence    | section licence: the manifests beside this README name no licence |
-      | commands   | pubrules makes no section commands here                  |
+      | colours    | pubrules makes no section colours here                   |
       | install, install | it has the section install 2 times                 |
+
+  @rule:pages.commands
+  Rule: interface.json is what the installed programs say of themselves, and a README's commands are made from it
+
+  Scenario: The section has every command, option and variable, and interface.json one command a line
+    Given a Python package "demo" on GitHub as "example-org/demo"
+    And its program "demo" describes itself
+    And its README has the sections "commands"
+    When I run pubrules "pages" "--write" "--programs"
+    Then it succeeds
+    And the file "README.md" includes "| `demo paint [COLOUR...]` | Paint a \*wall\*, `a\|b` at a time. | files on this computer |"
+    And the file "README.md" includes "| `demo shared wash` | Wash it. | something beyond this computer, once you say yes |"
+    And the file "README.md" includes "Only CI and other programs run `demo tick`."
+    And the file "README.md" includes "| `-s`, `--size OLD NEW` | how large (required) |"
+    And the file "README.md" includes "| `DEMO_HOME` | where paint is |"
+    And interface.json has a line for the program and for each of "paint, shared wash, tick"
+    And interface.json has no version
+
+  Scenario: What every program built with pubcli shares is in neither file
+    Given a Python package "demo" on GitHub as "example-org/demo"
+    And its program "demo" describes itself
+    And its README has the sections "commands"
+    When I run pubrules "pages" "--write" "--programs"
+    Then the file "README.md" includes "`--check` shows whether a command would change files here"
+    And the file "README.md" includes "the exit codes are in [pubcli's rules]"
+    Given a newer pubcli words what it gives "demo" differently, and says more
+    When I run pubrules "pages" "--check" "--programs"
+    Then it succeeds
+
+  Scenario: sync makes the section from interface.json, with no program installed
+    Given a Python package "demo" on GitHub as "example-org/demo"
+    And its program "demo" describes itself
+    And its README has the sections "commands"
+    When I run pubrules "pages" "--write" "--programs"
+    Given the program "demo" is gone
+    When a person changes "Wash it." to "Wash nothing." in the README
+    And I run pubrules "pages" "--check"
+    Then it fails
+    And stderr mentions "README.md's generated sections are out of date"
+    When I run pubrules "pages" "--write"
+    Then it succeeds
+    And the file "README.md" includes "| `demo shared wash` | Wash it. |"
+
+  Scenario: A command that changes puts interface.json out of date, and derived makes both again
+    Given a Python package "demo" on GitHub as "example-org/demo"
+    And its program "demo" describes itself
+    And its README has the sections "commands"
+    When I run pubrules "derived" "--write"
+    Then it succeeds
+    When I run pubrules "derived" "--check"
+    Then it succeeds
+    Given its program "demo" has the option "--dry" too
+    When I run pubrules "pages" "--check" "--programs"
+    Then it fails
+    And stderr mentions "interface.json is out of date; run `pubrules derived --write`"
+    When I run pubrules "derived" "--check"
+    Then it fails
+    And stderr mentions "interface.json: out of date in the commit; run `pubrules derived --write`"
+    When I run pubrules "derived" "--write"
+    Then the file "README.md" includes "`--dry`"
+    When I run pubrules "pages" "--check"
+    Then it succeeds
+
+  Scenario Outline: A section with no interface.json it can be made from is refused
+    Given a Python package "demo" on GitHub as "example-org/demo"
+    And <state>
+    And its README has the sections "commands"
+    When I run pubrules "pages" "--check"
+    Then it fails
+    And stderr mentions "pubrules: README.md: section commands: <message>"
+    And its README is as it was
+
+    Examples:
+      | state                                       | message                                                          |
+      | its manifest installs the program "demo"    | it is made from interface.json, which isn't here                 |
+      | its interface.json is of another schema     | interface.json isn't one this pubrules reads                     |
+      | it installs no program                      | the manifest beside this README installs no Python program        |
+
+  Scenario Outline: A program that can't say what it does leaves both files as they were
+    Given a Python package "demo" on GitHub as "example-org/demo"
+    And its program "demo" <does>
+    And its README has the sections "commands"
+    When I run pubrules "pages" "--write" "--programs"
+    Then it fails
+    And stderr mentions "pubrules: interface.json: <message>"
+    And its README is as it was
+
+    Examples:
+      | does                        | message                                                |
+      | isn't installed             | demo isn't installed here                              |
+      | doesn't know --describe     | demo --describe does not answer with pubcli.describe/1 |

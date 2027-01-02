@@ -11,6 +11,20 @@ Every package tests its behaviour the same way: Gherkin feature files, run
 by pytest-bdd (or cucumber-js and quickpickle in Node), with pubtest's steps,
 driving the built program as a user would. pubrules is that setup, written once.
 
+## Installing
+
+<!-- pubrules:begin install -->
+
+From PyPI:
+
+```sh
+pip install pubrules
+```
+
+It installs the command `pubrules`.
+
+<!-- pubrules:end install -->
+
 ## The steps: pubtest
 
 The pytest plugin and the Gherkin steps every suite loads are
@@ -1623,6 +1637,7 @@ A README has any of these, beside the root's manifests or a released package's:
 | `versioning` | what a version says, and where the changes are | release.json |
 | `security` | where to report a vulnerability | SECURITY.md, the repository's address |
 | `licence` | its licence | the manifests, LICENSE |
+| `commands` | every command, with its options and variables | `interface.json` beside the README |
 
 - `pubrules sync` makes the sections and `sync --check` fails where one differs, so CI holds
   them in every language. `pubrules pages --write` and `--check` do that part alone.
@@ -1633,6 +1648,11 @@ A README has any of these, beside the root's manifests or a released package's:
   section that applies, once: `sync` names the two lines each missing one needs, and writes
   nothing until the page has them. A README has only those a person put in it, so a long one
   can take them one at a time.
+- `interface.json` is what the package's installed programs answer to `--describe`, one command
+  a line, without a version. `pubrules derived --write` makes it, and the section with it, and
+  CI's `derived --check` holds it. So `sync` needs no program installed for the section. What
+  every program built with pubcli shares is in neither. A release's tag holds its interface,
+  which a later version can be compared with. Only Python programs are asked so far.
 - In a code block or between backticks, the comments are only shown, as above.
 - A workflow or a job of ci.yml with no `name`, or an event or filter the rules have no words for, stops the
   page and is named. So does a README's section that nothing in the repository can answer. A page has no version and no count, so a release doesn't change it.
@@ -1916,6 +1936,422 @@ first consumer: its CI runs through `python-ci.yml` from this checkout, and
 it is released with [pubrel](https://github.com/Sustenaut/pubrel). Its
 package publet, `pkg.pubrules`, lives in `corpus/`.
 
+## Commands
+
+<!-- pubrules:begin commands -->
+
+| Command | What it does | What it changes |
+| --- | --- | --- |
+| `pubrules audit` | Check a release's quality audit (RS-REL-01). Give --check or --standard; audit-prepare writes one. | nothing |
+| `pubrules audit-draft` | Have Claude draft the rules left for review in an audit report. It sends the package's diff to the Claude API, which costs money. | something beyond this computer, once you say yes |
+| `pubrules audit-prepare` | Write a release's audit report with every rule a machine can decide. It runs cargo and the repository's make targets, and takes some minutes. | files on this computer |
+| `pubrules bump` | Move this repository to this pubrules: managed files, lock, workflow pins. | files on this computer |
+| `pubrules conform` | Check the standard's required files and settings, and the exceptions. | nothing |
+| `pubrules decisions check` | Fail on a malformed statement, a broken link or a stale TIMELINE.md. | nothing |
+| `pubrules decisions require-new BASE` | Fail unless the commits since BASE add a Y-statement, or only move versions and a standing statement covers that. | nothing |
+| `pubrules decisions tests NNNN` | List the scenarios tagged @adr-NNNN. | nothing |
+| `pubrules decisions timeline` | Write TIMELINE.md from the log. | files on this computer |
+| `pubrules derived` | The generated files: make them, check them, or list them. It runs the commands pubrules.json names. Give one of --write, --check, --list, --sums, --recorded and --wheel. | files on this computer |
+| `pubrules doc-coverage [CRATE...]` | Write each library's TESTING.md, or with --check verify it. | files on this computer |
+| `pubrules gherkin` | Check that every test is a Gherkin scenario (TEST-01..03), and list the exceptions. | nothing |
+| `pubrules init` | Write the shared files into this repository. | files on this computer |
+| `pubrules jobs` | Print the workflows of this repository that a person can start, as JSON: what a package or the jobs block declares. | nothing |
+| `pubrules lock` | Pin tests/requirements.txt with hashes, each new third-party version once it is 3 days old. --take skips that wait, which is there because a malicious release is mostly found within days. | files on this computer |
+| `pubrules new` | Start a new Rust package that meets the standard, in an empty repository. It makes the package's release key, which is a person's. | files on this computer |
+| `pubrules pages` | The generated sections of SECURITY.md and READMEs, which sync makes too. Give one of --start, --write and --check. | files on this computer |
+| `pubrules protect [REPO...]` | Put pubrules' rulesets on the default branch and the release tags of each repository. It shows how each differs, then asks. | something beyond this computer, once you say yes |
+| `pubrules supply-chain CRATE...` | Write each crate's SUPPLY-CHAIN.md, or with --check verify it. | files on this computer |
+| `pubrules sync` | Rewrite the managed files, or with --check verify them. | files on this computer |
+
+Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubrules cache prune`, `pubrules cache run NAME [-- COMMAND...]`, `pubrules crates`, `pubrules floors apply FILE`, `pubrules floors check [FILE]`, `pubrules images`, `pubrules label-release ask`, `pubrules label-release bundle`, `pubrules label-release cut`, `pubrules label-release label`, `pubrules label-release plan`, `pubrules label-release tier-look`, `pubrules label-release tier-plan`, `pubrules label-release wave-approve`, `pubrules label-release wave-done`, `pubrules label-release wave-plan`, `pubrules label-release wave-take`, `pubrules label-release whole-approve`, `pubrules label-release whole-list`, `pubrules nightly`, `pubrules pins`, `pubrules record TEXT`, `pubrules required`, `pubrules service-needs`, `pubrules tools check`, `pubrules tools install NAME@VERSION...` and `pubrules wave-pins`.
+
+<details>
+<summary>Every option</summary>
+
+`pubrules audit`
+
+| Option | What it does |
+| --- | --- |
+| `--check PACKAGE VERSION` | pass only if audit/PACKAGE-VERSION.md is current, blocks nothing and has nothing left to review; without them, the release pubrel prepare is cutting ($PUBREL_PACKAGE, $PUBREL_VERSION) |
+| `--standard` | print the sha256 of the standard this pubrules ships, for a report's header |
+
+`pubrules audit-draft`
+
+| Option | What it does |
+| --- | --- |
+| `--package NAME` | the package being released (required) |
+| `--report FILE` | the report to draft into; by default audit/PACKAGE-VERSION.md |
+| `--model ID` | the Claude model; by default $PUBRULES_AUDIT_MODEL, or claude-opus-5-5 |
+
+`pubrules audit-prepare`
+
+| Option | What it does |
+| --- | --- |
+| `--package NAME` | the package being released (required) |
+| `--version VERSION` | the version being released; by default `pubrel next --package NAME` |
+| `--out FILE` | write here, not audit/PACKAGE-VERSION.md |
+| `--quick` | skip the docs.rs, MSRV and publish builds and the make targets |
+| `--force` | write over an existing report, a person's review in it too |
+| `--rescope` | hash the tree again into the existing report, once a person has checked its verdicts hold for what changed after it was made |
+
+`pubrules cache plan`
+
+| Option | What it does |
+| --- | --- |
+| `--github-output` | also append them to $GITHUB_OUTPUT |
+| `--fresh` | restore no fetched entry |
+| `--refresh` | restore no entry, fetched or made |
+
+`pubrules cache run`
+
+| Option | What it does |
+| --- | --- |
+| `NAME` | the entry of pubrules.json's cache block |
+| `[-- COMMAND...]` | the command and its own words, after -- |
+| `--unit VALUE` | what the entry's {unit} stands for |
+| `--output FILE` | a file the command writes; may be given again (repeatable) |
+
+`pubrules crates`
+
+| Option | What it does |
+| --- | --- |
+| `--report FILE` | write what was updated and skipped, as JSON |
+
+`pubrules decisions require-new`
+
+| Option | What it does |
+| --- | --- |
+| `BASE` | the commit the pull request starts from |
+
+`pubrules decisions tests`
+
+| Option | What it does |
+| --- | --- |
+| `NNNN` | the ADR's number |
+
+`pubrules derived`
+
+| Option | What it does |
+| --- | --- |
+| `--write` | make every generated file |
+| `--built` | with --write: only the files builds make |
+| `--list` | print them, as JSON |
+| `--sums` | make the built files and print each one's SHA-256, on one line: the fact a release records |
+| `--recorded` | make the built files, then fail where one is not what CHANGELOG.md's release records |
+| `--wheel FILE` | fail where a built file's copy in this wheel is not what CHANGELOG.md's release records |
+
+`pubrules doc-coverage`
+
+| Option | What it does |
+| --- | --- |
+| `[CRATE...]` | the crates; by default every published library here |
+
+`pubrules floors apply`
+
+| Option | What it does |
+| --- | --- |
+| `FILE` | the floors file |
+
+`pubrules floors check`
+
+| Option | What it does |
+| --- | --- |
+| `[FILE]` | the floors file (default: floors.json) |
+
+`pubrules init`
+
+| Option | What it does |
+| --- | --- |
+| `--kind KIND` | rust, utility, service or content (required) |
+| `--bin NAME` | the program under test, for \<NAME>\_BIN_DIR |
+| `--project NAME` | service: the Bitwarden Secrets Manager project (name or id) with-secrets reads, written to pubrules.json's bitwarden block |
+
+`pubrules label-release ask`
+
+| Option | What it does |
+| --- | --- |
+| `--package NAME` | the package (required) |
+| `--plan SHA256` | the approved plan's SHA-256, which the check job printed (required) |
+| `--hand-off FILE` | write a cut the engine hands this run here, and stop |
+| `--comment FILE` | write the pull request's comment here |
+| `--engine URL` | the convergence engine's address (default: https://convergence.sustenaut.eu) |
+| `--minutes N` | how long the run waits (default: 60) |
+
+`pubrules label-release bundle`
+
+| Option | What it does |
+| --- | --- |
+| `--package NAME` | the package (required) |
+| `--release ID` | the release's id, the ask step's output (required) |
+| `--cut FILE` | the file the ask step wrote with --hand-off (required) |
+| `--ready FILE` | what `pubrel ready --json` printed (required) |
+| `--bundle FILE` | the git bundle of the release commit (required) |
+| `--comment FILE` | write the pull request's comment here |
+| `--engine URL` | the convergence engine's address (default: https://convergence.sustenaut.eu) |
+
+`pubrules label-release cut`
+
+| Option | What it does |
+| --- | --- |
+| `--package NAME` | a package to cut; repeat for several (required) |
+| `--plan SHA256` | the approved plan's SHA-256, which the check job printed (required) |
+| `--release ID` | the release's id, the ask step's output (required) |
+| `--cut FILE` | the file the ask step wrote with --hand-off (required) |
+| `--approval URL` | the approving run's address (required) |
+| `--approved-sha COMMIT` | the approved commit (required) |
+| `--ready FILE` | write what `pubrel ready --json` prints here (required) |
+| `--bundle FILE` | write the git bundle of the release commit here (required) |
+| `--comment FILE` | write the pull request's comment here |
+| `--engine URL` | the convergence engine's address (default: https://convergence.sustenaut.eu) |
+
+`pubrules label-release label`
+
+| Option | What it does |
+| --- | --- |
+| `--pulls FILE` | GitHub's pull requests of the commit, as JSON (required) |
+| `--sha COMMIT` | the merge commit (default: $GITHUB_SHA) |
+| `--release-json FILE` | the packages (default: release.json) |
+| `--comment FILE` | write the pull request's comment here |
+
+`pubrules label-release plan`
+
+| Option | What it does |
+| --- | --- |
+| `--ready FILE` | what `pubrel ready --json` printed (required) |
+| `--package NAME` | the package (required) |
+| `--pubrel TEXT` | the pubrel that printed it, as `pubrel --version` says |
+| `--comment FILE` | write the pull request's comment here |
+
+`pubrules label-release tier-look`
+
+| Option | What it does |
+| --- | --- |
+| `--wave ID` | the whole wave's id, the run's input (required) |
+| `--comment FILE` | write the pull request's comment here |
+| `--engine URL` | the convergence engine's address (default: https://convergence.sustenaut.eu) |
+| `--minutes N` | how long the run waits (default: 30) |
+
+`pubrules label-release tier-plan`
+
+| Option | What it does |
+| --- | --- |
+| `--tier N` | its number, the look job's output (required) |
+| `--found FILE` | the tier `pubfleet waves next --wave` wrote (required) |
+| `--wave ID` | the whole wave's id, the run's input (required) |
+| `--comment FILE` | write the pull request's comment here |
+| `--engine URL` | the convergence engine's address (default: https://convergence.sustenaut.eu) |
+| `--minutes N` | how long the run waits (default: 30) |
+
+`pubrules label-release wave-approve`
+
+| Option | What it does |
+| --- | --- |
+| `--wave ID` | the wave's id, the plan job's output (required) |
+| `--sha256 SHA256` | the wave's SHA-256, the plan job's output (required) |
+| `--comment FILE` | write the pull request's comment here |
+| `--engine URL` | the convergence engine's address (default: https://convergence.sustenaut.eu) |
+| `--minutes N` | how long the run waits (default: 30) |
+
+`pubrules label-release wave-done`
+
+| Option | What it does |
+| --- | --- |
+| `--wave ID` | the wave's id, the plan job's output (required) |
+| `--comment FILE` | write the pull request's comment here |
+| `--engine URL` | the convergence engine's address (default: https://convergence.sustenaut.eu) |
+| `--minutes N` | how long the run waits (default: 30) |
+
+`pubrules label-release wave-plan`
+
+| Option | What it does |
+| --- | --- |
+| `--wave FILE` | the wave `pubfleet waves next` wrote (required) |
+| `--comment FILE` | write the pull request's comment here |
+| `--engine URL` | the convergence engine's address (default: https://convergence.sustenaut.eu) |
+| `--minutes N` | how long the run waits (default: 30) |
+
+`pubrules label-release wave-take`
+
+| Option | What it does |
+| --- | --- |
+| `--release ID` | the release's id, from the approve job's legs (required) |
+| `--hand-off FILE` | write the cut here (required) |
+| `--comment FILE` | write the pull request's comment here |
+| `--engine URL` | the convergence engine's address (default: https://convergence.sustenaut.eu) |
+| `--minutes N` | how long the run waits (default: 30) |
+
+`pubrules label-release whole-approve`
+
+| Option | What it does |
+| --- | --- |
+| `--sha256 SHA256` | the list's SHA-256, the run's input (required) |
+| `--wave ID` | the whole wave's id, the run's input (required) |
+| `--comment FILE` | write the pull request's comment here |
+| `--engine URL` | the convergence engine's address (default: https://convergence.sustenaut.eu) |
+| `--minutes N` | how long the run waits (default: 30) |
+
+`pubrules label-release whole-list`
+
+| Option | What it does |
+| --- | --- |
+| `--sha256 SHA256` | the list's SHA-256, the run's input (required) |
+| `--wave ID` | the whole wave's id, the run's input (required) |
+| `--comment FILE` | write the pull request's comment here |
+| `--engine URL` | the convergence engine's address (default: https://convergence.sustenaut.eu) |
+| `--minutes N` | how long the run waits (default: 30) |
+
+`pubrules lock`
+
+| Option | What it does |
+| --- | --- |
+| `--take NAME` | take this package's newest version now, however new it is; may be given again (repeatable) |
+
+`pubrules new`
+
+| Option | What it does |
+| --- | --- |
+| `--name NAME` | the package's name, which is also its binary's (required) |
+| `--tag TAG` | its Section 9.1 tag, PKG-XXXXXX-MM-YYYY (required) |
+| `--owner OWNER` | the GitHub owner of its repository; by default the owner of the origin remote |
+| `--description TEXT` | one sentence on what it is for |
+| `--no-key` | do not create the corpus workspace and release key (for tests) |
+| `--no-lock` | do not lock the test requirements, which needs the network |
+
+`pubrules nightly`
+
+| Option | What it does |
+| --- | --- |
+| `--pubrel VERSION` | pubrel's latest release, for its workflow pins (required) |
+| `--body FILE` | where to write the pull request's body (required) |
+| `--result FILE` | where to write what the run found, as JSON: the files no set of versions was found for |
+
+`pubrules pages`
+
+| Option | What it does |
+| --- | --- |
+| `--start` | write a SECURITY.md where there is none, with every section that applies |
+| `--write` | make the generated sections again |
+| `--programs` | with --write or --check: interface.json instead, from the installed programs; --write makes the README's commands from it too |
+
+`pubrules pins`
+
+| Option | What it does |
+| --- | --- |
+| `--pubrel VERSION` | pubrel's latest release, for its workflow pins |
+| `--no-lock` | do not relock (it needs the network) |
+
+`pubrules protect`
+
+| Option | What it does |
+| --- | --- |
+| `[REPO...]` | OWNER/NAME, read from its own pubrules.json on GitHub; by default those the repos file marks, or this repository from ./pubrules.json |
+| `--check` | change nothing: print how each differs, and fail when one does |
+| `--repos FILE` | the repos file: protect those it marks, each by its own pubrules.json |
+| `--environments` | also bring its GitHub environments and release labels to what its pubrules.json says; without this they are only reported |
+| `--require CHECK` | a check the named repositories require, instead of their own pubrules.json; repeat it |
+| `--release-app ID` | with --require, the GitHub App whose token pushes release tags, which alone may bypass the tag ruleset |
+| `--no-tags` | leave out the release tag ruleset, for repositories that release no tags |
+| `--no-queue` | merge from a branch up to date with main instead of through the merge queue, for repositories GitHub offers no merge queue (a user's, or a private one) |
+
+`pubrules record`
+
+| Option | What it does |
+| --- | --- |
+| `TEXT` | what changed |
+| `--category CATEGORY` | the row's pubrel category (default: internal; the security pass's is security) |
+
+`pubrules required`
+
+| Option | What it does |
+| --- | --- |
+| `--github-output` | also append them to $GITHUB_OUTPUT |
+| `--event EVENT` | the GitHub event: on a pull_request, fuzz and cross may be skipped |
+| `--head-ref BRANCH` | the pull request's branch; a release/ branch runs everything |
+| `--changed-files FILE` | a file listing the paths the pull request changes, one per line |
+
+`pubrules service-needs`
+
+| Option | What it does |
+| --- | --- |
+| `--unit UNIT` | the deploy unit (a fulfil), or what the gate is for (required) |
+| `--kind KIND` | check (default), fulfil or gate |
+| `--plan TEXT` | a gate's plan, which the approver reads (8 KB at most) |
+| `--stage STAGE` | ask: ask, and follow it until its plan is walked (the approval box, and the request's id as the step output `request`); wait: follow --request to its end; both (default) |
+| `--request ID` | wait: the request `ask` made |
+| `--engine URL` | the convergence engine's address (default: https://convergence.sustenaut.eu) |
+| `--minutes N` | how long the run waits (default: 300) |
+
+`pubrules supply-chain`
+
+| Option | What it does |
+| --- | --- |
+| `CRATE...` | the crates |
+
+`pubrules tools check`
+
+| Option | What it does |
+| --- | --- |
+| `--tools FILE` | other pins than the ones pubrules ships |
+
+`pubrules tools install`
+
+| Option | What it does |
+| --- | --- |
+| `NAME@VERSION...` | the tools |
+| `--dir DIR` | where the binaries go (default: ~/.cargo/bin) |
+| `--target TARGET` | the target whose pins apply (default: this machine's) |
+| `--tools FILE` | other pins than the ones pubrules ships |
+
+`pubrules wave-pins`
+
+| Option | What it does |
+| --- | --- |
+| `--versions FILE` | those versions, as JSON: {"owner/name": "1.2.3"} (required) |
+| `--body FILE` | where to write the pull request's body (required) |
+
+</details>
+
+| Variable | What it does |
+| --- | --- |
+| `PUBRULES_ANY_VERSION` | 1 runs this pubrules where the repository pins another |
+| `ANTHROPIC_API_KEY` | the Claude API key |
+| `PUBRULES_AUDIT_MODEL` | the model, when --model is not given |
+| `PUBRULES_TODAY` | the date to plan for, YYYY-MM-DD |
+
+`--check` shows whether a command would change files here, and changes none. `--dry-run` shows what a command would change beyond this computer, and `--yes` goes ahead without asking. The options every command takes, such as `--quiet` and `--no-input`, and the exit codes are in [pubcli's rules](https://github.com/Sustenaut/pubcli/blob/main/RULES.md).
+
+<!-- pubrules:end commands -->
+
+## Versioning
+
+<!-- pubrules:begin versioning -->
+
+pubrel works out each release's version from what changed since the last one. From 1.0, a change that breaks what users rely on raises the major version, an addition the minor version and a fix the patch version. Below 1.0 each moves one place: at `0.y.z`, a break raises `y`, and anything else raises `z`.
+
+What each release changed is in [`CHANGELOG.md`](https://github.com/Sustenaut/pubrules/blob/main/CHANGELOG.md).
+
+<!-- pubrules:end versioning -->
+
+## Minimum Python version
+
+<!-- pubrules:begin minimum -->
+
+The oldest Python version it runs on is `requires-python` in [`pyproject.toml`](https://github.com/Sustenaut/pubrules/blob/main/pyproject.toml).
+
+<!-- pubrules:end minimum -->
+
+## Security
+
+<!-- pubrules:begin security -->
+
+Please report a vulnerability [privately](https://github.com/Sustenaut/pubrules/security/advisories/new), not in a public issue. [`SECURITY.md`](https://github.com/Sustenaut/pubrules/blob/main/SECURITY.md) says what is checked, and what it doesn't protect against.
+
+<!-- pubrules:end security -->
+
 ## Licence
 
-Apache-2.0: see [`LICENSE`](LICENSE).
+<!-- pubrules:begin licence -->
+
+Licensed under Apache-2.0: see [`LICENSE`](https://github.com/Sustenaut/pubrules/blob/main/LICENSE).
+
+<!-- pubrules:end licence -->
