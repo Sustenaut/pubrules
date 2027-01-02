@@ -38,10 +38,10 @@ RULES = "https://github.com/Sustenaut/pubcli/blob/main/RULES.md"
 SHARED_OPTIONS = {("-h", "--help"), ("-q", "--quiet"), ("-v", "--verbose"), ("-d", "--debug"), ("--no-input",),
                   ("--no-color",), ("-V", "--version"), ("--describe",)}
 SHARED_VARIABLES = {"PUB_VERBOSITY", "NO_COLOR", "FORCE_COLOR"}
-# What it gives a command by what the command changes, and one that has a result to print.
+# What it gives a command by what the command changes, and by how it prints its result.
 WRITE_OPTIONS = {"local": {("--check",)}, "remote": {("-n", "--dry-run"), ("-y", "--yes")},
                  "severe": {("-n", "--dry-run"), ("--confirm",)}}
-JSON_OPTION = ("--json",)
+JSON_OPTION, PLAIN_OPTION = ("--json",), ("--plain",)
 OPTION = ("flags", "metavar", "takes_value", "repeatable", "required", "help")
 OPERAND = ("name", "metavar", "optional", "repeatable", "help")
 VARIABLE = ("name", "help")
@@ -82,7 +82,8 @@ def described(package: Package, name: str) -> dict[str, Any]:
 
 def shared_options(command: dict[str, Any]) -> set[tuple[str, ...]]:
     """The flags pubcli gives a command for what it changes and prints, whose meaning its rules say."""
-    return WRITE_OPTIONS.get(command.get("writes") or "", set()) | ({JSON_OPTION} if command.get("json") else set())
+    return WRITE_OPTIONS.get(command.get("writes") or "", set()) | {
+        PLAIN_OPTION, *([JSON_OPTION] if command.get("json") else [])}
 
 
 def answers(package: Package) -> list[dict[str, Any]]:
@@ -161,6 +162,8 @@ def shared(found: list[dict[str, Any]]) -> str:
                    f"{' or '.join(further)} goes ahead without asking.")
     if any(c.get("json") for c in found):
         out.append("`--json` prints a command's result as JSON, where it has one.")
+    if any(tuple(o["flags"]) == PLAIN_OPTION for c in found for o in c["options"]):
+        out.append("`--plain` prints one record a line and no table, where a command has it.")
     out.append("The options every command takes, such as `--quiet` and `--no-input`, and the exit codes "
                f"are in [pubcli's rules]({RULES}).")
     return " ".join(out)

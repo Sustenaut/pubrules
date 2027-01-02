@@ -84,8 +84,15 @@ class Repository:
 
     @cached_property
     def workflows(self) -> dict[str, dict[Any, Any]]:
-        return {path.name: yaml.safe_load(path.read_text(encoding="utf-8"))
-                for path in sorted((self.root / WORKFLOWS).glob("*.y*ml"))}
+        out = {}
+        for path in sorted((self.root / WORKFLOWS).glob("*.y*ml")):
+            try:
+                out[path.name] = yaml.safe_load(path.read_text(encoding="utf-8"))
+            except yaml.YAMLError as e:
+                at = getattr(e, "problem_mark", None)
+                raise Unsaid(f"{WORKFLOWS}/{path.name} isn't YAML, so GitHub doesn't run it"
+                             + (f": line {at.line + 1}, {e.problem}" if at else "")) from None
+        return out
 
     @cached_property
     def ci(self) -> tuple[str, dict[str, Any], dict[str, Any]] | None:

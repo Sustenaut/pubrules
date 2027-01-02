@@ -216,6 +216,14 @@ Feature: The generated sections of SECURITY.md
       | other | {"push": {"branches": ["!old"]}}  | no words for branches under push    |
       | other | {"workflow_run": {"workflows": ["ci"], "types": ["requested"]}} | no words for types under workflow_run |
 
+  Scenario: A workflow that isn't YAML is named, with the line, since GitHub doesn't run it
+    Given a Rust package "demo" on GitHub as "example-org/demo"
+    And its workflow "other.yml" has the line "run: pip install --only-binary :all: -r lock"
+    When I run pubrules "pages" "--start"
+    Then it fails
+    And stderr mentions ".github/workflows/other.yml isn't YAML, so GitHub doesn't run it: line 1, mapping values are not allowed here"
+    And the file "SECURITY.md" does not exist
+
   Scenario: A repository whose address nothing names is told
     Given a Rust package "demo" with no address
     When I run pubrules "pages" "--start"
@@ -339,6 +347,11 @@ Feature: The generated sections of SECURITY.md
     Given a newer pubcli words what it gives "demo" differently, and says more
     When I run pubrules "pages" "--check" "--programs"
     Then it succeeds
+
+  Scenario: What counts as shared is what the pinned pubcli gives a program that declares nothing itself
+    When a program with one command of each kind is built with pubcli
+    Then interface.json would have none of its options but those for what each command changes
+    And none of those options would be in the section
 
   Scenario: sync makes the section from interface.json, with no program installed
     Given a Python package "demo" on GitHub as "example-org/demo"
