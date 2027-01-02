@@ -665,3 +665,93 @@ def workspace_requirement_moves(repo, name, version):
 def pins_pubrules_by_name(repo, name, what, version):
     from pubrules import __version__  # noqa: PLC0415
     assert (repo / name).read_text().strip() == f"pubrules=={version or __version__}"
+
+
+@when(parsers.parse('the nightly runs with npm failing with "{said}"'), target_fixture="ran")
+def nightly_npm_fails(repo, monkeypatch, capsys, said):
+    from pubrules import cli, locking  # noqa: PLC0415
+
+    real = subprocess.run
+    monkeypatch.setattr(nightly.subprocess, "run", lambda argv, *args, **kwargs:
+                        subprocess.CompletedProcess(argv, 1, "", said + "\n") if argv[0] == "npm"
+                        else real(argv, *args, **kwargs))
+    monkeypatch.setattr(nightly, "pins", lambda *a, **k: [])
+    monkeypatch.setattr(nightly, "record", lambda *a, **k: [])
+    monkeypatch.setattr(locking, "lock", lambda root: (root / cli.LOCK).write_text(LOCK_TEXT.replace("9.0.0", "9.1.0")))
+    monkeypatch.chdir(repo)
+    assert nightly.nightly(repo, "0.5.4", Path("body.md")) == 0
+    return {"made": capsys.readouterr().out.strip(), "body": (repo / "body.md").read_text()}
+
+
+@then(parsers.parse('its body has the section "{heading}" with "{line}"'))
+def its_body_section(ran, heading, line):
+    assert f"- {line}" in ran["body"].split(heading + "\n", 1)[1], ran["body"]
+
+
+@then(parsers.parse('its body has no section "{heading}"'))
+def its_body_lacks(ran, heading):
+    assert heading not in ran["body"], ran["body"]
+
+
+@given(parsers.parse('the committed script "{path}" runs "{slug}" at "{line}"'))
+def committed_script(repo, path, slug, line):
+    script = repo / path
+    script.parent.mkdir(parents=True, exist_ok=True)
+    name = slug.split("/")[1]
+    script.write_text(f"#!/usr/bin/env bash\n{line}\n"
+                      f'exec uvx --from "https://github.com/{slug}/releases/download/v$version/{name}-$version-py3-none-any.whl" {name}\n')
+    for argv in (["init", "-q"], ["add", path]):
+        subprocess.run(["git", *argv], cwd=repo, check=True)
+
+
+@given(parsers.parse('the latest release of "{slug}" is "{tag}"'))
+def latest_release_is(monkeypatch, slug, tag):
+    monkeypatch.setattr(nightly, "latest_tag", lambda s: tag if s == slug else None)
+
+
+@given(parsers.parse('pubrules.json\'s deploy.providers has the wheel of "{slug}" {version}'))
+def provider_wheel(repo, slug, version):
+    name = slug.split("/")[1]
+    wheel = f"https://github.com/{slug}/releases/download/v{version}/{name}-{version}-py3-none-any.whl"
+    (repo / "pubrules.json").write_text(json.dumps({"deploy": {"providers": [{"wheel": wheel, "sha256": "0" * 64}]}}))
+    assert nightly.provided(repo) == {name}
+
+
+@when("the nightly moves the pins alone", target_fixture="moves")
+def moves_pins(repo):
+    return nightly.pins(repo, "", lock=False)
+
+
+@then(parsers.parse('it says "{line}"'))
+def says_move(moves, line):
+    assert line in moves, moves
+
+
+@given(parsers.parse('a workspace whose crates "{one}" and "{two}" have a stale SUPPLY-CHAIN.md, and which publishes '
+                     'only "{published}"'))
+def workspace_reports(repo, one, two, published):
+    (repo / "pubrules.json").write_text(json.dumps({"kind": "rust", "published": [published]}))
+    (repo / "Cargo.toml").write_text(f'[workspace]\nresolver = "3"\nmembers = ["{one}", "{two}"]\n')
+    for name in (one, two):
+        (repo / name / "src").mkdir(parents=True)
+        (repo / name / "src" / "lib.rs").write_text("")
+        (repo / name / "Cargo.toml").write_text(f'[package]\nname = "{name}"\nversion = "0.1.0"\nedition = "2024"\n')
+        (repo / name / "SUPPLY-CHAIN.md").write_text("stale\n")
+    (repo / "supply-chain").mkdir()
+    (repo / "supply-chain" / "config.toml").write_text('[cargo-vet]\nversion = "0.10"\n')
+    (repo / "supply-chain" / "audits.toml").write_text("[audits]\n")
+    (repo / "supply-chain" / "imports.lock").write_text("")
+    (repo / "Cargo.lock").write_text("version = 4\n" + "".join(
+        f'\n[[package]]\nname = "{name}"\nversion = "0.1.0"\n' for name in (one, two)))
+
+
+@when("the nightly makes the supply-chain reports again")
+def reports_again(repo):
+    nightly.refresh_reports(repo)
+
+
+@then(parsers.parse('the reports of "{one}" and "{two}" are both current'))
+def reports_current(repo, one, two):
+    from pubrules.supply_chain import run  # noqa: PLC0415
+    assert run(repo, [one, two], check=True) in (0, None)
+    assert "stale" != (repo / two / "SUPPLY-CHAIN.md").read_text().strip()

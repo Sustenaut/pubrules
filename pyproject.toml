@@ -65,7 +65,6 @@ integrations_file = {programs = ["integrations"]}
 locking = {programs = ["pip", "pubdep"]}
 new = {programs = ["pub", "pubrel"]}
 nightly = {programs = ["uv"]}
-pubdep_names = {programs = ["pubdep"]}
 wave_facts = {programs = ["pubdep"], data = ["src/pubrules/wave-facts.lock"]}
 release_cut = {programs = ["git", "make", "pubrel"]}
 # The files a cublet reads count as its code (`data`): a changed template changes what

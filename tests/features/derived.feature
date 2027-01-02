@@ -1,5 +1,5 @@
 Feature: Generated files, committed or built
-  A repository's generated files are the items record (items.json), where its
+  A repository's generated files are the cublets record (cublets.json), where its
   pyproject.toml has a [tool.pubdep] table, and each file pubrules.json's derived
   block names. `pubrules derived` makes them, checks them, or lists them. They are
   committed unless the block says "built": true; then CI and the package build make
@@ -11,21 +11,14 @@ Feature: Generated files, committed or built
   @rule:derived.current
   Rule: A committed generated file is what its command makes now
 
-  Scenario: The items record and the block's files are listed, committed by default
+  Scenario: The cublets record and the block's files are listed, committed by default
     Given its pyproject.toml has a [tool.pubdep] table for the package "demo"
-    When I run pubrules "derived" "--list"
-    Then it succeeds
-    And it lists "src/demo/items.json" made by "pubdep items --write", checked by "pubdep items --check", committed
-    And it lists "gen.txt" made by "python3 make.py", committed
-
-  Scenario: With a pubdep from 0.2 the record is cublets.json, made by `pubdep cublets`
-    Given its pyproject.toml has a [tool.pubdep] table for the package "demo"
-    And the repository's .venv has a pubdep that knows "cublets" and not "items"
     When I run pubrules "derived" "--list"
     Then it succeeds
     And it lists "src/demo/cublets.json" made by "pubdep cublets --write", checked by "pubdep cublets --check", committed
+    And it lists "gen.txt" made by "python3 make.py", committed
 
-  Scenario: A [tool.pubdep] table naming no package that is there gives no items record
+  Scenario: A [tool.pubdep] table naming no package that is there gives no cublets record
     Given its pyproject.toml has a [tool.pubdep] table for the package "demo"
     And the package it names has no directory
     When I run pubrules "derived" "--list"
@@ -44,12 +37,12 @@ Feature: Generated files, committed or built
     And stderr mentions "gen.txt: out of date in the commit; run `pubrules derived --write` and commit it"
     And the file "gen.txt" holds "two"
 
-  Scenario: The items record is held to pubdep's rules
+  Scenario: The cublets record is held to pubdep's rules
     Given its pyproject.toml has a [tool.pubdep] table for the package "demo"
     And a pubdep whose check fails
     When I run pubrules "derived" "--check"
     Then it fails
-    And stderr mentions "src/demo/items.json: its check failed"
+    And stderr mentions "src/demo/cublets.json: its check failed"
 
   Scenario: A write command that fails is said, and nothing else stops
     Given the derived block's file "gen.txt" is made by a command that fails
@@ -146,5 +139,5 @@ Feature: Generated files, committed or built
     When I run pubrules "sync"
     Then wheel.yml makes the built files with ".venv/bin/pubrules derived --write --built" before it builds the wheel
     And it installs the checkout itself first where the lock has no pubrules, as in pubrules' own repository
-    And wheel.yml fails a wheel that lacks "demo/items.json"
+    And wheel.yml fails a wheel that lacks "demo/cublets.json"
     And wheel.yml does not look for "gen.txt" in the wheel, which is outside src/

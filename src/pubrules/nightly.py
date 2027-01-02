@@ -72,7 +72,7 @@ from .nightly_settings import (  # noqa: F401
     by_language,
     named_crates,
 )
-from .npm_age import aged
+from .npm_age import FAILED, aged
 from .paths import confined
 from .refs import (
     ANY_OWNER,
@@ -187,13 +187,13 @@ def cargo(root: Path, *args: str) -> subprocess.CompletedProcess:
 
 
 def refresh_reports(root: Path) -> None:
-    """Regenerate each published crate's SUPPLY-CHAIN.md, which names the
-    versions in Cargo.lock: an update otherwise leaves it stale."""
-    from .conform import packages  # noqa: PLC0415
+    """Regenerate the SUPPLY-CHAIN.md of each crate that has one, published
+    or not: it names the versions in Cargo.lock, so an update otherwise
+    leaves it stale."""
+    from .conform import workspace  # noqa: PLC0415
     from .supply_chain import run as supply_chain  # noqa: PLC0415
 
-    config = json.loads((root / "pubrules.json").read_text(encoding="utf-8"))
-    names = [p["name"] for p in packages(root, config)
+    names = [p["name"] for p in workspace(root)
              if (Path(p["manifest_path"]).parent / "SUPPLY-CHAIN.md").is_file()]
     if names:
         supply_chain(root, names, check=False)
@@ -437,6 +437,46 @@ def wheels_by_release(root: Path, skip: set[str], changes: list[str]) -> list[Pa
     return moved_files
 
 
+# A script that runs one release of a tool: a line that says which, and the release's
+# address with that version in it. pg-backup's, copied to backups/, is one.
+SCRIPT_VERSION = re.compile(r"^version=(?P<quote>[\"']?)(?P<version>[0-9]+\.[0-9]+\.[0-9]+)(?P=quote)[ \t]*$", re.M)
+SCRIPT_RELEASE = re.compile(r"https://github\.com/(?P<slug>[A-Za-z0-9-]+/[A-Za-z0-9_.-]+)/releases/download/"
+                            r"v(?:\$version|\$\{version\})/")
+SCRIPT_SIZE = 64 * 1024
+
+
+def scripts_by_release(root: Path, skip: set[str], changes: list[str]) -> list[Path]:
+    """Each tracked script that runs the release its one `version=X.Y.Z` line names, taken
+    from one repository's releases, moved to that repository's latest when that is newer.
+    One that checks a sha256 stays: the version alone would break it. The moves said in
+    `changes`; the files moved returned."""
+    moved = []
+    tracked = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, text=True, check=False).stdout
+    for name in tracked.split("\0"):
+        path = root / name
+        if not name or path.is_symlink() or not path.is_file() or path.stat().st_size > SCRIPT_SIZE \
+                or any(part in releases.NOT_OWN for part in Path(name).parts[:-1]):
+            continue
+        try:
+            text = path.read_bytes().decode()
+        except UnicodeDecodeError:
+            continue
+        slugs = set(SCRIPT_RELEASE.findall(text))
+        pins = list(SCRIPT_VERSION.finditer(text))
+        if not text.startswith("#!") or len(slugs) != 1 or len(pins) != 1 or "sha256" in text.lower():
+            continue
+        slug, pin = slugs.pop(), pins[0]
+        if slug.split("/", 1)[1].lower() in skip:
+            continue
+        latest = latest_tag(slug)
+        if latest is None or release_key(latest[1:]) <= release_key(pin["version"]):
+            continue
+        path.write_bytes((text[:pin.start("version")] + latest[1:] + text[pin.end("version"):]).encode())
+        changes.append(f"{name}: {slug} {pin['version']} -> {latest[1:]}")
+        moved.append(path)
+    return moved
+
+
 # The pub* packages PyPI has, which a requirements file pins by name
 # (`name==X`): the nightly moves each to its newest release there.
 # (age.OWN has all of ours; pubbase, pubdep and pubcli are left out here, since the
@@ -586,6 +626,9 @@ def launchers_by_release(root: Path, changes: list[str]) -> bool:
 
 # The files no set of versions was found for, as this run of the nightly found them.
 NO_VERSIONS: set[str] = set()
+# What npm could not update for a reason other than a version that waits, with
+# what npm said: the body lists it.
+NPM_FAILED: list[str] = []
 # What uv says of one, and its hint where the index refused a page instead.
 UV_NO_SET = "No solution found when resolving dependencies"
 UV_REFUSED = re.compile(r"An index \([^)]*\) returned a \d")
@@ -931,6 +974,8 @@ def pins(root: Path, pubrel: str, lock: bool = True, held: list[dict] | None = N
         sync(root, check=False)
     changes += follow(root, scans)
     modules_by_release(root, skip, changes)
+    # A provider's script moves too: its package's hook moves the providers entry alone.
+    scripts_by_release(root, {"pubrules"}, changes)
     # deploy.providers' wheels too: a hand-written requirement of one keeps up with
     # the providers entry its package's hook moved. pubrules' are sync's to write.
     wheels = wheels_by_release(root, {"pubrules"}, changes)
@@ -988,9 +1033,12 @@ def npm(root: Path) -> list[str]:
         return []
     old = npm_locked(root)
     floors = standing(root)
-    aged(root / "package-lock.json", lambda name, has: fixes(floors, "npm", name, has), lambda: subprocess.run(
+    why = aged(root / "package-lock.json", lambda name, has: fixes(floors, "npm", name, has), lambda: subprocess.run(
         ["npm", "update", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"],
         cwd=root, check=False, capture_output=True, text=True))
+    # ETARGET: npm found no version, since the one it wanted waits.
+    if why.startswith(FAILED) and "ETARGET" not in why:
+        NPM_FAILED.append(f"npm packages: {why}")
     return changed(old, npm_locked(root)) or (["indirect dependencies"]
                                               if git(root, "status", "--porcelain") else [])
 
@@ -1267,10 +1315,12 @@ def late(waiting: list[str] | None) -> list[str]:
 
 def body(pinned: list[str], updated: list[str], skipped: list[dict],
          others: dict[str, list[str]] | None = None, update: bool = True,
-         held: list[dict] | None = None, waiting: list[str] | None = None) -> str:
+         held: list[dict] | None = None, waiting: list[str] | None = None,
+         failed: list[str] | None = None) -> str:
     """The pull request's body. `held` is the pinned crates that stay for
     want of an audit, and `waiting` the new versions not yet old enough
-    (age.py), with until when. `others` is each further section's lines,
+    (age.py), with until when. `failed` is what could not be updated
+    because its tool failed, with why. `others` is each further section's lines,
     by heading; with `update` off, the body says the repository takes no
     third-party updates instead of listing them."""
     out = ["Opened by pubrules' nightly workflow, which updates this pull request each night "
@@ -1295,6 +1345,9 @@ def body(pinned: list[str], updated: list[str], skipped: list[dict],
         if lines:
             out += ["", f"## {number}. {heading}", ""] + [f"- {line}" for line in lines]
             number += 1
+    if failed:
+        out += ["", "## Failed", "", "These stay as they were, each night until the cause is gone:", "",
+                *(f"- {line}" for line in failed)]
     if skipped:
         out += ["", "### Skipped", "",
                 "Each needs an audit before the nightly takes it. cargo vet recommends, as `cargo vet suggest` would:", ""]
@@ -1313,6 +1366,7 @@ def nightly(root: Path, pubrel: str, body_path: Path, result_path: Path | None =
     body_path = confined(body_path, "the --body file")
     result_path = confined(result_path, "the --result file") if result_path else None
     NO_VERSIONS.clear()
+    NPM_FAILED.clear()
     update = settings(root)["update"]
     held: list[dict] = []
     pinned = pins(root, pubrel, held=held)
@@ -1348,7 +1402,7 @@ def nightly(root: Path, pubrel: str, body_path: Path, result_path: Path | None =
             if commit(root, title, others[heading]):
                 made.append(name)
     body_path.write_text(body(pinned, result["updated"], result["skipped"], others,
-                              any(update.values()), held, age.waiting()),
+                              any(update.values()), held, age.waiting(), NPM_FAILED),
                          encoding="utf-8")
     if result_path:
         result_path.write_text(json.dumps({"version": 1, "no_versions": sorted(NO_VERSIONS)}) + "\n", encoding="utf-8")

@@ -31,6 +31,16 @@ Feature: The wheel workflow of a Python package that releases its wheel
     And wheel.yml says nothing of "workflow_run", "head_sha", "pull_request"
     And wheel.yml's checkout keeps no credentials
 
+  Scenario: Its wheel job follows the repository's default runner, and its pypi job stays on GitHub's
+    Given a Python package whose ci block is '{"runs-on": "my-runners", "release": {"pubrel": "0.9.1"}}'
+    And pubrules.json's wheel block is '{"pypi": true}'
+    And pubrel's repository tags "v0.9.1"
+    When I run pubrules "sync"
+    Then it succeeds
+    And wheel.yml's wheel job runs on "${{ contains(fromJSON('["my-runners","ubuntu-latest"]'), vars.CI_RUNS_ON) && vars.CI_RUNS_ON || 'my-runners' }}", its pypi job on "ubuntu-latest"
+    When I run pubrules "sync" "--check"
+    Then it succeeds
+
   Scenario Outline: A wheel.yml of the repository's own gives the block what it did, and is replaced
     Given a Python package whose ci block is '{"release": {"pubrel": "0.9.1"}}'
     And pubrel's repository tags "v0.9.1"

@@ -154,6 +154,32 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     When I run pubrules "sync" "--check"
     Then stderr mentions "warning: .github/workflows/integrations.yml: o/somescan/.github/workflows/scan.yml is pinned to a commit of main; once o/somescan releases, the nightly moves it to its latest release"
 
+  Scenario: The nightly moves the version a copied script runs to that repository's latest release
+    Given the latest release of "o/sometool" is "v0.5.2"
+    And the committed script "backups/sometool" runs "o/sometool" at "version=0.4.3"
+    When the nightly moves the pins alone
+    Then it says "backups/sometool: o/sometool 0.4.3 -> 0.5.2"
+    And the file "backups/sometool" includes "version=0.5.2"
+
+  Scenario: The nightly moves a copied script's version where the tool is a deploy provider too
+    Given the latest release of "o/sometool" is "v0.5.2"
+    And the committed script "backups/sometool" runs "o/sometool" at "version=0.4.3"
+    And pubrules.json's deploy.providers has the wheel of "o/sometool" 0.4.3
+    When the nightly moves the pins alone
+    Then it says "backups/sometool: o/sometool 0.4.3 -> 0.5.2"
+
+  Scenario Outline: The nightly leaves a copied script's version where it <why>
+    Given the latest release of "o/sometool" is "v0.5.2"
+    And the committed script "backups/sometool" runs "o/sometool" at "<line>"
+    When the nightly moves the pins alone
+    Then the file "backups/sometool" includes "<line>"
+
+    Examples:
+      | why                         | line                         |
+      | is newer                    | version=0.6.0                |
+      | has a sha256 beside it      | version=0.4.3 # sha256 abc   |
+      | is no line of its own       | echo version=0.4.3           |
+
   @rule:nightly.integrations-shape
   Rule: integrations.json follows the integrations release the scan moves to, and is otherwise left as it was
 
@@ -506,6 +532,16 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     When the nightly writes a body with npm updates
     Then the body has the section "## 2. npm packages" with "marked 18.1.0 -> 18.2.0" and no "Python packages"
 
+  Scenario: The body says that npm failed, and what it said
+    Given a git repository with a package-lock.json and a Python lock
+    When the nightly runs with npm failing with "npm error code ERESOLVE"
+    Then its body has the section "## Failed" with "npm packages: npm failed: npm error code ERESOLVE"
+
+  Scenario: A version npm could not find, as it waits, is no failure to report
+    Given a git repository with a package-lock.json and a Python lock
+    When the nightly runs with npm failing with "npm error code ETARGET"
+    Then its body has no section "## Failed"
+
   Scenario: The nightly commits the npm and Python updates, each on its own
     Given a git repository with a package-lock.json and a Python lock
     When the nightly runs with npm moving "marked" to 18.2.0 and the lock moving "pytest" to 9.1.0
@@ -662,6 +698,14 @@ Feature: The nightly keeps every pub* repository current, through a pull request
     When I start the package "pubfoo" without a key
     Then the repository has "Cargo.toml", "src/lib.rs", "release.json", "SECURITY.md", "TESTING.md", "SUPPLY-CHAIN.md", "fuzz/fuzz_targets/greet.rs", ".gitignore"
     And it conforms to the standard but for "RS-SUP-05"
+
+  @rule:nightly.reports
+  Rule: Every crate's supply-chain report follows Cargo.lock, published or not
+
+  Scenario: The report of a crate pubrules.json does not publish is made again too
+    Given a workspace whose crates "core" and "tool" have a stale SUPPLY-CHAIN.md, and which publishes only "core"
+    When the nightly makes the supply-chain reports again
+    Then the reports of "core" and "tool" are both current
 
   @rule:nightly.uv-locks
   Rule: A uv lock is compiled again when what it is made from moves

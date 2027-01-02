@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "wheel.yml's wheel job follows the ci block's default runner and `CI_RUNS_ON`, as ci.yml's jobs do; its pypi job stays on GitHub's runner"
+}

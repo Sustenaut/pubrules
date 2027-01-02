@@ -105,17 +105,22 @@ def exceptions(config: dict, known: set[str],
     return waived, open_, problems
 
 
-def packages(root: Path, config: dict) -> list[dict]:
-    """The published packages: pubrules.json's `published`, or else every
-    package that does not set `publish = false`."""
+def workspace(root: Path) -> list[dict]:
+    """Every package of the repository's workspace, as cargo describes it."""
     meta = json.loads(subprocess.run(
         ["cargo", "metadata", "--no-deps", "--format-version", "1"],
         cwd=root, check=True, capture_output=True, text=True,
     ).stdout)
+    return meta["packages"]
+
+
+def packages(root: Path, config: dict) -> list[dict]:
+    """The published packages: pubrules.json's `published`, or else every
+    package that does not set `publish = false`."""
     names = config.get("published")
     if names is not None:
-        return [p for p in meta["packages"] if p["name"] in names]
-    return [p for p in meta["packages"] if p.get("publish") != []]
+        return [p for p in workspace(root) if p["name"] in names]
+    return [p for p in workspace(root) if p.get("publish") != []]
 
 
 def lints(root: Path, manifest: Path) -> dict:

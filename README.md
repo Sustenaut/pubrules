@@ -371,6 +371,9 @@ The deploy walk is [pubdeploy](https://github.com/Sustenaut/pubdeploy)'s:
 preflight` and `diagnose`, and the scheduled `deploy-check.yml`. A caller pins
 `Sustenaut/pubdeploy/.github/workflows/k8s-deploy.yml@<commit> # vX.Y.Z`;
 pubdeploy's README, "Deploying a service to k3s", says what it takes.
+`sync --check` fails where the call's `require` (`ci ?integrations` when it gives
+none) names a workflow the repository has not, since no deploy would then start;
+a name that begins with `?` may be missing.
 `actions/deploy-ssh` is pubdeploy's too.
 
 ## Declaring what a service needs
@@ -1329,7 +1332,10 @@ request per repository on its `pubrules-nightly` branch. The commits:
    action a hand-written workflow pins at a release
    (`OWNER/REPO/.github/workflows/...@`, `OWNER/REPO/actions/...@`) and
    every other repository's Terraform module a `.tf` file sources at a
-   release (`source = "github.com/OWNER/REPO//PATH?ref=..."`), to that
+   release (`source = "github.com/OWNER/REPO//PATH?ref=..."`), and the
+   `version=X.Y.Z` line of a script that runs that version from one
+   repository's releases (`.../OWNER/REPO/releases/download/v$version/...`,
+   and no sha256), to that
    repository's latest release, except a `deploy.providers` package's,
    which its own bump hook moves, and the crates `nightly.pins.crates`
    names in `Cargo.lock`. Another repository's workflow or action pinned to
@@ -1370,11 +1376,13 @@ request per repository on its `pubrules-nightly` branch. The commits:
    needs;
 5. the npm packages, each to the newest version its range in
    `package.json` allows (`npm update --package-lock-only
-   --ignore-scripts`);
+   --ignore-scripts`). Where npm fails, the body says so with npm's own
+   words, unless the version it could not find is one that waits;
 6. `tests/requirements.lock`, re-resolved from `requirements.txt` (`pubrules
    lock`).
 
-Each commit regenerates `SUPPLY-CHAIN.md` where there is one and records an
+Each commit regenerates each crate's `SUPPLY-CHAIN.md` where there is one, whether
+the crate is published or not, and records an
 `internal` pubrel row for each package it changes. An open pull request is
 updated, never a second one opened, by pubfleet's loop.
 
@@ -1519,8 +1527,7 @@ A failing property prints the input that broke it; Hypothesis also prints a
 
 ## Generated files
 
-A repository's generated files are the cublets record (`src/PKG/cublets.json`; items.json
-with a pubdep before 0.2), where its
+A repository's generated files are the cublets record (`src/PKG/cublets.json`), where its
 pyproject.toml has a `[tool.pubdep]` table, and each file pubrules.json's `derived` block
 names: `"derived": {"files": [{"path": "src/pubrules/standard.json", "write": ["python", "-m",
 "pubrules.standard"]}]}`, with an optional `"check"` command that holds a file to rules of its
@@ -1528,8 +1535,7 @@ own (pubdep's `cublets --check` does for the cublets record).
 
 - `pubrules derived --write` makes every one; `--check` makes them, then fails where a
   committed one changed, a check failed, or a built one is missing; `--list` prints them as
-  JSON. The functional job runs `--check` (a pubrules before `derived` ran `pubdep items
-  --check` alone).
+  JSON. The functional job runs `--check`.
 - They are committed unless the block says `"built": true`. Then CI and the package build
   make them from the commit and git ignores them, so they never conflict on a merge: sync
   writes the `.gitignore` lines and stops tracking them (`sync --check` fails while the
@@ -1684,7 +1690,7 @@ Whose pubrules and pubrel these are is set in one place, `OWNER` in `src/pubrule
 - **`with`:** the jobs' inputs, which ci.yml gives the entry. Each input goes to every job that takes it, and one that no job takes stops sync.
 - **`jobs`:** narrows the events a job runs on, or drops it with `false` (a private repository drops `review`, since GitHub's dependency graph serves only public ones). By default every job runs on every event, except `review`, which runs on pull requests only, and Rust's `msrv`, `fuzz` and `cross`, which run everywhere but on pull requests. `browser` runs only when `with` gives a `browser-test`.
 - **`tools`:** Rust's: what the functional suite drives. Each `crate` is installed from its `git` repository at its `tag` with `cargo install --locked`, and the nightly moves the tag to that repository's latest release.
-- **`runs-on`:** the runners, for a repository with self-hosted ones. A label (`"runs-on": "my-runners"`) runs every job there; an object of labels by job name, with `default` for the rest (`{"default": "my-runners", "review": "ubuntu-latest"}`), places them one by one. Sync writes it into the plan (`runs-on`, by job), and the entry gives each job its runner, `ubuntu-latest` where the plan names none (every job workflow takes a `runs-on` input); ci.yml's `site` takes it directly. Rust's `test` runs on its `os-matrix` instead. pubrel's release workflow takes it (`release` places it on its own) from pubrel 0.7.0, which installs Rust on a runner without it. An older pubrel's runs on GitHub's runners. Without it nothing is written, and every job runs on `ubuntu-latest`. The jobs on `default` (every job, for a single label) follow the GitHub variable `CI_RUNS_ON`, an organization's or the repository's, when the run starts: where it holds `ubuntu-latest` or a label `runs-on` names, they run there; any other value, or none, leaves them on the default, so a mistyped variable moves nothing. The plan lists them and the labels allowed (`switch`); a job `runs-on` names itself stays where it is named. ci.yml's `site`, service-needs, make-public and pubrel's release take the same expression. An organization switches its repositories between its own runners and GitHub's by setting that one variable (an organization variable visible to private repositories only leaves public ones alone), with no sync. A workflow of the repository's own whose `runs-on` names a runner other than GitHub's (`ubuntu-`, `windows-`, `macos-` labels) literally fails `sync --check`, with or without a ci block, and the check prints the expression to write instead; ending the line with `# pinned` keeps it on that label on purpose. The runner must have what `ubuntu-latest` gives these jobs (git, curl, jq, python3 with venv, gh, shellcheck, unzip, a C toolchain, Docker).
+- **`runs-on`:** the runners, for a repository with self-hosted ones. A label (`"runs-on": "my-runners"`) runs every job there; an object of labels by job name, with `default` for the rest (`{"default": "my-runners", "review": "ubuntu-latest"}`), places them one by one. Sync writes it into the plan (`runs-on`, by job), and the entry gives each job its runner, `ubuntu-latest` where the plan names none (every job workflow takes a `runs-on` input); ci.yml's `site` takes it directly. Rust's `test` runs on its `os-matrix` instead. pubrel's release workflow takes it (`release` places it on its own) from pubrel 0.7.0, which installs Rust on a runner without it. An older pubrel's runs on GitHub's runners. Without it nothing is written, and every job runs on `ubuntu-latest`. The jobs on `default` (every job, for a single label) follow the GitHub variable `CI_RUNS_ON`, an organization's or the repository's, when the run starts: where it holds `ubuntu-latest` or a label `runs-on` names, they run there; any other value, or none, leaves them on the default, so a mistyped variable moves nothing. The plan lists them and the labels allowed (`switch`); a job `runs-on` names itself stays where it is named. ci.yml's `site`, service-needs, make-public, wheel.yml's wheel job and pubrel's release take the same expression. An organization switches its repositories between its own runners and GitHub's by setting that one variable (an organization variable visible to private repositories only leaves public ones alone), with no sync. A workflow of the repository's own whose `runs-on` names a runner other than GitHub's (`ubuntu-`, `windows-`, `macos-` labels) literally fails `sync --check`, with or without a ci block, and the check prints the expression to write instead; ending the line with `# pinned` keeps it on that label on purpose. Where `runs-on` has a default, `sync --check` also fails on a job of such a workflow on GitHub's Ubuntu runner, and on a call of another repository's reusable workflow that gives it no `runs-on`, since `CI_RUNS_ON` moves neither; `# pinned` on the `runs-on` line, or on the calling job's first line, keeps it there. The runner must have what `ubuntu-latest` gives these jobs (git, curl, jq, python3 with venv, gh, shellcheck, unzip, a C toolchain, Docker).
 - **`language`:** a utility's, `node` or `python`. Without it, a `package.json` with no `pyproject.toml` beside it means Node. A rust, service or content repository's CI is its kind's.
 - **`release`:** adds pubrel's release workflow to ci.yml, as the job `release`, after `ci` passed, on pull requests, in the merge queue and on main (never on the nightly). It uses the pubrel `pubrel` names, or where it names none the one the workflows sync wrote already pin, or else pubrel's latest release (below), and `with` adds inputs (Rust's always checks semver, `semver-checks-version: 0.51.0`). `false` leaves it out. A service deploys rather than releases, so it has none, and a content repository, which pubrules neither releases nor deploys, has none either. `{"uses": "local"}` calls the repository's own `.github/workflows/release.yml` in place of pubrel's published one, as pubrel does, so a change to its release workflow is tested before it ships; only `with` goes with it. The nightly moves `release.pubrel` in pubrules.json, writing it there where it named none, then runs `pubrules sync`.
 

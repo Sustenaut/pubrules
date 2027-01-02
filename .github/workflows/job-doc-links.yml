@@ -135,12 +135,12 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
       # The facts, one Avro file a run, into the buffer the ingest pod loads: written with the
-      # job's own OIDC token (the tenant takes the repository's ci.yml on main alone). A
-      # night that writes nothing is a warning; the artifact keeps them either way.
+      # job's own OIDC token (the tenant takes this workflow, called by the repository's ci.yml
+      # on main). A links command that wrote no facts is a warning; a write that storage
+      # refuses fails the job, so it is seen. The artifact keeps the facts either way.
       # hashFiles reads the workspace alone, never RUNNER_TEMP: the step looks for the file itself.
       - if: ${{ !cancelled() }}
         name: Write the facts to storage
-        continue-on-error: true
         timeout-minutes: 10
         run: |
           if [ ! -s "$RUNNER_TEMP/doc-links.jsonl" ]; then

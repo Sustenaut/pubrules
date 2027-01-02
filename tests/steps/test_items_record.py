@@ -59,20 +59,15 @@ def no_pubdep(repo):
     assert "pubdep" not in text, text
 
 
-# A stand-in for pubdep: `pubdep items --write` (`cublets` from pubdep 0.2)
-# writes, in the directory it runs in, its arguments and the version of "demo"
-# it finds installed. Another command fails, as argparse's does; `--help` answers.
+# A stand-in for pubdep: `pubdep cublets --write` writes, in the directory it runs in, its arguments and the version of "demo"
+# it finds installed. Another command fails, as argparse's does.
 STAND_IN = """import importlib.metadata, json, pathlib, sys
-
-KNOWN = "items"
 
 
 def main():
-    if sys.argv[1:2] != [KNOWN]:
+    if sys.argv[1:2] != ["cublets"]:
         sys.exit(2)
-    if "--help" in sys.argv:
-        return
-    pathlib.Path(KNOWN + ".json").write_text(json.dumps(
+    pathlib.Path("cublets.json").write_text(json.dumps(
         {"argv": sys.argv[1:], "demo": importlib.metadata.version("demo")}))
 """
 
@@ -91,16 +86,16 @@ def _wheel(links, name, version, files=None, entry_points=""):
     return wheel
 
 
-@given(parsers.re(r'an index holding "(?P<name>[^"]+)" (?P<version>\S+) and a pubdep(?P<newer> 0\.2)? that records '
+@given(parsers.re(r'an index holding "(?P<name>[^"]+)" (?P<version>\S+) and a pubdep that records '
                   r'the "(?P<same>[^"]+)" it finds installed'))
-def index(tmp_path, env, name, version, same, newer):
+def index(tmp_path, env, name, version, same):
     """Local wheels pip resolves and installs with no network, and an index
     JSON API on disk that lists each one's own file."""
     links = tmp_path / "links"
     links.mkdir()
     wheels = [_wheel(links, name, version),
               _wheel(links, "pubdep", repository.PUBDEP,
-                     {"pubdep_stand_in.py": STAND_IN.replace('KNOWN = "items"', 'KNOWN = "cublets"') if newer else STAND_IN},
+                     {"pubdep_stand_in.py": STAND_IN},
                      "[console_scripts]\npubdep = pubdep_stand_in:main\n")]
     for wheel in wheels:
         package, release = wheel.name.split("-")[:2]
@@ -126,17 +121,10 @@ def own_source(repo, name, seen):
 
 @then(parsers.parse('the source tree\'s pubdep wrote the record, with "{name}" as "{seen}"'))
 def record_from_source(repo, name, seen):
-    assert json.loads((repo / "items.json").read_text())[name] == seen
+    assert json.loads((repo / "cublets.json").read_text())[name] == seen
 
 
 @then(parsers.parse('pubdep wrote the record, with "{name}" {version} installed beside it'))
 def record_written(repo, name, version):
-    record = json.loads((repo / "items.json").read_text())
-    assert record == {"argv": ["items", "--write"], name: version}, record
-
-
-@then(parsers.parse('pubdep 0.2 wrote its cublets record, with "{name}" {version} installed beside it'))
-def cublets_written(repo, name, version):
-    assert not (repo / "items.json").exists()
     record = json.loads((repo / "cublets.json").read_text())
     assert record == {"argv": ["cublets", "--write"], name: version}, record

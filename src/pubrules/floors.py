@@ -310,13 +310,19 @@ def target(b: Below) -> str | None:
     if not age.waits(c.ecosystem, c.package, least, fixes=clean):
         return least
     if c.ecosystem == "crates":
-        ready = [f for f in clean if not age.waits("crates", c.package, f, fixes=clean)]
-        return ready[0] if ready else None
+        return next(iter(ready_fixes(b)), None)
     limit = next_major(least) if c.ecosystem == "npm" else None
     held = age.young(c.ecosystem, c.package, fixes=clean)
     return least if any(v not in held and age.STABLE.fullmatch(v) and key(v) >= key(least)
                         and (limit is None or key(v) < key(limit))
                         for v in age.releases(c.ecosystem, c.package)) else None
+
+
+def ready_fixes(b: Below) -> list[str]:
+    """The lowest fix for this copy of a crate, unless it waits."""
+    c = b.copy
+    clean = fixes([b.floor], c.ecosystem, c.package, [c.version])
+    return sorted((f for f in clean if not age.waits(c.ecosystem, c.package, f, fixes=clean)), key=key)
 
 
 def newest_fix(b: Below) -> str | None:
@@ -374,27 +380,31 @@ def raise_crates(root: Path, found: list[Below], out: list[str], left: list[Left
         return run(at, "cargo", *argv)
 
     for b in found:
-        least = target(b) or b.floor["min"]
+        floor = target(b) or b.floor["min"]
         had = set(cargo_copies(root))
         c = b.copy
         workspace = (root / c.lock).parent
         before = (root / c.lock).read_text(encoding="utf-8")
         # The floor itself, first: an unconstrained update could move the copy
-        # to another version still below it, an unrelated bump in the PR.
-        run(workspace, "cargo", "update", "-p", f"{c.package}@{c.version}", "--precise", least)
-        now = [x for x in cargo_copies(root) if x.lock == c.lock and x.package == c.package
-               and x.version != c.version and key(x.version) >= key(least)]
-        if not now:
+        # to another version still below it, an unrelated bump in the PR. Then the
+        # lowest fix for this copy, where its requirement excludes the floor.
+        for least in dict.fromkeys((floor, *ready_fixes(b))):
+            run(workspace, "cargo", "update", "-p", f"{c.package}@{c.version}", "--precise", least)
+            # It moved when it is gone: another copy at the fix may have been there before.
+            now = {x.version for x in cargo_copies(root) if x.lock == c.lock and x.package == c.package}
+            if c.version not in now and least in now:
+                break
             (root / c.lock).write_text(before, encoding="utf-8")
+        else:
             left.append(left_for(REQUIREMENT, b, "needs a requirement change "
-                                 f"(Cargo.toml allows no version at or above {least})"))
+                                 f"(Cargo.toml allows no version at or above {floor})"))
             continue
-        if stuck := settle(root, had, (), cargo, [(c.package, now[0].version)]):
+        if stuck := settle(root, had, (), cargo, [(c.package, least)]):
             (root / c.lock).write_text(before, encoding="utf-8")
             left.append(left_for(TOO_NEW, b, f"its fix {least} needs {stuck[0]}, "
                                  f"less than {age.DAYS} days old: take it by hand, or wait"))
             continue
-        out.append(f"{c.package} {c.version} -> {now[0].version} in {c.lock} ({', '.join(b.advisories)})")
+        out.append(f"{c.package} {c.version} -> {least} in {c.lock} ({', '.join(b.advisories)})")
     if any(c.endswith("Cargo.lock") for c in {b.copy.lock for b in found}) \
             and (root / "supply-chain").is_dir():
         vet = run(root, "cargo", "vet", "--locked")

@@ -243,6 +243,21 @@ Feature: Advisory floors
     Then cargo was run as "cargo update -p serde_json@1.0.140 --precise 1.0.157"
     And the floors moved "serde_json 1.0.140 -> 1.0.157 in Cargo.lock (RUSTSEC-serde_json)"
 
+  Scenario: A crate locked twice, once at the fix already, is still raised
+    Given Cargo.lock has the dependency "serde_json" "1.0.140" and the workspace crate "my-core"
+    And Cargo.lock has "serde_json" "1.0.157" too
+    And cargo stands in, moving nothing
+    When pubrules applies the floors
+    Then the floors left "serde_json 1.0.140 in Cargo.lock: needs a requirement change (Cargo.toml allows no version at or above 1.0.157)"
+    And the floors moved nothing
+
+  Scenario: A crate whose requirement excludes the floor takes the lowest fix for its own version
+    Given the crates floor for "serde_json" is "2.0.3", fixed in "1.0.157" for 1 and "2.0.3" for 2
+    And Cargo.lock has the dependency "serde_json" "1.0.140" and the workspace crate "my-core"
+    And cargo stands in, moving "serde_json" to "1.0.157" alone
+    When pubrules applies the floors
+    Then the floors moved "serde_json 1.0.140 -> 1.0.157 in Cargo.lock (RUSTSEC-serde_json)"
+
   Scenario: A cargo update that fails part-way leaves the lock as it was
     Given Cargo.lock has the dependency "serde_json" "1.0.140" and the workspace crate "my-core"
     And cargo stands in, moving "serde_json" to "1.0.150" and then failing

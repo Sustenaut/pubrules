@@ -116,6 +116,23 @@ def cargo_lock(repo, name, version, own):
           'source = "registry+https://github.com/rust-lang/crates.io-index"\n')
 
 
+@given(parsers.parse('Cargo.lock has "{name}" "{version}" too'))
+def cargo_second(repo, name, version):
+    with (repo / "Cargo.lock").open("a") as lock:
+        lock.write(f'\n[[package]]\nname = "{name}"\nversion = "{version}"\n'
+                   'source = "registry+https://github.com/rust-lang/crates.io-index"\n')
+
+
+@given(parsers.parse('the crates floor for "{name}" is "{least}", fixed in "{first}" for 1 and "{second}" for 2'))
+def two_fixes(floors_path, name, least, first, second):
+    block = json.loads(floors_path.read_text())
+    floor = next(f for f in block["floors"] if f["package"] == name)
+    floor["min"] = least
+    floor["advisories"][0]["affected"] = [{"introduced": "0", "fixed": first},
+                                          {"introduced": "2.0.0", "fixed": second}]
+    floors_path.write_text(json.dumps(block))
+
+
 @given("the repository has supply-chain audits")
 def audits(repo):
     write(repo / "supply-chain/audits.toml", "[audits]\n")
@@ -207,6 +224,14 @@ def cargo_half_moves(repo, monkeypatch, state, name, version):
     stand_in(monkeypatch, state, cargo_moves(repo, name, version, code=101))
 
 
+@given(parsers.parse('cargo stands in, moving "{name}" to "{version}" alone'))
+def cargo_takes_only(repo, monkeypatch, state, name, version):
+    """cargo moves the copy to `version`, and refuses any other one asked for."""
+    moves = cargo_moves(repo, name, version)
+    stand_in(monkeypatch, state, lambda cwd, argv: 101 if "--precise" in argv and argv[-1] != version
+             else moves(cwd, argv))
+
+
 @given("cargo stands in, moving nothing")
 def cargo_moves_nothing(repo, monkeypatch, state):
     stand_in(monkeypatch, state, cargo_moves(repo, "", ""))
@@ -294,6 +319,11 @@ def npm_not_run(state):
 @then(parsers.parse('the floors moved "{line}"'))
 def moved(state, line):
     assert line in state["result"].moved, state["result"]
+
+
+@then("the floors moved nothing")
+def moved_nothing(state):
+    assert state["result"].moved == [], state["result"]
 
 
 @then(parsers.parse('the floors left "{line}"'))
