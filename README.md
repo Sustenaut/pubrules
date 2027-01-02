@@ -1142,7 +1142,9 @@ for the day the engine is broken, `release.app-environment`, and `pubrules
 protect` keeps that environment to main. The convergence engine takes a job in
 no other environment than `release-app`, so call it that. A repository that
 writes its own ci.yml allows the release job `id-token: write` before its
-pubrel reaches 0.13.0, or GitHub starts nothing there. A tag pushed by hand is refused. A repository
+pubrel reaches 0.13.0, or GitHub starts nothing there, and declares the
+environment in its protect block:
+`"release-app": {"branches": ["main"], "reviewers": []}`. A tag pushed by hand is refused. A repository
 that releases no tags, such as a site, goes without the tag ruleset:
 `"tags": false` in its entry, or `--no-tags`. It calls the GitHub API through
 `gh`, signed in as the repositories' owner, since only an admin may change

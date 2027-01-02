@@ -52,6 +52,11 @@ def is_refused(refused, reason):
     assert any(reason in problem for problem in refused), refused
 
 
+@then("they are sound")
+def are_sound(refused):
+    assert refused == []
+
+
 @given(parsers.re(r'GitHub\'s environment "[^"]+" in "(?P<slug>[^"]+)" .*'))
 @given(parsers.re(r'a token that can\'t read "(?P<slug>[^"]+)"\'s environments$'))
 @given(parsers.re(r'"(?P<slug>[^"]+)"\'s deploy workflow .*'))
