@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "the managed AGENTS.md says that the fleet's nightly merges main into open pull requests' branches, so a branch is fetched before it is pushed"
-}

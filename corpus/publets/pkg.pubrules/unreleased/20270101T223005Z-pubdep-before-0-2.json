@@ -1,4 +1,0 @@
-{
-  "category": "removed",
-  "change": "pubrules asks pubdep for `cublets` and cublets.json alone; a pubdep before 0.2, with `items` and items.json, is no longer read, nor is the functional job run for a pubrules without `pubrules derived`"
-}

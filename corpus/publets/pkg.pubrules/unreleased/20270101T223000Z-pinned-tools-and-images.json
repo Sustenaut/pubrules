@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "`pubrules images`, and the nightly where `update.images` is true, move the tools Dockerfiles pin by hash and the images a repository does not build, by digest, within their major version and once they are 3 days old"
-}
