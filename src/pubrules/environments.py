@@ -57,6 +57,7 @@ TAG = re.compile(r"v[A-Za-z0-9._*-]*")  # what tag-ruleset.json keeps to the rel
 TEAM = re.compile(r"[a-z0-9][a-z0-9_-]*")
 MOST_REVIEWERS = 6  # GitHub's
 RELEASE = "release-"
+APP = "release-app"  # holds the release app's key and approves nothing
 UPLOADS = {"branches": ["main"], "tags": ["v*"], "reviewers": []}
 COLOUR = "0e8a16"
 UNSAID = "GitHub does not say whether an administrator may skip its rules"
@@ -98,7 +99,7 @@ def problems(block: Any, tags: bool) -> list[str]:
             out.append(f"{where} names no branch or tag, so any could use it")
         if lists["tags"] and not tags:
             out.append(f'{where} takes tags, which nobody keeps here ("tags": false)')
-        if not lists["reviewers"] and name.casefold().startswith(RELEASE):
+        if not lists["reviewers"] and name.casefold().startswith(RELEASE) and name.casefold() != APP:
             out.append(f"{where} approves releases, so it names its reviewers")
         if isinstance(lists["reviewers"], list) and len(lists["reviewers"]) > MOST_REVIEWERS:
             out.append(f"{where} has more than {MOST_REVIEWERS} reviewers, GitHub's most")

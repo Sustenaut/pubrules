@@ -23,6 +23,7 @@ Feature: A repository's GitHub environments and release labels are what its pubr
       | {"protect": {"environments": {"release-wave": {"branches": ["main"], "reviewers": ["a"]}, "live": {"branches": ["main"]}}}} | | {"live": {"branches": ["main"]}, "release-wave": {"branches": ["main"], "reviewers": ["a"], "admins_bypass": false}} |
       | {"protect": {"environments": {"release-wave": {"branches": ["main"], "reviewers": ["a"], "admins_bypass": true}}}} | | {"release-wave": {"branches": ["main"], "reviewers": ["a"], "admins_bypass": true}} |
       | {"wheel": {"pypi": true}, "protect": {"environments": {"pypi": {"branches": ["main"]}}}} | | {"pypi": {"branches": ["main"]}} |
+      | {"protect": {"environments": {"release-app": {"branches": ["main"], "tags": [], "reviewers": []}}}} | | {"release-app": {"branches": ["main"], "tags": [], "reviewers": [], "admins_bypass": false}} |
       | {"wheel": {"pypi": true}, "protect": {"environments": {"PyPI": {"branches": ["main"]}}}} | | {"PyPI": {"branches": ["main"]}} |
 
   Scenario Outline: A protect block's environments that are not sound are refused
@@ -45,6 +46,10 @@ Feature: A repository's GitHub environments and release labels are what its pubr
       | {"live": {"branches": ["main"], "admins_bypass": "no"}} | admins_bypass is true or false |
       | {"live": {"branches": ["main"]}, "Live": {"branches": ["main"]}} | Live, live are one environment to GitHub |
       | {"release-wave": {"branches": ["main"]}} | approves releases, so it names its reviewers |
+
+  Scenario: The release app's environment approves nothing, so a protect block may declare it without reviewers
+    When I read the protect block's environments '{"release-app": {"branches": ["main"]}}'
+    Then they are sound
 
   Scenario Outline: An environment takes tags only where the release tags are kept
     When I read the protect block of a "<kind>" repository '<block>'
