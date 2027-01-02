@@ -300,3 +300,90 @@ def node_package(repo, run_pubrules, name, slug):
     (repo / "package.json").write_text(json.dumps({
         "name": name, "version": "0.1.0", "engines": {"node": ">=20"}, "repository": f"https://github.com/{slug}"}))
     release(repo, name, "npm", "package.json")
+
+
+def _option(*flags, metavar=None, required=False, said=""):
+    return {"flags": list(flags), "metavar": metavar, "takes_value": metavar is not None, "repeatable": False,
+            "required": required, "help": said}
+
+
+def _command(path, said, writes, kind=("person", "llm"), **more):
+    return {"name": path.split()[-1], "path": path, "help": said, "for": list(kind), "writes": writes, "json": False,
+            "options": [], "operands": [], "variables": [], "examples": [], "commands": [], **more}
+
+
+def answer(repo, name, said):
+    """A stand-in for the program in the repository's .venv, which answers --describe with `said`."""
+    bin_ = repo / ".venv" / "bin"
+    bin_.mkdir(parents=True, exist_ok=True)
+    (repo / ".venv" / f"{name}.json").write_text(json.dumps(said))
+    path = bin_ / name
+    path.write_text(f'#!/bin/sh\n[ "$1" = --describe ] || exit 2\ncat "{repo}/.venv/{name}.json"\n')
+    path.chmod(0o755)
+
+
+def _said(repo, name):
+    return json.loads((repo / ".venv" / f"{name}.json").read_text())
+
+
+def has_script(repo, name):
+    with (repo / "pyproject.toml").open("a") as f:
+        f.write(f'\n[project.scripts]\n{name} = "demo:main"\n')
+
+
+@given(parsers.parse('its program "{name}" describes itself'))
+def describes(repo, name):
+    has_script(repo, name)
+    answer(repo, name, {
+        "schema": "pubcli.describe/1", "program": name, "version": "1.2.3", "summary": "Paint.",
+        "options": [_option("-h", "--help", said="show this help and exit")],
+        "variables": [{"name": "DEMO_HOME", "help": "where paint is"}],
+        "exit_codes": [{"code": 0, "name": "ok"}, {"code": 2, "name": "usage"}],
+        "commands": [
+            _command("paint", "Paint a *wall*, `a|b` at a time.", "local",
+                     operands=[{"name": "colour", "metavar": "COLOUR", "optional": True, "repeatable": True, "help": "which"}],
+                     options=[_option("-s", "--size", metavar=["OLD", "NEW"], required=True, said="how large")]),
+            _command("shared", "What others share.", None, commands=[_command("shared wash", "Wash it.", "remote")]),
+            _command("tick", "Tick.", False, kind=("machine",))]})
+
+
+@given(parsers.parse('its program "{name}" has the option "{flag}" too'))
+def another_option(repo, name, flag):
+    said = _said(repo, name)
+    said["commands"][0]["options"].append(_option(flag))
+    answer(repo, name, said)
+
+
+@given(parsers.parse('its program "{name}" says "{text}" of "shared wash"'))
+def says_of(repo, name, text):
+    said = _said(repo, name)
+    said["commands"][1]["commands"][0]["help"] = text
+    answer(repo, name, said)
+
+
+@given(parsers.parse('its program "{name}" isn\'t installed'))
+def not_installed(repo, name):
+    has_script(repo, name)
+
+
+@given(parsers.parse('its program "{name}" doesn\'t know --describe'))
+def no_describe(repo, name):
+    has_script(repo, name)
+    answer(repo, name, {"usage": name})
+
+
+def interface(repo):
+    return (repo / "interface.json").read_text()
+
+
+@then(parsers.parse('interface.json has a line for the program and for each of "{paths}"'))
+def interface_lines(repo, paths):
+    lines = [json.loads(line.rstrip(",")) for line in interface(repo).splitlines()[1:-1]]
+    assert [line.get("command") for line in lines] == [None, *paths.split(", ")]
+    assert json.loads(interface(repo))["interface"] == lines
+
+
+@then("interface.json has no help, and no version")
+def interface_bare(repo):
+    for word in ("help", "summary", "examples", "version", "1.2.3"):
+        assert f'"{word}"' not in interface(repo)

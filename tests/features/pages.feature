@@ -309,5 +309,74 @@ Feature: The generated sections of SECURITY.md
       | minimum    | section minimum: no manifest beside this README          |
       | security   | section security: there is no SECURITY.md to point to    |
       | licence    | section licence: the manifests beside this README name no licence |
-      | commands   | pubrules makes no section commands here                  |
+      | colours    | pubrules makes no section colours here                   |
       | install, install | it has the section install 2 times                 |
+
+  @rule:pages.commands
+  Rule: A README's commands are what the installed programs say of themselves, and interface.json keeps the same without the words
+
+  Scenario: The section has every command, option and variable, and interface.json one command a line
+    Given a Python package "demo" on GitHub as "example-org/demo"
+    And its program "demo" describes itself
+    And its README has the sections "commands"
+    When I run pubrules "pages" "--write" "--programs"
+    Then it succeeds
+    And the file "README.md" includes "| `demo paint [COLOUR...]` | Paint a \*wall\*, `a\|b` at a time. | files on this computer |"
+    And the file "README.md" includes "| `demo shared wash` | Wash it. | something others share, once you say yes |"
+    And the file "README.md" includes "Only CI and other programs run `demo tick`."
+    And the file "README.md" includes "| `-s`, `--size OLD NEW` | how large (required) |"
+    And the file "README.md" includes "| `DEMO_HOME` | where paint is |"
+    And the file "README.md" includes "`0` (ok) and `2` (usage)"
+    And interface.json has a line for the program and for each of "paint, shared wash, tick"
+    And interface.json has no help, and no version
+
+  Scenario: sync leaves the section as it is, since no program has to be installed for it
+    Given a Python package "demo" on GitHub as "example-org/demo"
+    And its README has the sections "commands, versioning"
+    When I run pubrules "pages" "--write"
+    Then it succeeds
+    And the file "README.md" includes "pubrel works out each release's version"
+    When I run pubrules "pages" "--check"
+    Then it succeeds
+
+  Scenario: A command that changes puts both files out of date
+    Given a Python package "demo" on GitHub as "example-org/demo"
+    And its program "demo" describes itself
+    And its README has the sections "commands"
+    When I run pubrules "derived" "--write"
+    Then it succeeds
+    When I run pubrules "derived" "--check"
+    Then it succeeds
+    Given its program "demo" has the option "--dry" too
+    When I run pubrules "pages" "--check" "--programs"
+    Then it fails
+    And stderr mentions "README.md's generated sections are out of date"
+    When I run pubrules "derived" "--check"
+    Then it fails
+    And stderr mentions "README.md: out of date in the commit"
+    And stderr mentions "interface.json: out of date in the commit"
+
+  Scenario: A new help text leaves interface.json as it was
+    Given a Python package "demo" on GitHub as "example-org/demo"
+    And its program "demo" describes itself
+    And its README has the sections "commands"
+    When I run pubrules "pages" "--write" "--programs"
+    Given its program "demo" says "Wash all of it." of "shared wash"
+    When I run pubrules "derived" "--check"
+    Then it fails
+    And stderr mentions "README.md: out of date"
+    And stderr does not mention "interface.json"
+
+  Scenario Outline: A program that can't say what it does stops the section
+    Given a Python package "demo" on GitHub as "example-org/demo"
+    And its program "demo" <does>
+    And its README has the sections "commands"
+    When I run pubrules "pages" "--write" "--programs"
+    Then it fails
+    And stderr mentions "pubrules: README.md: section commands: <message>"
+    And its README is as it was
+
+    Examples:
+      | does                        | message                                                |
+      | isn't installed             | demo isn't installed here                              |
+      | doesn't know --describe     | demo --describe does not answer with pubcli.describe/1 |

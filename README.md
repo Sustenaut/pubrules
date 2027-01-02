@@ -1623,6 +1623,7 @@ A README has any of these, beside the root's manifests or a released package's:
 | `versioning` | what a version says, and where the changes are | release.json |
 | `security` | where to report a vulnerability | SECURITY.md, the repository's address |
 | `licence` | its licence | the manifests, LICENSE |
+| `commands` | every command, option, variable and exit code | what the package's installed programs answer to `--describe` |
 
 - `pubrules sync` makes the sections and `sync --check` fails where one differs, so CI holds
   them in every language. `pubrules pages --write` and `--check` do that part alone.
@@ -1633,6 +1634,11 @@ A README has any of these, beside the root's manifests or a released package's:
   section that applies, once: `sync` names the two lines each missing one needs, and writes
   nothing until the page has them. A README has only those a person put in it, so a long one
   can take them one at a time.
+- `commands` needs the programs, so `pubrules derived --write` makes it and CI's `derived
+  --check` holds it, while `sync` leaves it as it is. It writes `interface.json` beside the
+  README too: the same without the help texts and the version, one command a line. A release's
+  tag then holds its interface, which a later version can be compared with. Only Python
+  programs are asked so far.
 - In a code block or between backticks, the comments are only shown, as above.
 - A workflow or a job of ci.yml with no `name`, or an event or filter the rules have no words for, stops the
   page and is named. So does a README's section that nothing in the repository can answer. A page has no version and no count, so a release doesn't change it.

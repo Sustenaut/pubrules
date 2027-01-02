@@ -42,7 +42,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from . import readmes
+from . import programs, readmes
 from .ci import ENTRY, JOBS, RUN, UNTESTED
 from .ci import PATH as CI
 from .page_facts import (NAMED, WORKFLOWS, Crate, Repository, Unsaid, changelog, code, compares_api, crates_here,
@@ -482,9 +482,10 @@ def unshown(text: str) -> str:
     return SHOWN.sub(lambda m: re.sub(r"[^\n]", " ", m[0]), text)
 
 
-def made(text: str, makers: dict[str, Callable[[], str]], *, whole: bool) -> str:
-    """The page with each section made again. A `whole` page has every section there is a maker
-    for, and another has those a person put there. Raises Unsaid with what is wrong, a line each."""
+def made(text: str, makers: dict[str, Callable[[], str]], *, whole: bool, kept: tuple[str, ...] = ()) -> str:
+    """The page with each section made again, but those `kept` as they are. A `whole` page has every
+    section there is a maker for, and another has those a person put there. Raises Unsaid with what
+    is wrong, a line each."""
     plain = unshown(text)
     found = [(m[1], m[2], m) for m in MARK.finditer(plain)]
     opened, closed = found[::2], found[1::2]
@@ -494,7 +495,7 @@ def made(text: str, makers: dict[str, Callable[[], str]], *, whole: bool) -> str
             a[0] != "begin" or b[0] != "end" or a[1] != b[1] for a, b in zip(opened, closed, strict=True)):
         raise Unsaid("its pubrules comments are not pairs of a begin and an end of one section, each alone on its line")
     bad = [f"it has the section {n} {names.count(n)} times" for n in dict.fromkeys(names) if names.count(n) > 1]
-    bad += [f"pubrules makes no section {n} here; take its two comments out" for n in names if n not in makers]
+    bad += [f"pubrules makes no section {n} here; take its two comments out" for n in names if n not in makers and n not in kept]
     bad += [f"it has no section {n}; put these two lines where it belongs: {' '.join(marks(n))}"
             for n in makers if whole and n not in names]
     sections = {}
@@ -509,6 +510,8 @@ def made(text: str, makers: dict[str, Callable[[], str]], *, whole: bool) -> str
         raise Unsaid("\n".join(bad))
     out, at = [], 0
     for (_, name, begin), (_, _, end) in zip(opened, closed, strict=True):
+        if name in kept:
+            continue
         out += [text[at:begin.end()], "\n\n", sections[name], "\n\n"]
         at = end.start()
     return "".join(out) + text[at:]
@@ -519,13 +522,13 @@ def security_makers(repo: Repository) -> dict[str, Callable[[], str]]:
 
 
 def page(path: Path, name: str, makers: Callable[[], dict[str, Callable[[], str]]], *, whole: bool,
-         check: bool) -> tuple[list[str], bool]:
+         check: bool, kept: tuple[str, ...] = ()) -> tuple[list[str], bool]:
     """Make, or with `check` compare, one page's sections."""
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
     if "<!-- pubrules:" not in unshown(text):
         return [], False
     try:
-        want = made(text, makers(), whole=whole)
+        want = made(text, makers(), whole=whole, kept=kept)
     except Unsaid as e:
         return [f"pubrules: {name}: {line}" for line in str(e).splitlines()], True
     if want == text:
@@ -544,8 +547,37 @@ def run(root: Path, config: dict[str, Any], *, check: bool) -> tuple[list[str], 
     for package in readmes.packages(repo):
         path = package.dir / readmes.README
         makers = {name: partial(make, package) for name, make in readmes.SECTIONS.items()}
-        more, wrong = page(path, path.relative_to(root).as_posix(), lambda m=makers: m, whole=False, check=check)
+        more, wrong = page(path, path.relative_to(root).as_posix(), lambda m=makers: m, whole=False, check=check,
+                           kept=(programs.SECTION,))
         lines, bad = [*lines, *more], bad or wrong
+    return lines, bad
+
+
+def describing(repo: Repository) -> list[readmes.Package]:
+    """The packages whose README has the section its programs are asked for."""
+    return [p for p in readmes.packages(repo)
+            if marks(programs.SECTION)[0] in unshown((p.dir / readmes.README).read_text(encoding="utf-8"))]
+
+
+def ask(root: Path, config: dict[str, Any], *, check: bool) -> tuple[list[str], bool]:
+    """Ask the installed programs for what their README's section and interface.json say, and make,
+    or with `check` compare, both."""
+    lines, bad = [], False
+    for package in describing(Repository(root, config)):
+        path, others = package.dir / readmes.README, tuple(readmes.SECTIONS)
+        more, wrong = page(path, path.relative_to(root).as_posix(), lambda p=package: {programs.SECTION: partial(programs.commands, p)},
+                           whole=False, check=check, kept=others)
+        lines, bad = [*lines, *more], bad or wrong
+        if wrong:
+            continue
+        held = package.dir / programs.INTERFACE
+        name, want = held.relative_to(root).as_posix(), programs.interface(package)
+        if not held.is_file() or held.read_text(encoding="utf-8") != want:
+            if check:
+                lines, bad = [*lines, f"pubrules: {name} is out of date; run `pubrules derived --write`"], True
+            else:
+                held.write_text(want, encoding="utf-8")
+                lines.append(f"updated  {name}")
     return lines, bad
 
 
@@ -574,7 +606,8 @@ def start(root: Path, config: dict[str, Any]) -> tuple[list[str], bool]:
 
 
 def main(root: Path, config: dict[str, Any], args: Any) -> int:
-    lines, bad = start(root, config) if args.start else run(root, config, check=args.check)
+    lines, bad = (start(root, config) if args.start else
+                  (ask if args.programs else run)(root, config, check=args.check))
     for line in lines:
         print(line, file=sys.stderr if line.startswith("pubrules:") else sys.stdout)
     if not lines:
