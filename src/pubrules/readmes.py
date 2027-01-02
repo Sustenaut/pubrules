@@ -6,8 +6,8 @@
 - security: where to report a vulnerability
 - licence: the licence its manifest names
 
-Unlike SECURITY.md, a README has the sections a person put there and no others, so a long one
-takes them one at a time. A repository has a README beside its root's manifests and one beside
+A README with none of them is a person's alone. With one, a released package's has each that
+something in the repository can answer; readme_start.py puts them there. A repository has a README beside its root's manifests and one beside
 each package release.json releases. Links are whole addresses, since PyPI shows a README
 without the repository around it. No version is in the text, so a release doesn't change it.
 """

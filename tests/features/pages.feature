@@ -263,7 +263,7 @@ Feature: The generated sections of SECURITY.md
     Given a Rust package "demo" on GitHub as "example-org/demo"
     And its workspace releases the library "demo-core" and the program "demo-cli"
     And the README in "crates/demo-core" has the sections "install, minimum, versioning, licence"
-    And the README in "crates/demo-cli" has the sections "install"
+    And the README in "crates/demo-cli" has the sections "install, minimum, versioning, licence"
     When I run pubrules "pages" "--write"
     Then it succeeds
     And the file "crates/demo-core/README.md" includes "cargo add demo-core"
@@ -275,7 +275,7 @@ Feature: The generated sections of SECURITY.md
 
   Scenario: A Node package is installed from a release's tag
     Given a Node package "demo" on GitHub as "example-org/demo"
-    And its README has the sections "install, minimum"
+    And its README has the sections "install, minimum, versioning"
     When I run pubrules "pages" "--write"
     Then it succeeds
     And the file "README.md" includes "npm install --save-exact github:example-org/demo#vX.Y.Z"
@@ -303,6 +303,67 @@ Feature: The generated sections of SECURITY.md
     Then it succeeds
     And it prints "the generated sections of SECURITY.md and README.md are current"
 
+  Scenario: A released package's README has every section something can answer, once it has one
+    Given a Python package "demo" on GitHub as "example-org/demo"
+    And its pyproject.toml has the command "demo-run" and goes to PyPI
+    And its README has the sections "install, minimum, licence"
+    When I run pubrules "sync" "--check"
+    Then it fails
+    And stderr mentions "README.md: it has no section versioning; `pubrules pages --start` puts it there"
+    And stderr does not mention "no section security"
+
+  Scenario: pages --start puts the sections in a README a person wrote, and lists what it says twice now
+    Given a Python package "demo" on GitHub as "example-org/demo"
+    And its pyproject.toml has the command "demo-run" and goes to PyPI
+    And a file "README.md" holding:
+      """
+      # demo
+
+      It paints.
+
+      ## Use
+
+      Run `pip install demo==0.3.1`, then `demo-run`. It needs Python 3.11 or later.
+
+      ## License
+
+      Apache, as the file says.
+      """
+    When I run pubrules "pages" "--start"
+    Then it succeeds
+    And it prints "updated  README.md (new: install, versioning, minimum, security and licence)"
+    And it prints "look at  README.md: "Run `pip install demo==0.3.1`, then `demo-run`. It needs Python 3.11 or later." (it names a version, which the next release makes old; write X.Y.Z, or take it out)"
+    And it prints "look at  README.md: "Apache, as the file says." (it stands under "License", where the section licence is now)"
+    And the README has the headings "demo, Installing, Use, License, Versioning, Minimum version, Security"
+    And the file "README.md" includes "Apache, as the file says."
+    When I run pubrules "pages" "--start"
+    Then it succeeds
+    And the README is as the first run left it
+    And it prints "Run `pip install demo==0.3.1`"
+
+  Scenario Outline: An example that names a version of the package itself is refused
+    Given a Python package "demo" on GitHub as "example-org/demo"
+    And its README has the sections "versioning" and the line "<line>"
+    When I run pubrules "pages" "--write"
+    Then it <ends>
+    And stderr <says> "names a version of the package"
+
+    Examples:
+      | line                                 | ends     | says             |
+      | pip install demo[extra]==0.3.1       | fails    | mentions         |
+      | https://cdn.example/demo@v0.3.1/a.js | fails    | mentions         |
+      | demo = "0.3"                         | fails    | mentions         |
+      | pip install demo==X.Y.Z              | succeeds | does not mention |
+      | pip install other-demo==0.3.1        | succeeds | does not mention |
+
+  Scenario: The README of a package nothing releases is left alone
+    Given a Python package "demo" on GitHub as "example-org/demo"
+    And nothing releases it
+    And a file "README.md" holding "# demo"
+    When I run pubrules "pages" "--start"
+    Then it succeeds
+    And the file "README.md" holds "# demo"
+
   Scenario Outline: A section nothing in the repository can answer is named, and nothing is written
     Given a Python package "demo" on GitHub as "example-org/demo"
     And its README has the sections "<section>"
@@ -326,7 +387,7 @@ Feature: The generated sections of SECURITY.md
   Scenario: The section has every command, option and variable, and interface.json one command a line
     Given a Python package "demo" on GitHub as "example-org/demo"
     And its program "demo" describes itself
-    And its README has the sections "commands"
+    And its README has the sections "commands, versioning"
     When I run pubrules "pages" "--write" "--programs"
     Then it succeeds
     And the file "README.md" includes "| `demo paint [COLOUR...]` | Paint a \*wall\*, `a\|b` at a time. | files on this computer |"
@@ -340,7 +401,7 @@ Feature: The generated sections of SECURITY.md
   Scenario: What every program built with pubcli shares is in neither file
     Given a Python package "demo" on GitHub as "example-org/demo"
     And its program "demo" describes itself
-    And its README has the sections "commands"
+    And its README has the sections "commands, versioning"
     When I run pubrules "pages" "--write" "--programs"
     Then the file "README.md" includes "`--check` shows whether a command would change files here"
     And the file "README.md" includes "the exit codes are in [pubcli's rules]"
@@ -356,7 +417,7 @@ Feature: The generated sections of SECURITY.md
   Scenario: sync makes the section from interface.json, with no program installed
     Given a Python package "demo" on GitHub as "example-org/demo"
     And its program "demo" describes itself
-    And its README has the sections "commands"
+    And its README has the sections "commands, versioning"
     When I run pubrules "pages" "--write" "--programs"
     Given the program "demo" is gone
     When a person changes "Wash it." to "Wash nothing." in the README
@@ -370,7 +431,7 @@ Feature: The generated sections of SECURITY.md
   Scenario: A command that changes puts interface.json out of date, and derived makes both again
     Given a Python package "demo" on GitHub as "example-org/demo"
     And its program "demo" describes itself
-    And its README has the sections "commands"
+    And its README has the sections "commands, versioning"
     When I run pubrules "derived" "--write"
     Then it succeeds
     When I run pubrules "derived" "--check"
@@ -384,13 +445,14 @@ Feature: The generated sections of SECURITY.md
     And stderr mentions "interface.json: out of date in the commit; run `pubrules derived --write`"
     When I run pubrules "derived" "--write"
     Then the file "README.md" includes "`--dry`"
-    When I run pubrules "pages" "--check"
+    When I run pubrules "pages" "--write"
+    And I run pubrules "pages" "--check"
     Then it succeeds
 
   Scenario Outline: A section with no interface.json it can be made from is refused
     Given a Python package "demo" on GitHub as "example-org/demo"
     And <state>
-    And its README has the sections "commands"
+    And its README has the sections "commands, versioning"
     When I run pubrules "pages" "--check"
     Then it fails
     And stderr mentions "pubrules: README.md: section commands: <message>"
@@ -405,7 +467,7 @@ Feature: The generated sections of SECURITY.md
   Scenario Outline: A program that can't say what it does leaves both files as they were
     Given a Python package "demo" on GitHub as "example-org/demo"
     And its program "demo" <does>
-    And its README has the sections "commands"
+    And its README has the sections "commands, versioning"
     When I run pubrules "pages" "--write" "--programs"
     Then it fails
     And stderr mentions "pubrules: interface.json: <message>"

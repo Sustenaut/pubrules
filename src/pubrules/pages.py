@@ -42,7 +42,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from . import programs, readmes
+from . import programs, readme_start, readmes
 from .ci import ENTRY, JOBS, RUN, UNTESTED
 from .ci import PATH as CI
 from .page_facts import (NAMED, WORKFLOWS, Crate, Repository, Unsaid, changelog, code, compares_api, crates_here,
@@ -50,6 +50,8 @@ from .page_facts import (NAMED, WORKFLOWS, Crate, Repository, Unsaid, changelog,
 
 PAGE = "SECURITY.md"
 MARK = re.compile(r"^<!-- pubrules:(begin|end) ([^\s>]+) -->[ \t]*$", re.M)
+# A section, from its first comment to its last.
+BLOCK = re.compile(r"^<!-- pubrules:begin ([^\s>]+) -->.*?^<!-- pubrules:end \1 -->[ \t]*$", re.M | re.S)
 # A fenced code block or a code span: what is in one is shown, and is no comment. A line with
 # backticks after its opening ones is a span, and opens no block.
 SHOWN = re.compile(r"^ {0,3}(?P<fence>`{3,}(?=[^`\n]*$)|~{3,}).*?^ {0,3}(?P=fence)[`~]*[ \t]*$|`[^`\n]+`", re.M | re.S)
@@ -548,9 +550,34 @@ def run(root: Path, config: dict[str, Any], *, check: bool) -> tuple[list[str], 
         path = package.dir / readmes.README
         makers = {name: partial(make, package) for name, make in readmes.SECTIONS.items()}
         makers[programs.SECTION] = partial(programs.commands, package)
-        more, wrong = page(path, path.relative_to(root).as_posix(), lambda m=makers: m, whole=False, check=check)
-        lines, bad = [*lines, *more], bad or wrong
+        name = path.relative_to(root).as_posix()
+        more, wrong = page(path, name, lambda m=makers: m, whole=False, check=check)
+        missing = unopened(package)
+        more += [f"pubrules: {name}: it has no section {n}; `pubrules pages --start` puts it there" for n in missing]
+        old = old_versions(package)
+        more += [f"pubrules: {name}: \"{line}\" names a version of the package, which the next release makes old; "
+                 "write X.Y.Z, or take it out" for line in old]
+        lines, bad = [*lines, *more], bad or wrong or bool(missing or old)
     return lines, bad
+
+
+def sections_in(path: Path) -> set[str]:
+    return {m[2] for m in MARK.finditer(unshown(path.read_text(encoding="utf-8")))}
+
+
+def unopened(package: readmes.Package) -> list[str]:
+    """The sections a released package's README lacks, where it has any."""
+    held = sections_in(package.dir / readmes.README)
+    return readme_start.lacks(package, held) if held and package.released is not None else []
+
+
+def old_versions(package: readmes.Package) -> list[str]:
+    """What a person wrote in a README with sections that names a version of the package itself."""
+    path = package.dir / readmes.README
+    try:
+        return readme_start.versions(package, path.read_text(encoding="utf-8"), BLOCK) if sections_in(path) else []
+    except Unsaid:  # no address: the page itself says so
+        return []
 
 
 def describing(repo: Repository) -> list[readmes.Package]:
@@ -586,10 +613,43 @@ def ask(root: Path, config: dict[str, Any], *, check: bool) -> tuple[list[str], 
 
 
 def start(root: Path, config: dict[str, Any]) -> tuple[list[str], bool]:
+    """Write SECURITY.md where there is none, and put in each released package's README the
+    sections it lacks. Run again, it only lists what may be said twice."""
+    lines, bad = start_security(root, config)
+    if bad:
+        return lines, bad
+    repo = Repository(root, config)
+    for package in readmes.packages(repo):
+        path = package.dir / readmes.README
+        name, text = path.relative_to(root).as_posix(), path.read_text(encoding="utf-8")
+        held = sections_in(path)
+        if package.released is None and not held:
+            continue
+        missing = readme_start.lacks(package, held) if package.released is not None else []
+        makers = {n: partial(make, package) for n, make in readmes.SECTIONS.items()}
+        new = text
+        try:
+            if missing:
+                opened = readme_start.opened(text, unshown(text), missing, marks)
+                new = made(opened, makers, whole=False, kept=(programs.SECTION,))
+            found = [*readme_start.under(unshown(text), text, missing), *readme_start.repeats(package, new, BLOCK)]
+        except Unsaid as e:
+            lines, bad = [*lines, *(f"pubrules: {name}: {line}" for line in str(e).splitlines())], True
+            continue
+        if missing:
+            path.write_text(new, encoding="utf-8")
+            lines.append(f"updated  {name} (new: {listed(missing)})")
+        lines += readme_start.told(name, found)
+    return lines, bad
+
+
+def start_security(root: Path, config: dict[str, Any]) -> tuple[list[str], bool]:
     """Write SECURITY.md where there is none: every section that applies, and the heading of
     the part a person writes."""
     path = root / PAGE
     if path.exists():
+        if sections_in(path):
+            return [], False
         return [f"pubrules: {PAGE} is already here; put the sections' comments in it "
                 "(`pubrules sync` says which it lacks)"], True
     repo = Repository(root, config)

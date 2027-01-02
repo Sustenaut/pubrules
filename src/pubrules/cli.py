@@ -308,7 +308,7 @@ def pages(ctx: Context) -> int:
     return run(Path.cwd(), read_config(Path.cwd()), a)
 
 
-pages.option("--start", action="store_true", help="write a SECURITY.md where there is none, with every section that applies")
+pages.option("--start", action="store_true", help="write a SECURITY.md where there is none, put the sections a released package's README lacks in it, and list what it may say twice")
 pages.option("--write", action="store_true", help="make the generated sections again")
 pages.option("--programs", action="store_true",
              help="with --write or --check: interface.json instead, from the installed programs; --write makes the README's commands from it too")

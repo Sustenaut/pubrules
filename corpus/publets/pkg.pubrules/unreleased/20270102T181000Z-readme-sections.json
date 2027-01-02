@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "a released package's README that has one generated section must have every one something in the repository can answer, and no example a person wrote there may name a version of the package itself. `pubrules pages --start` puts the missing sections in, changes nothing a person wrote, and lists the lines that may now be said twice"
+}
