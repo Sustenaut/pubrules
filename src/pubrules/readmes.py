@@ -103,9 +103,9 @@ def install_rust(package: Package) -> list[str]:
     if crate.program:
         out.append(f"The program, from crates.io:\n\n{block(f'cargo install --locked {name}')}")
         if built := (package.repo.config.get("crates") or {}).get("binaries"):
-            out.append(f"Each release on GitHub also has it built for {listed([f'`{t}`' for t in built])}. "
-                       "To check that this repository's workflow built the file you downloaded:\n\n"
-                       + block(f"gh attestation verify FILE --repo {package.repo.slug}"))
+            out.append(f"Releases on GitHub also have it built for {listed([f'`{t}`' for t in built])}. "
+                       "To check that this repository's workflow built the archive you downloaded:\n\n"
+                       + block(f"gh attestation verify ARCHIVE --repo {package.repo.slug}"))
     if crate.library:
         out.append(f"The library, in your own crate:\n\n{block(f'cargo add {name}')}")
     return out

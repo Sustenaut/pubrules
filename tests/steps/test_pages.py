@@ -257,6 +257,12 @@ def readme_shows(pubtest_ctx, repo):
     (repo / "README.md").write_text(pubtest_ctx.readme)
 
 
+@given("its README has a section between code within a line and a code block")
+def readme_between(repo):
+    begin, end = pages.marks("security")
+    (repo / "README.md").write_text(f"# demo\n\n```x``` is code.\n\n{begin}\n{end}\n\n```sh\ndemo\n```\n")
+
+
 @then("its README is as it was")
 def readme_same(pubtest_ctx, repo):
     assert (repo / "README.md").read_text() == pubtest_ctx.readme

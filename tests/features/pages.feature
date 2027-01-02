@@ -263,7 +263,7 @@ Feature: The generated sections of SECURITY.md
     And the file "crates/demo-core/README.md" includes "[`crates/demo-core/CHANGELOG.md`]"
     And the file "crates/demo-core/README.md" includes "Licensed under MIT"
     And the file "crates/demo-cli/README.md" includes "cargo install --locked demo-cli"
-    And the file "crates/demo-cli/README.md" includes "gh attestation verify FILE --repo example-org/demo"
+    And the file "crates/demo-cli/README.md" includes "gh attestation verify ARCHIVE --repo example-org/demo"
 
   Scenario: A Node package is installed from a release's tag
     Given a Node package "demo" on GitHub as "example-org/demo"
@@ -279,6 +279,21 @@ Feature: The generated sections of SECURITY.md
     When I run pubrules "pages" "--write"
     Then it succeeds
     And its README is as it was
+    When I run pubrules "pages" "--check"
+    Then it prints "neither SECURITY.md nor a README has a generated section"
+
+  Scenario: Three backticks within a line open no code block, so the section after them is made
+    Given a Python package "demo" on GitHub as "example-org/demo"
+    And its SECURITY.md is started
+    And its README has a section between code within a line and a code block
+    When I run pubrules "pages" "--check"
+    Then it fails
+    And stderr mentions "README.md's generated sections are out of date"
+    When I run pubrules "pages" "--write"
+    Then the file "README.md" includes "Please report a vulnerability"
+    When I run pubrules "pages" "--check"
+    Then it succeeds
+    And it prints "the generated sections of SECURITY.md and README.md are current"
 
   Scenario Outline: A section nothing in the repository can answer is named, and nothing is written
     Given a Python package "demo" on GitHub as "example-org/demo"

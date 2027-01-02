@@ -50,8 +50,9 @@ from .page_facts import (NAMED, WORKFLOWS, Crate, Repository, Unsaid, changelog,
 
 PAGE = "SECURITY.md"
 MARK = re.compile(r"^<!-- pubrules:(begin|end) ([^\s>]+) -->[ \t]*$", re.M)
-# A fenced code block or a code span: what is in one is shown, and is no comment.
-SHOWN = re.compile(r"^ {0,3}(?P<fence>`{3,}|~{3,}).*?^ {0,3}(?P=fence)[`~]*[ \t]*$|`[^`\n]+`", re.M | re.S)
+# A fenced code block or a code span: what is in one is shown, and is no comment. A line with
+# backticks after its opening ones is a span, and opens no block.
+SHOWN = re.compile(r"^ {0,3}(?P<fence>`{3,}(?=[^`\n]*$)|~{3,}).*?^ {0,3}(?P=fence)[`~]*[ \t]*$|`[^`\n]+`", re.M | re.S)
 # What the job workflows run where a ci block doesn't say, which pages.feature holds to them.
 DEFAULTS = {"os-matrix": '["ubuntu-latest", "macos-latest", "windows-latest"]',
             "cross-targets": '["i686-unknown-linux-gnu", "s390x-unknown-linux-gnu"]',
@@ -577,5 +578,9 @@ def main(root: Path, config: dict[str, Any], args: Any) -> int:
     for line in lines:
         print(line, file=sys.stderr if line.startswith("pubrules:") else sys.stdout)
     if not lines:
-        print("the generated sections of SECURITY.md and the READMEs are current")
+        found = [p for p in (root / PAGE, *(r.dir / readmes.README for r in readmes.packages(Repository(root, config))))
+                 if p.is_file() and MARK.search(unshown(p.read_text(encoding="utf-8")))]
+        names = [p.relative_to(root).as_posix() for p in found]
+        print(f"the generated sections of {listed(names)} are current" if names
+              else f"neither {PAGE} nor a README has a generated section")
     return 1 if bad else 0
