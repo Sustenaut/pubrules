@@ -1,4 +1,5 @@
-"""The generated sections of a repository's SECURITY.md, by one set of rules for every package.
+"""The generated sections of a repository's SECURITY.md and READMEs, by one set of rules for
+every package. This module has SECURITY.md's; readmes.py has a README's.
 
 A section stands between two comments, which GitHub and the registries don't show:
 
@@ -8,7 +9,8 @@ A section stands between two comments, which GitHub and the registries don't sho
 
 `pubrules sync` makes what is between them from files the repository already has, and
 `sync --check` fails where it differs, so CI holds every repository to it, in any language.
-Everything else on the page is a person's, and is never touched. The sections (SECTIONS):
+Everything else on the page is a person's, and is never touched. The same comments in a code
+block or between backticks are only shown, and mean nothing. SECURITY.md's sections (SECTIONS):
 
 - report: where to report a vulnerability, from the repository's own address
 - versions: which versions get a fix, from release.json
@@ -25,7 +27,7 @@ release carries a new job to every repository.
 
 The text holds no version and no count, so neither a release nor a new test changes a page.
 
-`pubrules pages --start` writes a SECURITY.md where there is none, `--write` makes the
+`pubrules pages --start` writes a SECURITY.md where there is none, `--write` makes every page's
 sections, and `--check` compares them: what sync does, alone.
 """
 
@@ -37,7 +39,7 @@ import sys
 import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass
-from functools import cached_property
+from functools import cached_property, partial
 from pathlib import Path
 from typing import Any
 
@@ -49,6 +51,8 @@ from .ci import PATH as CI
 PAGE = "SECURITY.md"
 WORKFLOWS = ".github/workflows"
 MARK = re.compile(r"^<!-- pubrules:(begin|end) ([^\s>]+) -->[ \t]*$", re.M)
+# A fenced code block or a code span: what is in one is shown, and is no comment.
+SHOWN = re.compile(r"^ {0,3}(?P<fence>`{3,}|~{3,}).*?^ {0,3}(?P=fence)[`~]*[ \t]*$|`[^`\n]+`", re.M | re.S)
 SLUG = re.compile(r"github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$")
 # What the job workflows run where a ci block doesn't say, which pages.feature holds to them.
 DEFAULTS = {"os-matrix": '["ubuntu-latest", "macos-latest", "windows-latest"]',
@@ -74,6 +78,8 @@ TARGETS = {
 # The files CI's plan says no check reads, unless code names them (ci.NOCODE).
 UNREAD = {"audit/**": "`audit/`", "docs/**": "`docs/`", "CHANGELOG.md": "the changelog",
           "corpus/publets/*/unreleased/*.json": "change notes"}
+# More names than this are told of together.
+NAMED = 3
 # The jobs that only decide or report what the others do.
 SILENT = ("tested", "passed")
 
@@ -381,6 +387,18 @@ CI_JOBS: dict[str, str] = {
 }
 
 
+def compares_api(repo: Repository, packages: list[dict[str, Any]]) -> bool:
+    """Whether ci.yml's release job compares the API of one of these crates with its last release's."""
+    job = repo.workflows.get(Path(CI).name, {}).get("jobs", {}).get("release") or {}
+    return any(p.get("semver-checks") for p in packages) and bool((job.get("with") or {}).get("semver-checks-version"))
+
+
+def changelog(package: dict[str, Any]) -> str:
+    """Where pubrel writes a package's changelog: beside its manifest, unless release.json says."""
+    path = (package.get("manifest") or {}).get("path") or ""
+    return package.get("changelog") or (Path(path).parent / "CHANGELOG.md").as_posix()
+
+
 def ci_jobs(repo: Repository) -> list[str]:
     """A line for each job of ci.yml beside the one the plan is for."""
     out = []
@@ -389,7 +407,7 @@ def ci_jobs(repo: Repository) -> list[str]:
         if called in ENTRY.values() and "plan" in (job.get("with") or {}):
             continue
         if name == "site" or (name in CI_JOBS and called == "release.yml"):
-            api = any(p.get("semver-checks") for p in repo.packages) and (job.get("with") or {}).get("semver-checks-version")
+            api = compares_api(repo, repo.packages)
             out.append("- " + CI_JOBS[name].replace("{checks}", listed([*RELEASE_CHECKS, *([API_CHECK] if api else [])])))
         elif job.get("name"):
             out.append(f"- `{name}` ({job['name']}) is this repository's own.")
@@ -498,14 +516,11 @@ def releases(repo: Repository) -> str:
                       if crates.get("crates_io") else "")
                    + (f" It also attaches programs built for {listed([f'`{t}`' for t in crates['binaries']])}, "
                       "with a build provenance attestation." if crates.get("binaries") else ""))
-    changelogs = list(dict.fromkeys(p.get("changelog") or "CHANGELOG.md" for p in repo.packages))
-    links = [f"[{c}](https://github.com/{repo.slug}/blob/main/{c})" for c in changelogs]
-    out.append(f"What each release's record holds is in {listed(links)}.")
+    changelogs = [f"[{c}](https://github.com/{repo.slug}/blob/main/{c})"
+                  for c in dict.fromkeys(changelog(p) for p in repo.packages)]
+    out.append("What each release's record holds is in "
+               + (listed(changelogs) if len(changelogs) <= NAMED else "the CHANGELOG.md beside each package's manifest") + ".")
     return "\n\n".join(out)
-
-
-# More programs than this are told of together.
-NAMED = 3
 
 
 @dataclass(frozen=True)
@@ -594,24 +609,32 @@ def marks(name: str) -> tuple[str, str]:
     return f"<!-- pubrules:begin {name} -->", f"<!-- pubrules:end {name} -->"
 
 
-def made(text: str, repo: Repository) -> str:
-    """The page with each section made again. Raises Unsaid with what is wrong, a line each."""
-    found = [(m[1], m[2], m) for m in MARK.finditer(text)]
+def unshown(text: str) -> str:
+    """The text with blanks for its code, each character where it was."""
+    return SHOWN.sub(lambda m: re.sub(r"[^\n]", " ", m[0]), text)
+
+
+def made(text: str, makers: dict[str, Callable[[], str]], *, whole: bool) -> str:
+    """The page with each section made again. A `whole` page has every section there is a maker
+    for, and another has those a person put there. Raises Unsaid with what is wrong, a line each."""
+    plain = unshown(text)
+    found = [(m[1], m[2], m) for m in MARK.finditer(plain)]
     opened, closed = found[::2], found[1::2]
     names = [name for _, name, _ in opened]
     # A comment that is almost one of these would otherwise be a section nobody makes again.
-    if len(found) != text.count("<!-- pubrules:") or len(found) % 2 or any(a[0] != "begin" or b[0] != "end" or a[1] != b[1]
-                             for a, b in zip(opened, closed, strict=True)):
+    if len(found) != plain.count("<!-- pubrules:") or len(found) % 2 or any(
+            a[0] != "begin" or b[0] != "end" or a[1] != b[1] for a, b in zip(opened, closed, strict=True)):
         raise Unsaid("its pubrules comments are not pairs of a begin and an end of one section, each alone on its line")
-    wanted = [name for name, section in SECTIONS.items() if section.applies(repo)]
     bad = [f"it has the section {n} {names.count(n)} times" for n in dict.fromkeys(names) if names.count(n) > 1]
-    bad += [f"pubrules makes no section {n} here; take its two comments out" for n in names if n not in wanted]
+    bad += [f"pubrules makes no section {n} here; take its two comments out" for n in names if n not in makers]
     bad += [f"it has no section {n}; put these two lines where it belongs: {' '.join(marks(n))}"
-            for n in wanted if n not in names]
+            for n in makers if whole and n not in names]
     sections = {}
-    for name in wanted:
+    for name, make in makers.items():
+        if not whole and name not in names:
+            continue
         try:
-            sections[name] = SECTIONS[name].make(repo)
+            sections[name] = make()
         except Unsaid as e:
             bad.append(f"section {name}: {e}")
     if bad:
@@ -623,23 +646,40 @@ def made(text: str, repo: Repository) -> str:
     return "".join(out) + text[at:]
 
 
-def run(root: Path, config: dict[str, Any], *, check: bool) -> tuple[list[str], bool]:
-    """Make, or with `check` compare, the page's sections: what to say, and whether it is wrong."""
-    path = root / PAGE
+def security_makers(repo: Repository) -> dict[str, Callable[[], str]]:
+    return {name: partial(section.make, repo) for name, section in SECTIONS.items() if section.applies(repo)}
+
+
+def page(path: Path, name: str, makers: Callable[[], dict[str, Callable[[], str]]], *, whole: bool,
+         check: bool) -> tuple[list[str], bool]:
+    """Make, or with `check` compare, one page's sections."""
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
-    if "<!-- pubrules:" not in text:
+    if "<!-- pubrules:" not in unshown(text):
         return [], False
     try:
-        want = made(text, Repository(root, config))
+        want = made(text, makers(), whole=whole)
     except Unsaid as e:
-        return [f"pubrules: {PAGE}: {line}" for line in str(e).splitlines()], True
+        return [f"pubrules: {name}: {line}" for line in str(e).splitlines()], True
     if want == text:
         return [], False
     if check:
-        return [f"pubrules: {PAGE}'s generated sections are out of date; run `pubrules sync`"], True
+        return [f"pubrules: {name}'s generated sections are out of date; run `pubrules sync`"], True
     # Through a symbolic link, never in its place.
     path.write_text(want, encoding="utf-8")
-    return [f"updated  {PAGE} (its generated sections)"], False
+    return [f"updated  {name} (its generated sections)"], False
+
+
+def run(root: Path, config: dict[str, Any], *, check: bool) -> tuple[list[str], bool]:
+    """Make, or with `check` compare, every page's sections: what to say, and whether one is wrong."""
+    from . import readmes  # noqa: PLC0415
+    repo = Repository(root, config)
+    lines, bad = page(root / PAGE, PAGE, lambda: security_makers(repo), whole=True, check=check)
+    for package in readmes.packages(repo):
+        path = package.dir / readmes.README
+        makers = {name: partial(make, package) for name, make in readmes.SECTIONS.items()}
+        more, wrong = page(path, path.relative_to(root).as_posix(), lambda m=makers: m, whole=False, check=check)
+        lines, bad = [*lines, *more], bad or wrong
+    return lines, bad
 
 
 def start(root: Path, config: dict[str, Any]) -> tuple[list[str], bool]:
@@ -658,7 +698,7 @@ def start(root: Path, config: dict[str, Any]) -> tuple[list[str], bool]:
         if section.applies(repo):
             parts += [f"## {section.title}", "\n".join(marks(key))]
     try:
-        text = made("\n\n".join(parts) + "\n", repo)
+        text = made("\n\n".join(parts) + "\n", security_makers(repo), whole=True)
     except Unsaid as e:
         return [f"pubrules: {PAGE}: {line}" for line in str(e).splitlines()], True
     path.write_text(text, encoding="utf-8")
@@ -671,7 +711,5 @@ def main(root: Path, config: dict[str, Any], args: Any) -> int:
     for line in lines:
         print(line, file=sys.stderr if line.startswith("pubrules:") else sys.stdout)
     if not lines:
-        print(f"{PAGE}'s generated sections are current" if MARK.search(
-            (root / PAGE).read_text(encoding="utf-8") if (root / PAGE).is_file() else "")
-              else f"{PAGE} has no generated section")
+        print("the generated sections of SECURITY.md and the READMEs are current")
     return 1 if bad else 0

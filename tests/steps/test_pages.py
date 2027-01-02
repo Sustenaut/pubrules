@@ -233,3 +233,64 @@ def defaults_held():
 @then("each kind of file CI's plan leaves unread is described, and no other")
 def unread_described():
     assert tuple(sorted(pages.UNREAD)) == tuple(sorted(ci.NOCODE))
+
+
+def sectioned(path, names):
+    path.write_text("# demo\n\n" + "\n".join("\n".join(pages.marks(n)) for n in names.split(", ")) + "\n")
+
+
+@given(parsers.parse('its README has the sections "{names}"'))
+def readme(pubtest_ctx, repo, names):
+    sectioned(repo / "README.md", names)
+    pubtest_ctx.readme = (repo / "README.md").read_text()
+
+
+@given(parsers.parse('the README in "{folder}" has the sections "{names}"'))
+def readme_in(repo, folder, names):
+    sectioned(repo / folder / "README.md", names)
+
+
+@given("its README only shows the comments")
+def readme_shows(pubtest_ctx, repo):
+    begin, end = pages.marks("install")
+    pubtest_ctx.readme = f"# demo\n\nPut `{begin}` in it:\n\n````markdown\n```\n{begin}\n```\n{end}\n````\n"
+    (repo / "README.md").write_text(pubtest_ctx.readme)
+
+
+@then("its README is as it was")
+def readme_same(pubtest_ctx, repo):
+    assert (repo / "README.md").read_text() == pubtest_ctx.readme
+
+
+@given(parsers.parse('its pyproject.toml has the command "{command}" and goes to PyPI'))
+def to_pypi(repo, run_pubrules, command):
+    path = repo / "pyproject.toml"
+    path.write_text(path.read_text().replace(
+        'version = "0.1.0"\n', 'version = "0.1.0"\nrequires-python = ">=3.11"\nlicense = "Apache-2.0"\n')
+        + f'\n[project.scripts]\n{command} = "demo:main"\n')
+    (repo / "LICENSE").write_text("Apache\n")
+    configure(repo, wheel={"pypi": True})
+    run_pubrules("sync")
+
+
+@given(parsers.parse('its workspace releases the library "{library}" and the program "{program}"'))
+def released_workspace(repo, library, program):
+    workspace(repo, library, program)
+    with (repo / "Cargo.toml").open("a") as f:
+        f.write('\n[workspace.package]\nrust-version = "1.88"\nlicense = "MIT"\n')
+    (repo / "LICENSE").write_text("MIT\n")
+    for name in (library, program):
+        path = repo / "crates" / name / "Cargo.toml"
+        path.write_text(path.read_text() + "rust-version.workspace = true\nlicense.workspace = true\n")
+    held = json.loads((repo / "release.json").read_text())
+    (repo / "release.json").write_text(json.dumps({"corpus": "corpus", "keys": held["keys"], "packages": [
+        {"name": n, "manifest": {"kind": "cargo-package", "path": f"crates/{n}/Cargo.toml"}} for n in (library, program)]}))
+    configure(repo, crates={"crates_io": True, "binaries": ["x86_64-unknown-linux-musl"]})
+
+
+@given(parsers.parse('a Node package "{name}" on GitHub as "{slug}"'))
+def node_package(repo, run_pubrules, name, slug):
+    assert run_pubrules("init", "--kind=utility").code == 0
+    (repo / "package.json").write_text(json.dumps({
+        "name": name, "version": "0.1.0", "engines": {"node": ">=20"}, "repository": f"https://github.com/{slug}"}))
+    release(repo, name, "npm", "package.json")

@@ -1576,9 +1576,9 @@ own (pubdep's `cublets --check` does for the cublets record).
   nothing to compare. A file's write command must write in the folder it runs in, since a
   release is cut in a worktree of its own.
 
-### The generated sections of SECURITY.md
+### The generated sections of SECURITY.md and READMEs
 
-What a SECURITY.md says of CI and releases is made from the files that decide it, by the same
+What a SECURITY.md says of CI and releases, and what a README says of installing and versions, is made from the files that decide it, by the same
 rules for every package, so no page claims a check that doesn't run. Each section stands
 between two comments that a reader doesn't see:
 
@@ -1589,6 +1589,8 @@ between two comments that a reader doesn't see:
 <!-- pubrules:end checks -->
 ```
 
+SECURITY.md has these:
+
 | Section | What it says | Made from |
 |---|---|---|
 | `report` | where to report a vulnerability privately | the repository's address in its manifest |
@@ -1597,16 +1599,28 @@ between two comments that a reader doesn't see:
 | `releases` | who signs a release, what is checked as it is cut, how it is published | release.json, pubrules.json, ci.yml |
 | `code` | unsafe code, overflow checks, fuzz targets (Rust only) | Cargo.toml, `fuzz/` |
 
+A README has any of these, beside the root's manifests or a released package's:
+
+| Section | What it says | Made from |
+|---|---|---|
+| `install` | how to install it from PyPI, crates.io or a release's tag, and how to check a built program | the manifests, pubrules.json |
+| `minimum` | which manifest says the oldest Python, Rust or Node it runs on | the manifests, the plan in ci.yml |
+| `versioning` | what a version says, and where the changes are | release.json |
+| `security` | where to report a vulnerability | SECURITY.md, the repository's address |
+| `licence` | its licence | the manifests, LICENSE |
+
 - `pubrules sync` makes the sections and `sync --check` fails where one differs, so CI holds
   them in every language. `pubrules pages --write` and `--check` do that part alone.
 - `pubrules pages --start` writes a SECURITY.md where there is none. The part that says what
   the package protects against is a person's to write, and the new page says that nobody has.
 - Headings, and all that stands outside the comments, are a person's, and are never changed.
-- A page with none of these comments is left alone. With one, it must have every section that
-  applies, once: `sync` names the two lines each missing one needs, and writes nothing until
-  the page has them.
+- A page with none of these comments is left alone. With one, SECURITY.md must have every
+  section that applies, once: `sync` names the two lines each missing one needs, and writes
+  nothing until the page has them. A README has only those a person put in it, so a long one
+  can take them one at a time.
+- In a code block or between backticks, the comments are only shown, as above.
 - A workflow or a job of ci.yml with no `name`, or an event or filter the rules have no words for, stops the
-  page and is named. The page has no version and no count, so a release doesn't change it.
+  page and is named. So does a README's section that nothing in the repository can answer. A page has no version and no count, so a release doesn't change it.
 
 ## Jobs
 
