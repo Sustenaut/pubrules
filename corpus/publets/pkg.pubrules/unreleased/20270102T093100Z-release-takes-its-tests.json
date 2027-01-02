@@ -1,1 +1,0 @@
-{"category": "fixed", "change": "A release pull request takes the tests of the commit it was cut from, as meant. job-tested.yml let the shell turn `corpus/**` into the names of the folders there, so every release ran every test again"}

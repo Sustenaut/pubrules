@@ -1,1 +1,0 @@
-{"category": "fixed", "change": "`python -m pubrules.standard` writes standard.json in the checkout it runs in, not beside the installed pubrules, so a release cut in a worktree has it"}
