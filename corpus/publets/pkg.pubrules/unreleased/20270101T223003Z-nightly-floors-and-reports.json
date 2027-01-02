@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "The nightly makes the SUPPLY-CHAIN.md of an unpublished crate again too, and says in the pull request's body when npm failed. An advisory floor moves a crate to the lowest fix for its own version where its requirement excludes the floor, and no longer counts a copy that was at the fix already as the one it raised"
-}

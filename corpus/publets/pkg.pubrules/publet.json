@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.86.1 is released as v0.86.1 from commit ffa6d09f8859cc9de4026b221026de9e90a1c83a.",
+      "content": "pubrules 0.87.0 is released as v0.87.0 from commit cf2a552de660c541ff52207000a64acde989bd1c.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.86.1",
+            "0.87.0",
             "pubrules --version",
-            "pubrules 0.86.1",
-            "v0.86.1",
-            "ffa6d09f8859cc9de4026b221026de9e90a1c83a"
+            "pubrules 0.87.0",
+            "v0.87.0",
+            "cf2a552de660c541ff52207000a64acde989bd1c"
           ]
         ]
       },
-      "scope": "the published release v0.86.1 of pubrules",
+      "scope": "the published release v0.87.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "ffa6d09f8859cc9de4026b221026de9e90a1c83a"
+          "revision": "cf2a552de660c541ff52207000a64acde989bd1c"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.86.1 was released on 2027-01-01 from commit ffa6d09f8859cc9de4026b221026de9e90a1c83a with these changes.",
+      "content": "pubrules 0.87.0 was released on 2027-01-02 from commit cf2a552de660c541ff52207000a64acde989bd1c with these changes.",
       "data": {
         "columns": [
           {
@@ -57,29 +57,57 @@
         ],
         "rows": [
           [
-            "fixed",
-            "`pubrules floors apply` raises an npm copy whose name sorts before that of the package that needs it, which npm 10 left where it was. For a fix that is only in a newer major, `api.newest_parents` names the packages in package.json that bring it when raised, and `api.change_npm` takes `majors`: the packages that may come in a newer major that way"
+            "added",
+            "`pubrules sync` writes `.github/workflows/third-party.yml`, pubfleet's report on what a pull request's new third-party versions can newly do, in every repository. It keeps the pin the file has, which the nightly moves, and `sync --check` fails while the file is missing or differs in anything else"
+          ],
+          [
+            "changed",
+            "the managed AGENTS.md says that the fleet's nightly merges main into open pull requests' branches, so a branch is fetched before it is pushed"
+          ],
+          [
+            "added",
+            "`pubrules sync --check` fails where a call of pubdeploy's k8s-deploy.yml requires a workflow the repository has not. Where the ci block's `runs-on` has a default, it also fails on a hand-written job on GitHub's Ubuntu runner, and on a call of another repository's workflow given no `runs-on`, which `CI_RUNS_ON` can't move; `# pinned` keeps one there"
+          ],
+          [
+            "added",
+            "`pubrules images`, and the nightly where `update.images` is true, move the tools Dockerfiles pin by hash and the images a repository does not build, by digest, within their major version and once they are 3 days old"
           ],
           [
             "fixed",
-            "A registry or a download is read again, twice, when the connection drops or the server answers 5xx, so one dropped connection no longer costs a repository its nightly. `pubrules nightly --result FILE` says as data which file pip or uv found no set of versions for. `api.newest_parents` no longer looks at a registry package's devDependencies"
+            "wheel.yml's wheel job follows the ci block's default runner and `CI_RUNS_ON`, as ci.yml's jobs do; its pypi job stays on GitHub's runner"
+          ],
+          [
+            "added",
+            "`pubrules pins` and the nightly move the `version=X.Y.Z` line of a script that runs that release of another repository, as the pg-backup script a repository copies"
+          ],
+          [
+            "fixed",
+            "The nightly makes the SUPPLY-CHAIN.md of an unpublished crate again too, and says in the pull request's body when npm failed. An advisory floor moves a crate to the lowest fix for its own version where its requirement excludes the floor, and no longer counts a copy that was at the fix already as the one it raised"
+          ],
+          [
+            "fixed",
+            "The nightly's link check fails when storage refuses its facts, rather than passing without them"
+          ],
+          [
+            "removed",
+            "pubrules asks pubdep for `cublets` and cublets.json alone; a pubdep before 0.2, with `items` and items.json, is no longer read, nor is the functional job run for a pubrules without `pubrules derived`"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.86.1 of pubrules",
+      "scope": "the published release v0.87.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "ffa6d09f8859cc9de4026b221026de9e90a1c83a"
+          "revision": "cf2a552de660c541ff52207000a64acde989bd1c"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrules 0.86.1 passed these security checks before release on 2027-01-01.",
+      "content": "pubrules 0.87.0 passed these security checks before release on 2027-01-02.",
       "data": {
         "columns": [
           {
@@ -111,44 +139,44 @@
             "approval",
             "",
             "",
-            "https://github.com/Sustenaut/release-controlplane/actions/runs/53204617362"
+            "https://github.com/Sustenaut/release-controlplane/actions/runs/53264669926"
           ],
           [
             "approval",
             "approved_plan",
             "",
             "",
-            "728a70e6133d374301b94abecdb00aa027817aab2defec3b34012774b7c805d1"
+            "f6a9c194ea31b7102d770a24bdf5c48e31b1e56254f11ee460a317a07eed898c"
           ],
           [
             "approval",
             "approved_sha",
             "",
             "",
-            "ffa6d09f8859cc9de4026b221026de9e90a1c83a"
+            "cf2a552de660c541ff52207000a64acde989bd1c"
           ],
           [
             "approval",
             "cut_sha",
             "",
             "",
-            "ffa6d09f8859cc9de4026b221026de9e90a1c83a"
+            "cf2a552de660c541ff52207000a64acde989bd1c"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.86.1 of pubrules",
+      "scope": "the published release v0.87.0 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "ffa6d09f8859cc9de4026b221026de9e90a1c83a"
+          "revision": "cf2a552de660c541ff52207000a64acde989bd1c"
         }
       ]
     }
   },
-  "created": "2027-01-01T00:00:00Z",
+  "created": "2027-01-02T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
