@@ -1314,7 +1314,7 @@ refuses a block of the wrong shape.
 ## The nightly
 
 `pubrules nightly --pubrel V --body FILE [--result FILE]`, run in one repository's checkout,
-moves it and its dependencies on to this pubrules, in up to five commits on the
+moves it and its dependencies on to this pubrules, in up to six commits on the
 current branch, and writes the pull request's body. pubfleet's `nightly.yml`
 runs it in each repository a control plane governs, and keeps one pull
 request per repository on its `pubrules-nightly` branch. The commits:
@@ -1359,14 +1359,17 @@ request per repository on its `pubrules-nightly` branch. The commits:
    pre-release stays, as does one whose latest release or tag cannot be
    read, with a warning. The workflows `pubrules sync` writes move with
    pubrules;
-3. the other crates' updates (`pubrules crates`) that `cargo vet` covers
+3. where `update.images` is on, the tools Dockerfiles pin and the images the
+   repository does not build (`pubrules images`, see
+   [Pinned tools and images](#pinned-tools-and-images));
+4. the other crates' updates (`pubrules crates`) that `cargo vet` covers
    with an audit, adding no exemption, and that `cargo deny` passes. The
    body lists each update skipped with what `cargo vet suggest` says it
    needs;
-4. the npm packages, each to the newest version its range in
+5. the npm packages, each to the newest version its range in
    `package.json` allows (`npm update --package-lock-only
    --ignore-scripts`);
-5. `tests/requirements.lock`, re-resolved from `requirements.txt` (`pubrules
+6. `tests/requirements.lock`, re-resolved from `requirements.txt` (`pubrules
    lock`).
 
 Each commit regenerates `SUPPLY-CHAIN.md` where there is one and records an
@@ -1397,13 +1400,33 @@ another of our packages would move, GitHub doesn't say what a release carries, o
 runs (or moves to). It leaves `deploy.providers`, which pubdeploy's own bump
 moves, and npm packages `package.json` names by a git tag.
 
+### Pinned tools and images
+
+`pubrules images` moves, in the repository's Dockerfiles and manifests:
+
+- **A tool a Dockerfile downloads,** pinned as `ARG GH=2.103.3 GH_SHA256=<hash>`, with
+  `${GH}` in its address in the same file. New versions come from the GitHub releases
+  the address is of, or, for kubectl, rustup and gcloud, from their publisher's channel.
+- **An image at a full version,** `image: quay.io/o/app:v1.2.3`, in `FROM` and
+  `COPY --from=` too, from ghcr.io, quay.io or Docker Hub. It comes out with its digest.
+  A Docker Hub image built again under the same version, on a patched base, is taken too.
+
+Each stays within its major version, and kubectl, Python and Terraform within their minor
+one. A newer one beyond that is said on stderr, for a person to take. gcloud alone has no
+such limit, since its first number counts its releases, one every week or two. The
+3 days count from when Docker Hub or quay.io says the tag was pushed. ghcr.io doesn't say,
+so there they count from the GitHub release. What it leaves alone: our own images, an image at a moving
+tag (`python:3.14-slim`), and one pinned by a variable or by a digest alone, so write
+`app:v1.2.3@sha256:...` rather than `app@sha256:...`. It is off until `pubrules.json`
+sets `"update": { "images": true }` (`"update": true` leaves it off), because where merging deploys, it restarts the service.
+
 ### A new release waits
 
 A malicious release is usually found and removed within hours, so nothing here
 takes a third-party version until it is 3 days old: `pubrules lock` (yours too,
 not only the nightly's), the `uv pip compile` locks, npm packages, crates,
-GitHub Actions and the tools `ci.tools` pins, each with the packages it brings
-along. The newest version old enough is taken, so a package that releases every
+GitHub Actions, the tools `ci.tools` pins and the tools and images `pubrules
+images` moves, each with the packages it brings along. The newest version old enough is taken, so a package that releases every
 day still moves, and none ever moves back. The pull request lists what waits
 and until when, and `pubrules lock` says it on stderr.
 
@@ -1442,6 +1465,7 @@ ecosystem's lock), and for the third-party GitHub Actions (`actions`):
 |---|---|---|
 | `update.<language>` | `true` | the nightly pull request leaves that language's dependencies alone; `"update": false` turns every language off, and the actions, leaving the pub* pins alone |
 | `update.actions` | `true` | the nightly leaves the third-party GitHub Actions alone, and the managed `dependabot.yml` keeps Dependabot's version updates of them |
+| `update.images` | `false` | the nightly leaves the tools Dockerfiles pin and the images built elsewhere alone ([Pinned tools and images](#pinned-tools-and-images)); it needs `true` to move them |
 | `nightly.pins.crates` | three crates, with a warning | the crates the nightly moves with the pins rather than one at a time, each with the publisher record `cargo vet` fetches; one whose new version `cargo vet` does not cover stays, and the pull request says why; `[]` is none. `pubrules sync --check` refuses any other key in `nightly` or `nightly.pins` |
 | `security.fuzz.<language>` | `true` | a scheduled run fuzzes as briefly as any other: `rust-ci.yml` runs cargo-fuzz for `fuzz-seconds` instead of `fuzz-seconds-scheduled`, and `python-ci.yml` and `node-ci.yml` give each property test `fuzz-runs` inputs instead of `fuzz-runs-scheduled` (see [Property tests](#property-tests)) |
 | `security.dependabot` | weekly, `github-actions` | `pubrules sync` writes `.github/dependabot.yml` from `schedule` (`daily`, `weekly` or `monthly`), `ecosystems` (names, at the root, or Dependabot's own `{"package-ecosystem", "directory"}`) and `options` (any other Dependabot setting, on every entry). `false` leaves the file to the repository. The languages are the nightly's to update, so the default leaves them out. Every `github-actions` entry ignores the owner's `pubrules/*` and `pubrel/*` workflows and actions, whose pins move with `pubrules bump` alone; ignores in `options` are kept. While the nightly moves the actions (`update.actions`), every `github-actions` entry also sets `open-pull-requests-limit` to 0: Dependabot opens no version updates of them, and its security updates still come |

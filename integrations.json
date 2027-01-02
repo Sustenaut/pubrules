@@ -90,6 +90,13 @@
       "mode": "required"
     },
     {
+      "plugin": "github.ghcr",
+      "paths": [
+        "src/pubrules/images.py"
+      ],
+      "mode": "required"
+    },
+    {
       "plugin": "github.repo-ops",
       "paths": [
         ".github/workflows/job-sonar.yml",
@@ -173,6 +180,22 @@
     {
       "host": "pkgs.tailscale.com",
       "reason": "Tailscale's static build, which the nightly link check downloads by version and checks against its sha256 (tailscale.tailnet, declared); that plugin's hosts do not name its package host"
+    },
+    {
+      "host": "hub.docker.com",
+      "reason": "Docker Hub's public list of an image's tags, which `pubrules images` reads, with no account or key"
+    },
+    {
+      "host": "dl.k8s.io",
+      "reason": "Kubernetes' public downloads and the newest version of a minor release, which `pubrules images` reads, with no account or key"
+    },
+    {
+      "host": "dl.google.com",
+      "reason": "The Google Cloud CLI's public downloads and newest version, which `pubrules images` reads, with no account or key"
+    },
+    {
+      "host": "quay.io",
+      "reason": "Quay's public list of an image's tags, which `pubrules images` reads, with no account or key"
     }
   ],
   "other_secrets": [
