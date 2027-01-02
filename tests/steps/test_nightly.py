@@ -300,12 +300,6 @@ def dry_run_here(repo, monkeypatch, a, b):
     return nightly.candidates(repo)
 
 
-@given(parsers.parse('the origin remote is "{url}"'))
-def origin_remote(repo, url):
-    subprocess.run(["git", "init", "-q", str(repo)], check=True)
-    subprocess.run(["git", "-C", str(repo), "remote", "add", "origin", url], check=True)
-
-
 @given(parsers.parse('pub stands in, printing the key "{cid}"'))
 def fake_pub(tmp_path, monkeypatch, cid):
     bin_dir = tmp_path / "bin"

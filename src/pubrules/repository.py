@@ -705,6 +705,11 @@ def sync(root: Path, check: bool) -> int:
             if path in EXECUTABLE:
                 target.chmod(0o755)
             print(f"updated  {path}")
+    # The generated sections of SECURITY.md, which ci.yml above is one source of (pages.py).
+    from . import pages  # noqa: PLC0415
+    page_lines, pages_bad = pages.run(root, config, check=check)
+    for line in page_lines:
+        print(line, file=sys.stderr if line.startswith("pubrules:") else sys.stdout)
     lock = root / LOCK
     lock_stale = lock.exists() and not re.search(rf"^pubrules=={re.escape(__version__)}\b",
                                                  lock.read_text(encoding="utf-8"), re.M)
@@ -785,7 +790,7 @@ def sync(root: Path, check: bool) -> int:
         for problem in unnamed:
             print(f"pubrules: {problem}", file=sys.stderr)
         if (stale or lock_stale or ruff_stale or pubdep_stale or replaced or actions or unignored or deploy_failed or unreported or renamed
-                or python_bad or gherkin_bad or literal or unnamed or floored or unhashed):
+                or python_bad or gherkin_bad or literal or unnamed or floored or unhashed or pages_bad):
             return 1
         print(f"in step with pubrules {__version__}")
         for line in gherkin_lines:
@@ -799,7 +804,7 @@ def sync(root: Path, check: bool) -> int:
         return 0
     unreported = unreported_checks(root, config)
     python_bad = (python_checks(root) if python else []) + (lint_checks(root) if linted else [])
-    if not stale and not unignored and not unreported and not python_bad:
+    if not stale and not unignored and not unreported and not python_bad and not page_lines:
         print(f"already in step with pubrules {__version__}")
     if lock_stale:
         print(f"now run `pubrules lock`: {LOCK} pins another pubrules")
@@ -807,7 +812,7 @@ def sync(root: Path, check: bool) -> int:
         print(f"now run `pubrules lock`: {LOCK} does not pin ruff {RUFF}, which the lint job runs")
     elif pubdep_stale:
         print(f"now run `pubrules lock`: {LOCK} does not pin pubdep {PUBDEP}, which requirements-pubrules.txt pins")
-    return 1 if unreported or python_bad else 0
+    return 1 if unreported or python_bad or pages_bad else 0
 
 
 def python_checks(root: Path) -> list[str]:

@@ -1591,6 +1591,38 @@ own (pubdep's `cublets --check` does for the cublets record).
   nothing to compare. A file's write command must write in the folder it runs in, since a
   release is cut in a worktree of its own.
 
+### The generated sections of SECURITY.md
+
+What a SECURITY.md says of CI and releases is made from the files that decide it, by the same
+rules for every package, so no page claims a check that doesn't run. Each section stands
+between two comments that a reader doesn't see:
+
+```markdown
+## What is checked
+
+<!-- pubrules:begin checks -->
+<!-- pubrules:end checks -->
+```
+
+| Section | What it says | Made from |
+|---|---|---|
+| `report` | where to report a vulnerability privately | the repository's address in its manifest |
+| `versions` | which versions get a fix | release.json |
+| `checks` | what CI checks, and on which events; when each other workflow runs | the plan in ci.yml, the other workflows |
+| `releases` | who signs a release, what is checked as it is cut, how it is published | release.json, pubrules.json, ci.yml |
+| `code` | unsafe code, overflow checks, fuzz targets (Rust only) | Cargo.toml, `fuzz/` |
+
+- `pubrules sync` makes the sections and `sync --check` fails where one differs, so CI holds
+  them in every language. `pubrules pages --write` and `--check` do that part alone.
+- `pubrules pages --start` writes a SECURITY.md where there is none. The part that says what
+  the package protects against is a person's to write, and the new page says that nobody has.
+- Headings, and all that stands outside the comments, are a person's, and are never changed.
+- A page with none of these comments is left alone. With one, it must have every section that
+  applies, once: `sync` names the two lines each missing one needs, and writes nothing until
+  the page has them.
+- A workflow or a job of ci.yml with no `name`, or an event or filter the rules have no words for, stops the
+  page and is named. The page has no version and no count, so a release doesn't change it.
+
 ## Jobs
 
 A job is one of a repository's own workflows that a person can start: publishing a release

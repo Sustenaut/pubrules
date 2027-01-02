@@ -65,7 +65,7 @@ KINDS: dict[type[stopped.Stopped], type[Failure]] = {
 # to this pubrules (bump, pins, nightly), start one (init, new), or act on
 # other repositories run as whichever pubrules is installed.
 PINNED_COMMANDS = {"sync", "lock", "supply-chain", "doc-coverage", "required", "conform", "gherkin", "audit",
-                   "audit-prepare", "audit-draft", "record", "derived", "jobs"}
+                   "audit-prepare", "audit-draft", "record", "derived", "jobs", "pages"}
 
 program = Program(
     "pubrules", __version__, summary="Keep a repository's shared testing files, CI and standard in step.",
@@ -264,6 +264,21 @@ derived.option("--recorded", action="store_true",
                help="make the built files, then fail where one is not what CHANGELOG.md's release records")
 derived.option("--wheel", metavar="FILE",
                help="fail where a built file's copy in this wheel is not what CHANGELOG.md's release records")
+
+
+@command("pages", help="The generated sections of SECURITY.md, which sync makes too. Give one of --start, --write and --check.",
+         audience=ANYONE, writes="local", examples=["./pubrules pages --start", "./pubrules pages --check"])
+def pages(ctx: Context) -> int:
+    from .pages import main as run  # noqa: PLC0415
+    from .repository import read_config  # noqa: PLC0415
+    a = ctx.args
+    if a.start + a.write + a.check != 1:
+        raise UsageError("pages takes one of --start, --write, --check")
+    return run(Path.cwd(), read_config(Path.cwd()), a)
+
+
+pages.option("--start", action="store_true", help="write a SECURITY.md where there is none, with every section that applies")
+pages.option("--write", action="store_true", help="make its generated sections again")
 
 
 @command("supply-chain", help="Write each crate's SUPPLY-CHAIN.md, or with --check verify it.", audience=ANYONE, writes="local",
