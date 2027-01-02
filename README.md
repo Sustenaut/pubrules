@@ -11,6 +11,20 @@ Every package tests its behaviour the same way: Gherkin feature files, run
 by pytest-bdd (or cucumber-js and quickpickle in Node), with pubtest's steps,
 driving the built program as a user would. pubrules is that setup, written once.
 
+## Installing
+
+<!-- pubrules:begin install -->
+
+From PyPI:
+
+```sh
+pip install pubrules
+```
+
+It installs the command `pubrules`.
+
+<!-- pubrules:end install -->
+
 ## The steps: pubtest
 
 The pytest plugin and the Gherkin steps every suite loads are
@@ -1922,6 +1936,36 @@ first consumer: its CI runs through `python-ci.yml` from this checkout, and
 it is released with [pubrel](https://github.com/Sustenaut/pubrel). Its
 package publet, `pkg.pubrules`, lives in `corpus/`.
 
+## Versioning
+
+<!-- pubrules:begin versioning -->
+
+pubrel works out each release's version from what changed since the last one. From 1.0, a change that breaks what users rely on raises the major version, an addition the minor version and a fix the patch version. Below 1.0 each moves one place: at `0.y.z`, a break raises `y`, and anything else raises `z`.
+
+What each release changed is in [`CHANGELOG.md`](https://github.com/Sustenaut/pubrules/blob/main/CHANGELOG.md).
+
+<!-- pubrules:end versioning -->
+
+## Minimum Python version
+
+<!-- pubrules:begin minimum -->
+
+The oldest Python version it runs on is `requires-python` in [`pyproject.toml`](https://github.com/Sustenaut/pubrules/blob/main/pyproject.toml).
+
+<!-- pubrules:end minimum -->
+
+## Security
+
+<!-- pubrules:begin security -->
+
+Please report a vulnerability [privately](https://github.com/Sustenaut/pubrules/security/advisories/new), not in a public issue. [`SECURITY.md`](https://github.com/Sustenaut/pubrules/blob/main/SECURITY.md) says what is checked, and what it doesn't protect against.
+
+<!-- pubrules:end security -->
+
 ## Licence
 
-Apache-2.0: see [`LICENSE`](LICENSE).
+<!-- pubrules:begin licence -->
+
+Licensed under Apache-2.0: see [`LICENSE`](https://github.com/Sustenaut/pubrules/blob/main/LICENSE).
+
+<!-- pubrules:end licence -->
