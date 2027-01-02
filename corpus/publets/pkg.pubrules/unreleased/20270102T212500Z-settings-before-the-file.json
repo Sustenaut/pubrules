@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "`pubrules protect` gives a repository that has no pubrules.json on its default branch yet its dependency graph, Dependabot alerts and secret scanning, says that the rulesets and environments wait for the file, and no longer fails for that. It still fails, and changes nothing, where the file is gone but a ruleset is there, or where GitHub refuses to give the file"
+}

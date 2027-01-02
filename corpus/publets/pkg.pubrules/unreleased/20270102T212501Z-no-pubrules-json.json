@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "pubrules.api.NoPubrulesJson, which `remote_config` and `remote_protection_entry` raise when a repository's default branch has no pubrules.json. It is a ValueError, as before"
+}

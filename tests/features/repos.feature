@@ -13,10 +13,10 @@ Feature: A repos file says which repositories pubrules protect acts on
     And it does not print "o/two"
     And it warns of nothing
 
-  Scenario: A repository marked to protect needs a protect block
+  Scenario: A repository marked to protect may wait for its pubrules.json
     Given the repos file marks "o/one" to protect, and "o/two" not
-    When I run pubrules "protect" "--check" "--repos" "repos.json"
-    Then it does not succeed
+    When I run pubrules "protect" "--yes" "--repos" "repos.json"
+    Then it succeeds
     And it prints "o/one: no pubrules.json on its default branch"
 
   Scenario: --repos takes the place of --require

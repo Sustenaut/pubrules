@@ -44,6 +44,9 @@ those need GitHub Advanced Security there. Every repository, a private one
 too, gets its dependency graph and Dependabot alerts turned on, which are free
 on every plan, which the review job's dependency review needs, and which GitHub
 leaves off on a new repository. Nothing here ever turns them off.
+A repository with no pubrules.json on its default branch yet gets these settings
+all the same, since the pull request that brings the file can't pass its review job
+without them; its rulesets and environments wait for the file.
 The environments its workflows run in and its release labels (environments.py) are
 reported, and brought to what its pubrules.json says only with `--environments`.
 `pubrules protect OWNER/NAME` reads it from GitHub, and `pubrules protect` with no
@@ -507,6 +510,29 @@ def parse(text: str | bytes, where: str) -> Any:
         raise ValueError(f"{where} is not JSON ({e})") from e
 
 
+class NoPubrulesJson(ValueError):
+    """GitHub says a repository's default branch has no pubrules.json: a new repository's,
+    before its first pull request is merged. Any other reason it can't be read is a plain
+    ValueError."""
+
+
+def waiting(caller: Caller, repo: str, why: NoPubrulesJson, check: bool) -> tuple[list[str], bool]:
+    """Bring a repository that has no pubrules.json yet to the settings that need none, as
+    `protect` does; one that is protected already has lost the file, and is left alone."""
+    def first() -> tuple[list[str], bool]:
+        if gh_api(caller, "GET", f"repos/{repo}/rulesets?includes_parents=false"):
+            return [f"{repo}: {why}, and yet it has a ruleset: put the file back"], True
+        return [f"{repo}: {why}; its rulesets and environments wait for one"], False
+
+    lines, bad = attempt(first, repo, check)
+    if bad:
+        return lines, bad
+    for step in (secret_scanning, dependency_graph):
+        more, wrong = attempt(lambda step=step: step(caller, repo, check), repo, check)
+        lines, bad = lines + more, bad or wrong
+    return lines, bad
+
+
 def remote(caller: Caller, repo: str) -> dict:
     """`repo`'s entry, from the pubrules.json on its default branch."""
     return entry(repo, remote_config(caller, repo), f"its {OWN}")
@@ -517,7 +543,9 @@ def remote_config(caller: Caller, repo: str) -> Any:
     try:
         found = gh_api(caller, "GET", f"repos/{repo}/contents/{OWN}", operation="repo-read")
     except GhRefused as e:
-        raise ValueError(f"no {OWN} on its default branch ({e.detail})") from e
+        if e.status == 404:
+            raise NoPubrulesJson(f"no {OWN} on its default branch ({e.detail})") from e
+        raise ValueError(f"GitHub refused to give its {OWN} ({e.detail})") from e
     except Unavailable as e:
         raise ValueError(f"GitHub could not be asked for its {OWN} ({e})") from e
     if not isinstance(found, dict) or found.get("type", "file") != "file" \
@@ -598,6 +626,11 @@ def run(repos: list[str], check: bool, requires: list[str] | None = None,
         else:
             try:
                 item = remote(caller, name)
+            except NoPubrulesJson as e:
+                lines, bad = waiting(caller, name, e, check)
+                print("\n".join(lines))
+                failed = failed or bad
+                continue
             except ValueError as e:
                 print(f"{name}: {e}")
                 failed = True

@@ -34,7 +34,7 @@ from .jobs import offered as repository_jobs
 from .nightly import PUBREL_VERSION as PUBREL_VERSION_INPUT
 from .npm_parents import newest_parents
 from .paths import confined
-from .protect import github_caller, on_default_branch, on_release_tags, remote_config, ruleset, tag_ruleset
+from .protect import NoPubrulesJson, github_caller, on_default_branch, on_release_tags, remote_config, ruleset, tag_ruleset
 from .protect import differences as ruleset_differences
 from .protect import entry as protection_entry
 from .protect import remote as remote_protection_entry
@@ -53,8 +53,8 @@ __all__ = [
     "protection_entry", "remote_protection_entry", "ruleset", "tag_ruleset", "ruleset_differences",
     "on_default_branch", "on_release_tags",
     # GitHub: the Caller a tool makes its calls through (integrations.clients.gh makes
-    # them), and a repository's pubrules.json read through it.
-    "github_caller", "remote_config",
+    # them), and a repository's pubrules.json read through it, with what is raised where there is none.
+    "github_caller", "remote_config", "NoPubrulesJson",
     # The repos file.
     "read_repos", "repo_entries",
     # The variables block's shape and defaults.

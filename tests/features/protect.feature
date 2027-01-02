@@ -150,13 +150,6 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
   @rule:protect.whose-block
   Rule: Each repository is protected by its own protect block
 
-  Scenario: A repository carrying no protect block is not protected
-    Given GitHub has no ruleset in "o/bar"
-    When I run pubrules "protect" "--yes" "o/bar"
-    Then it fails
-    And it prints "o/bar: no pubrules.json on its default branch"
-    And GitHub was sent nothing
-
   Scenario: The named repositories' own pubrules.json are read
     Given "o/site"'s pubrules.json on GitHub requires "ci / passed, build"
     And GitHub has no ruleset in "o/site"
@@ -421,6 +414,45 @@ Feature: Every repository carries pubrules' rulesets, on main and on its release
     Given pubrules' ruleset, with a bypass actor added
     When I compare it with pubrules' ruleset
     Then it reports the bypass actors
+
+  @rule:protect.before-its-file
+  Rule: A repository without a pubrules.json yet gets the settings that need none
+
+  Scenario: A new repository gets its dependency graph and secret scanning before its first merge
+    Given GitHub has no ruleset in "o/bar"
+    And "o/bar" has secret scanning "disabled" and push protection "disabled"
+    And "o/bar" has its dependency graph off
+    When I run pubrules "protect" "--yes" "o/bar"
+    Then it succeeds
+    And it prints "o/bar: no pubrules.json on its default branch"
+    And it prints "its rulesets and environments wait for one"
+    And it prints "o/bar: turned on secret scanning, push protection"
+    And it prints "o/bar: turned on the dependency graph and Dependabot alerts"
+    And GitHub was sent no ruleset for "o/bar"
+
+  Scenario: protect --check fails on a new repository's settings, and changes nothing
+    Given GitHub has no ruleset in "o/bar"
+    And "o/bar" has secret scanning "disabled" and push protection "disabled"
+    And "o/bar" has its dependency graph off
+    When I run pubrules "protect" "--check" "o/bar"
+    Then the exit code is 1
+    And it prints "its rulesets and environments wait for one"
+    And it prints "dependency graph and Dependabot alerts off; pubrules wants them on"
+    And GitHub was sent nothing
+
+  Scenario: A repository that lost its pubrules.json is left alone, and fails
+    Given GitHub has pubrules' ruleset in "o/bar" requiring "ci / passed"
+    When I run pubrules "protect" "--yes" "o/bar"
+    Then it fails
+    And it prints "and yet it has a ruleset: put the file back"
+    And GitHub was sent nothing
+
+  Scenario: A pubrules.json GitHub refuses to give is not taken for a missing one
+    Given GitHub refuses to give "o/bar"'s pubrules.json
+    When I run pubrules "protect" "--yes" "o/bar"
+    Then it fails
+    And it prints "o/bar: GitHub refused to give its pubrules.json"
+    And GitHub was sent nothing
 
   @rule:protect.security-settings
   Rule: A public repository has secret scanning on, and every repository its dependency graph, unless its block opts out

@@ -14,6 +14,7 @@ FLOOR_CAUSES: type ('newer-major', 'requirement', 'too-new', 'npm-failed', 'audi
 HOSTING_SEP: constant 257
 LeftCopy: class(object) __init__(self, cause: 'str', why: 'str', copy: 'Copy | None' = None, least: 'str' = '') -> None
 LockedCopy: class(object) __init__(self, ecosystem: 'str', package: 'str', version: 'str', lock: 'str', where: 'str' = '') -> None
+NoPubrulesJson: class(ValueError)
 PUBREL_VERSION_INPUT: pattern '(pubrel-version:\\s*v)(?P<version>[0-9][^\\s,}\'\\"]*)' flags=32
 PUBRULES_LOCK_PIN: pattern '(?:(?<=^pubrules==)|(?<=/download/v))([0-9][^/\\s\\\\]*)(?=/pubrules-|[\\s\\\\]|$)' flags=40
 RELEASE_PIN: pattern '(?P<owner>[A-Za-z0-9][A-Za-z0-9-]*)/(?P<path>pubrel/\\.github/workflows/release\\.yml@)(?:v|(?P<commit>[0-9a-f]{40})[ \\t]+#[ \\t]*v)(?P<version>[0-9][^\\s\'\\"]*)' flags=32
