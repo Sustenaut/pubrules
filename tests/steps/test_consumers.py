@@ -41,7 +41,9 @@ DEPENDENCIES = {"actions", "astral-sh", "bitwarden", "docker", "google", "google
 # engine's release image does. tools.json pins the release tools' archives in the
 # repositories that publish them (`pubrules tools install`), each by its sha256. Its own
 # copy of the report on third-party updates, which sync writes, calls pubfleet's workflow.
+# A README's commands link the rules of pubcli, which the programs that answer are built with.
 TOOLS = {("src/pubrules/tools.json", "Sustenaut/publet"),
+         ("src/pubrules/programs.py", "Sustenaut/pubcli"),
          ("src/pubrules/tools.json", "EmbarkStudios/cargo-deny"),
          ("src/pubrules/release_cut.py", "Sustenaut/publet-corpus"),
          ("src/pubrules/new.py", "Sustenaut/publet"),

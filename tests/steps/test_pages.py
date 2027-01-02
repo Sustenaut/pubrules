@@ -337,12 +337,13 @@ def describes(repo, name):
     answer(repo, name, {
         "schema": "pubcli.describe/1", "program": name, "version": "1.2.3", "summary": "Paint.",
         "options": [_option("-h", "--help", said="show this help and exit")],
-        "variables": [{"name": "DEMO_HOME", "help": "where paint is"}],
+        "variables": [{"name": "DEMO_HOME", "help": "where paint is"}, {"name": "NO_COLOR", "help": "no colour when set"}],
         "exit_codes": [{"code": 0, "name": "ok"}, {"code": 2, "name": "usage"}],
         "commands": [
             _command("paint", "Paint a *wall*, `a|b` at a time.", "local",
                      operands=[{"name": "colour", "metavar": "COLOUR", "optional": True, "repeatable": True, "help": "which"}],
-                     options=[_option("-s", "--size", metavar=["OLD", "NEW"], required=True, said="how large")]),
+                     options=[_option("-s", "--size", metavar=["OLD", "NEW"], required=True, said="how large"),
+                              _option("--check", said="change nothing")]),
             _command("shared", "What others share.", None, commands=[_command("shared wash", "Wash it.", "remote")]),
             _command("tick", "Tick.", False, kind=("machine",))]})
 
@@ -354,11 +355,43 @@ def another_option(repo, name, flag):
     answer(repo, name, said)
 
 
-@given(parsers.parse('its program "{name}" says "{text}" of "shared wash"'))
-def says_of(repo, name, text):
+@given(parsers.parse('a newer pubcli words what it gives "{name}" differently, and says more'))
+def newer_pubcli(repo, name):
     said = _said(repo, name)
-    said["commands"][1]["commands"][0]["help"] = text
+    for given in (*said["options"], said["variables"][1], said["commands"][0]["options"][-1]):
+        given["help"] = "other words"
+    said["exit_codes"].append({"code": 99, "name": "new"})
+    said["options"][0]["default"] = said["commands"][0]["options"][0]["default"] = None
+    said["commands"][0]["exit_codes"] = [0, 1]
     answer(repo, name, said)
+
+
+@given(parsers.parse('the program "{name}" is gone'))
+def gone(repo, name):
+    (repo / ".venv" / "bin" / name).unlink()
+
+
+@given(parsers.parse('its manifest installs the program "{name}"'))
+def manifest_installs(repo, name):
+    has_script(repo, name)
+
+
+@given("its interface.json is of another schema")
+def other_schema(repo):
+    has_script(repo, "demo")
+    (repo / "interface.json").write_text('{"schema": "pubrules.interface/9", "interface": []}\n')
+
+
+@given("it installs no program")
+def installs_none():
+    """As the package starts."""
+
+
+@when(parsers.parse('a person changes "{old}" to "{new}" in the README'))
+def readme_changes(repo, old, new):
+    text = (repo / "README.md").read_text()
+    assert old in text, old
+    (repo / "README.md").write_text(text.replace(old, new))
 
 
 @given(parsers.parse('its program "{name}" isn\'t installed'))
@@ -383,7 +416,7 @@ def interface_lines(repo, paths):
     assert json.loads(interface(repo))["interface"] == lines
 
 
-@then("interface.json has no help, and no version")
+@then("interface.json has no version")
 def interface_bare(repo):
-    for word in ("help", "summary", "examples", "version", "1.2.3"):
+    for word in ("version", "1.2.3"):
         assert f'"{word}"' not in interface(repo)

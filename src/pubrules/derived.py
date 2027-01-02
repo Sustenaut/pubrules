@@ -10,8 +10,8 @@ The files pubrules knows (`files`):
 
 - the cublets record, `src/PKG/cublets.json`, where pyproject.toml has a `[tool.pubdep]` table:
   `pubdep cublets --write` makes it and `pubdep cublets --check` holds it to its rules
-- a README's section `commands` and the `interface.json` beside it, made from what the package's
-  programs answer to `--describe` (programs.py); always committed, since people read them on GitHub
+- `interface.json` beside a README with the section `commands`, from what the package's programs
+  answer to `--describe` (programs.py); always committed, since `sync` makes the section from it
 - each file pubrules.json's `derived` block names, `{"path": ..., "write": [...]}`, with an
   optional `"check": [...]` that also holds it to rules of its own.
 
@@ -111,9 +111,8 @@ def files(root: Path, config: dict[str, Any]) -> list[Derived]:
         out.append(Derived(record, ("pubdep", "cublets", "--write"), ("pubdep", "cublets", "--check"), built))
     from . import pages  # noqa: PLC0415
     for package in pages.describing(pages.Repository(root, config)):
-        at = package.dir.relative_to(root)
-        out += [Derived((at / name).as_posix(), ("pubrules", "pages", "--write", "--programs"))
-                for name in (pages.readmes.README, pages.programs.INTERFACE)]
+        out.append(Derived(pages.programs.interface_path(package).relative_to(root).as_posix(),
+                           ("pubrules", "pages", "--write", "--programs")))
     for entry in (given.get("files", []) if isinstance(given, dict) else []):
         out.append(Derived(entry["path"], tuple(entry["write"]), tuple(entry.get("check") or ()), built))
     return out

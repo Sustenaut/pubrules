@@ -1637,7 +1637,7 @@ A README has any of these, beside the root's manifests or a released package's:
 | `versioning` | what a version says, and where the changes are | release.json |
 | `security` | where to report a vulnerability | SECURITY.md, the repository's address |
 | `licence` | its licence | the manifests, LICENSE |
-| `commands` | every command, option, variable and exit code | what the package's installed programs answer to `--describe` |
+| `commands` | every command, with its options and variables | `interface.json` beside the README |
 
 - `pubrules sync` makes the sections and `sync --check` fails where one differs, so CI holds
   them in every language. `pubrules pages --write` and `--check` do that part alone.
@@ -1648,11 +1648,11 @@ A README has any of these, beside the root's manifests or a released package's:
   section that applies, once: `sync` names the two lines each missing one needs, and writes
   nothing until the page has them. A README has only those a person put in it, so a long one
   can take them one at a time.
-- `commands` needs the programs, so `pubrules derived --write` makes it and CI's `derived
-  --check` holds it, while `sync` leaves it as it is. It writes `interface.json` beside the
-  README too: the same without the help texts and the version, one command a line. A release's
-  tag then holds its interface, which a later version can be compared with. Only Python
-  programs are asked so far.
+- `interface.json` is what the package's installed programs answer to `--describe`, one command
+  a line, without a version. `pubrules derived --write` makes it, and the section with it, and
+  CI's `derived --check` holds it. So `sync` needs no program installed for the section. What
+  every program built with pubcli shares is in neither. A release's tag holds its interface,
+  which a later version can be compared with. Only Python programs are asked so far.
 - In a code block or between backticks, the comments are only shown, as above.
 - A workflow or a job of ci.yml with no `name`, or an event or filter the rules have no words for, stops the
   page and is named. So does a README's section that nothing in the repository can answer. A page has no version and no count, so a release doesn't change it.
@@ -1968,12 +1968,6 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 <details>
 <summary>Every option</summary>
 
-`pubrules actions`
-
-| Option | What it does |
-| --- | --- |
-| `--check` | change nothing; exit 1 if something would change |
-
 `pubrules audit`
 
 | Option | What it does |
@@ -1985,8 +1979,6 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 
 | Option | What it does |
 | --- | --- |
-| `-n`, `--dry-run` | show what would change, and change nothing |
-| `-y`, `--yes` | go ahead without asking |
 | `--package NAME` | the package being released (required) |
 | `--report FILE` | the report to draft into; by default audit/PACKAGE-VERSION.md |
 | `--model ID` | the Claude model; by default $PUBRULES_AUDIT_MODEL, or claude-opus-5-5 |
@@ -1995,19 +1987,12 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 
 | Option | What it does |
 | --- | --- |
-| `--check` | change nothing; exit 1 if something would change |
 | `--package NAME` | the package being released (required) |
 | `--version VERSION` | the version being released; by default `pubrel next --package NAME` |
 | `--out FILE` | write here, not audit/PACKAGE-VERSION.md |
 | `--quick` | skip the docs.rs, MSRV and publish builds and the make targets |
 | `--force` | write over an existing report, a person's review in it too |
 | `--rescope` | hash the tree again into the existing report, once a person has checked its verdicts hold for what changed after it was made |
-
-`pubrules bump`
-
-| Option | What it does |
-| --- | --- |
-| `--check` | change nothing; exit 1 if something would change |
 
 `pubrules cache plan`
 
@@ -2017,19 +2002,12 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 | `--fresh` | restore no fetched entry |
 | `--refresh` | restore no entry, fetched or made |
 
-`pubrules cache prune`
-
-| Option | What it does |
-| --- | --- |
-| `--check` | change nothing; exit 1 if something would change |
-
 `pubrules cache run`
 
 | Option | What it does |
 | --- | --- |
 | `NAME` | the entry of pubrules.json's cache block |
 | `[-- COMMAND...]` | the command and its own words, after -- |
-| `--check` | change nothing; exit 1 if something would change |
 | `--unit VALUE` | what the entry's {unit} stands for |
 | `--output FILE` | a file the command writes; may be given again (repeatable) |
 
@@ -2037,7 +2015,6 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 
 | Option | What it does |
 | --- | --- |
-| `--check` | change nothing; exit 1 if something would change |
 | `--report FILE` | write what was updated and skipped, as JSON |
 
 `pubrules decisions require-new`
@@ -2052,17 +2029,10 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 | --- | --- |
 | `NNNN` | the ADR's number |
 
-`pubrules decisions timeline`
-
-| Option | What it does |
-| --- | --- |
-| `--check` | change nothing; exit 1 if something would change |
-
 `pubrules derived`
 
 | Option | What it does |
 | --- | --- |
-| `--check` | change nothing; exit 1 if something would change |
 | `--write` | make every generated file |
 | `--built` | with --write: only the files builds make |
 | `--list` | print them, as JSON |
@@ -2075,14 +2045,12 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 | Option | What it does |
 | --- | --- |
 | `[CRATE...]` | the crates; by default every published library here |
-| `--check` | change nothing; exit 1 if something would change |
 
 `pubrules floors apply`
 
 | Option | What it does |
 | --- | --- |
 | `FILE` | the floors file |
-| `--check` | change nothing; exit 1 if something would change |
 
 `pubrules floors check`
 
@@ -2090,17 +2058,10 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 | --- | --- |
 | `[FILE]` | the floors file (default: floors.json) |
 
-`pubrules images`
-
-| Option | What it does |
-| --- | --- |
-| `--check` | change nothing; exit 1 if something would change |
-
 `pubrules init`
 
 | Option | What it does |
 | --- | --- |
-| `--check` | change nothing; exit 1 if something would change |
 | `--kind KIND` | rust, utility, service or content (required) |
 | `--bin NAME` | the program under test, for \<NAME>\_BIN_DIR |
 | `--project NAME` | service: the Bitwarden Secrets Manager project (name or id) with-secrets reads, written to pubrules.json's bitwarden block |
@@ -2109,8 +2070,6 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 
 | Option | What it does |
 | --- | --- |
-| `-n`, `--dry-run` | show what would change, and change nothing |
-| `-y`, `--yes` | go ahead without asking |
 | `--package NAME` | the package (required) |
 | `--plan SHA256` | the approved plan's SHA-256, which the check job printed (required) |
 | `--hand-off FILE` | write a cut the engine hands this run here, and stop |
@@ -2122,8 +2081,6 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 
 | Option | What it does |
 | --- | --- |
-| `-n`, `--dry-run` | show what would change, and change nothing |
-| `-y`, `--yes` | go ahead without asking |
 | `--package NAME` | the package (required) |
 | `--release ID` | the release's id, the ask step's output (required) |
 | `--cut FILE` | the file the ask step wrote with --hand-off (required) |
@@ -2136,8 +2093,6 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 
 | Option | What it does |
 | --- | --- |
-| `-n`, `--dry-run` | show what would change, and change nothing |
-| `-y`, `--yes` | go ahead without asking |
 | `--package NAME` | a package to cut; repeat for several (required) |
 | `--plan SHA256` | the approved plan's SHA-256, which the check job printed (required) |
 | `--release ID` | the release's id, the ask step's output (required) |
@@ -2171,8 +2126,6 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 
 | Option | What it does |
 | --- | --- |
-| `-n`, `--dry-run` | show what would change, and change nothing |
-| `-y`, `--yes` | go ahead without asking |
 | `--wave ID` | the whole wave's id, the run's input (required) |
 | `--comment FILE` | write the pull request's comment here |
 | `--engine URL` | the convergence engine's address (default: https://convergence.sustenaut.eu) |
@@ -2182,8 +2135,6 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 
 | Option | What it does |
 | --- | --- |
-| `-n`, `--dry-run` | show what would change, and change nothing |
-| `-y`, `--yes` | go ahead without asking |
 | `--tier N` | its number, the look job's output (required) |
 | `--found FILE` | the tier `pubfleet waves next --wave` wrote (required) |
 | `--wave ID` | the whole wave's id, the run's input (required) |
@@ -2195,8 +2146,6 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 
 | Option | What it does |
 | --- | --- |
-| `-n`, `--dry-run` | show what would change, and change nothing |
-| `-y`, `--yes` | go ahead without asking |
 | `--wave ID` | the wave's id, the plan job's output (required) |
 | `--sha256 SHA256` | the wave's SHA-256, the plan job's output (required) |
 | `--comment FILE` | write the pull request's comment here |
@@ -2207,8 +2156,6 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 
 | Option | What it does |
 | --- | --- |
-| `-n`, `--dry-run` | show what would change, and change nothing |
-| `-y`, `--yes` | go ahead without asking |
 | `--wave ID` | the wave's id, the plan job's output (required) |
 | `--comment FILE` | write the pull request's comment here |
 | `--engine URL` | the convergence engine's address (default: https://convergence.sustenaut.eu) |
@@ -2218,8 +2165,6 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 
 | Option | What it does |
 | --- | --- |
-| `-n`, `--dry-run` | show what would change, and change nothing |
-| `-y`, `--yes` | go ahead without asking |
 | `--wave FILE` | the wave `pubfleet waves next` wrote (required) |
 | `--comment FILE` | write the pull request's comment here |
 | `--engine URL` | the convergence engine's address (default: https://convergence.sustenaut.eu) |
@@ -2229,8 +2174,6 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 
 | Option | What it does |
 | --- | --- |
-| `-n`, `--dry-run` | show what would change, and change nothing |
-| `-y`, `--yes` | go ahead without asking |
 | `--release ID` | the release's id, from the approve job's legs (required) |
 | `--hand-off FILE` | write the cut here (required) |
 | `--comment FILE` | write the pull request's comment here |
@@ -2241,8 +2184,6 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 
 | Option | What it does |
 | --- | --- |
-| `-n`, `--dry-run` | show what would change, and change nothing |
-| `-y`, `--yes` | go ahead without asking |
 | `--sha256 SHA256` | the list's SHA-256, the run's input (required) |
 | `--wave ID` | the whole wave's id, the run's input (required) |
 | `--comment FILE` | write the pull request's comment here |
@@ -2263,14 +2204,12 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 
 | Option | What it does |
 | --- | --- |
-| `--check` | change nothing; exit 1 if something would change |
 | `--take NAME` | take this package's newest version now, however new it is; may be given again (repeatable) |
 
 `pubrules new`
 
 | Option | What it does |
 | --- | --- |
-| `--check` | change nothing; exit 1 if something would change |
 | `--name NAME` | the package's name, which is also its binary's (required) |
 | `--tag TAG` | its Section 9.1 tag, PKG-XXXXXX-MM-YYYY (required) |
 | `--owner OWNER` | the GitHub owner of its repository; by default the owner of the origin remote |
@@ -2282,7 +2221,6 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 
 | Option | What it does |
 | --- | --- |
-| `--check` | change nothing; exit 1 if something would change |
 | `--pubrel VERSION` | pubrel's latest release, for its workflow pins (required) |
 | `--body FILE` | where to write the pull request's body (required) |
 | `--result FILE` | where to write what the run found, as JSON: the files no set of versions was found for |
@@ -2291,16 +2229,14 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 
 | Option | What it does |
 | --- | --- |
-| `--check` | change nothing; exit 1 if something would change |
 | `--start` | write a SECURITY.md where there is none, with every section that applies |
 | `--write` | make the generated sections again |
-| `--programs` | with --write or --check: a README's commands and its interface.json instead, from the installed programs |
+| `--programs` | with --write or --check: interface.json instead, from the installed programs; --write makes the README's commands from it too |
 
 `pubrules pins`
 
 | Option | What it does |
 | --- | --- |
-| `--check` | change nothing; exit 1 if something would change |
 | `--pubrel VERSION` | pubrel's latest release, for its workflow pins |
 | `--no-lock` | do not relock (it needs the network) |
 
@@ -2309,8 +2245,6 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 | Option | What it does |
 | --- | --- |
 | `[REPO...]` | OWNER/NAME, read from its own pubrules.json on GitHub; by default those the repos file marks, or this repository from ./pubrules.json |
-| `-n`, `--dry-run` | show what would change, and change nothing |
-| `-y`, `--yes` | go ahead without asking |
 | `--check` | change nothing: print how each differs, and fail when one does |
 | `--repos FILE` | the repos file: protect those it marks, each by its own pubrules.json |
 | `--environments` | also bring its GitHub environments and release labels to what its pubrules.json says; without this they are only reported |
@@ -2324,7 +2258,6 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 | Option | What it does |
 | --- | --- |
 | `TEXT` | what changed |
-| `--check` | change nothing; exit 1 if something would change |
 | `--category CATEGORY` | the row's pubrel category (default: internal; the security pass's is security) |
 
 `pubrules required`
@@ -2340,8 +2273,6 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 
 | Option | What it does |
 | --- | --- |
-| `-n`, `--dry-run` | show what would change, and change nothing |
-| `-y`, `--yes` | go ahead without asking |
 | `--unit UNIT` | the deploy unit (a fulfil), or what the gate is for (required) |
 | `--kind KIND` | check (default), fulfil or gate |
 | `--plan TEXT` | a gate's plan, which the approver reads (8 KB at most) |
@@ -2355,13 +2286,6 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 | Option | What it does |
 | --- | --- |
 | `CRATE...` | the crates |
-| `--check` | change nothing; exit 1 if something would change |
-
-`pubrules sync`
-
-| Option | What it does |
-| --- | --- |
-| `--check` | change nothing; exit 1 if something would change |
 
 `pubrules tools check`
 
@@ -2374,7 +2298,6 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 | Option | What it does |
 | --- | --- |
 | `NAME@VERSION...` | the tools |
-| `--check` | change nothing; exit 1 if something would change |
 | `--dir DIR` | where the binaries go (default: ~/.cargo/bin) |
 | `--target TARGET` | the target whose pins apply (default: this machine's) |
 | `--tools FILE` | other pins than the ones pubrules ships |
@@ -2383,36 +2306,19 @@ Only CI and other programs run `pubrules actions`, `pubrules cache plan`, `pubru
 
 | Option | What it does |
 | --- | --- |
-| `--check` | change nothing; exit 1 if something would change |
 | `--versions FILE` | those versions, as JSON: {"owner/name": "1.2.3"} (required) |
 | `--body FILE` | where to write the pull request's body (required) |
-
-Every command
-
-| Option | What it does |
-| --- | --- |
-| `-h`, `--help` | show this help and exit |
-| `-q`, `--quiet` | print errors only |
-| `-v`, `--verbose` | say more; -vv adds the calls made through integrations (repeatable) |
-| `-d`, `--debug` | print everything, tracebacks too |
-| `--no-input` | never prompt; fail where a prompt was needed |
-| `--no-color` | no colour |
-| `-V`, `--version` | print the version and exit |
-| `--describe` | print the program's commands and options as JSON and exit |
 
 </details>
 
 | Variable | What it does |
 | --- | --- |
 | `PUBRULES_ANY_VERSION` | 1 runs this pubrules where the repository pins another |
-| `PUB_VERBOSITY` | quiet, normal, verbose or debug; -q, -v and -d win over it |
-| `NO_COLOR` | no colour when set |
-| `FORCE_COLOR` | colour even when stdout is not a terminal |
 | `ANTHROPIC_API_KEY` | the Claude API key |
 | `PUBRULES_AUDIT_MODEL` | the model, when --model is not given |
 | `PUBRULES_TODAY` | the date to plan for, YYYY-MM-DD |
 
-It exits with `0` (ok), `1` (no), `2` (usage), `65` (data), `66` (no-input), `69` (unavailable), `70` (bug), `75` (retry), `77` (no-permission), `78` (config) and `130` (interrupted): [what each means](https://github.com/Sustenaut/pubcli/blob/main/RULES.md).
+`--check` shows whether a command would change files here, and changes none. `--dry-run` shows what a command would change beyond this computer, and `--yes` goes ahead without asking. The options every command takes, such as `--quiet` and `--no-input`, and the exit codes are in [pubcli's rules](https://github.com/Sustenaut/pubcli/blob/main/RULES.md).
 
 <!-- pubrules:end commands -->
 

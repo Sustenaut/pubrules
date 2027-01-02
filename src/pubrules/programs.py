@@ -1,16 +1,19 @@
 """What a package's programs say of themselves, for its README and for the next release.
 
 Every pub* program answers `--describe` with its commands, options and variables (pubcli's
-RULES.md, CLI-02). Two things are made from that answer, for a README with the section
-`commands`:
+RULES.md, CLI-02). For a README with the section `commands`, that answer goes two steps:
 
-- the section itself: every command, option, variable and exit code, with its help
-- `interface.json` beside the README: the same without the help texts and the version, one
-  command a line, so that two branches merge. A release's tag holds it, so what a later version
-  took away can be seen without building the old one.
+- `interface.json` beside the README: each program, and each of its commands, a line each, so
+  that two branches merge. It has no version. A release's tag holds it, so what a later version
+  took away can be seen without building the old one. The programs have to be installed to
+  answer, so `pubrules derived` makes it, where the tests run.
+- the section itself, made from that file. So `pubrules sync` makes it as every other, with
+  nothing installed, and a pubrules that words it differently updates it wherever sync runs.
 
-The programs have to be installed to answer, so `pubrules derived` makes these two, where the
-tests run, and `pubrules sync` leaves the section as it is.
+interface.json has only the fields named here, and not what every program built with pubcli
+shares (the options every command takes, its variables and the exit codes): pubcli's rules say
+it. So a new pubcli changes no repository's file. To hold more, `SCHEMA` has to change, and a
+file of the older one still has to be read and compared as it is until someone makes it again.
 """
 
 from __future__ import annotations
@@ -30,9 +33,18 @@ INTERFACE = "interface.json"
 SCHEMA = "pubrules.interface/1"
 ANSWER = "pubcli.describe/1"
 SECONDS = 60
-CODES = "https://github.com/Sustenaut/pubcli/blob/main/RULES.md"
-# What a person reads, which may change without breaking a caller.
-WORDS = {"help", "summary", "examples", "version", "docs", "issues"}
+RULES = "https://github.com/Sustenaut/pubcli/blob/main/RULES.md"
+# What pubcli gives every program: the options by their flags, and the variables.
+SHARED_OPTIONS = {("-h", "--help"), ("-q", "--quiet"), ("-v", "--verbose"), ("-d", "--debug"), ("--no-input",),
+                  ("--no-color",), ("-V", "--version"), ("--describe",)}
+SHARED_VARIABLES = {"PUB_VERBOSITY", "NO_COLOR", "FORCE_COLOR"}
+# What it gives a command by what the command changes, and one that has a result to print.
+WRITE_OPTIONS = {"local": {("--check",)}, "remote": {("-n", "--dry-run"), ("-y", "--yes")},
+                 "severe": {("-n", "--dry-run"), ("--confirm",)}}
+JSON_OPTION = ("--json",)
+OPTION = ("flags", "metavar", "takes_value", "repeatable", "required", "help")
+OPERAND = ("name", "metavar", "optional", "repeatable", "help")
+VARIABLE = ("name", "help")
 CHANGES = {False: "nothing", "local": "files on this computer", "remote": "something beyond this computer, once you say yes",
            "severe": "something beyond this computer, once you type its name"}
 
@@ -66,6 +78,11 @@ def described(package: Package, name: str) -> dict[str, Any]:
     if not isinstance(said, dict) or said.get("schema") != ANSWER:
         raise Unsaid(f"{name} --describe does not answer with {ANSWER}, as a program built with pubcli does")
     return said
+
+
+def shared_options(command: dict[str, Any]) -> set[tuple[str, ...]]:
+    """The flags pubcli gives a command for what it changes and prints, whose meaning its rules say."""
+    return WRITE_OPTIONS.get(command.get("writes") or "", set()) | ({JSON_OPTION} if command.get("json") else set())
 
 
 def answers(package: Package) -> list[dict[str, Any]]:
@@ -132,6 +149,23 @@ def variables(said: dict[str, Any]) -> list[list[str]]:
     return [[code(name), text(v.get("help"))] for name, v in held.items()]
 
 
+def shared(found: list[dict[str, Any]]) -> str:
+    """What these commands take that every pub* program's do."""
+    writes = {c.get("writes") or False for c in found}
+    out = []
+    if "local" in writes:
+        out.append("`--check` shows whether a command would change files here, and changes none.")
+    further = [*(["`--yes`"] if "remote" in writes else []), *(["`--confirm` with the name"] if "severe" in writes else [])]
+    if further:
+        out.append("`--dry-run` shows what a command would change beyond this computer, and "
+                   f"{' or '.join(further)} goes ahead without asking.")
+    if any(c.get("json") for c in found):
+        out.append("`--json` prints a command's result as JSON, where it has one.")
+    out.append("The options every command takes, such as `--quiet` and `--no-input`, and the exit codes "
+               f"are in [pubcli's rules]({RULES}).")
+    return " ".join(out)
+
+
 def one_program(said: dict[str, Any]) -> str:
     name, found = said["program"], leaves(said)
     shown = [c for c in found if c.get("for") != ["machine"]]
@@ -139,52 +173,87 @@ def one_program(said: dict[str, Any]) -> str:
     out = []
     if shown:
         out.append(table(["Command", "What it does", "What it changes"], [
-            [code(called(name, c)), text(c.get("help") or c.get("summary")), CHANGES[c.get("writes") or False]] for c in shown]))
+            [code(called(name, c)), text(c["help"]), CHANGES[c.get("writes") or False]] for c in shown]))
     if hidden:
         out.append("Only CI and other programs run "
                    f"{listed([code(called(name, c)) for c in hidden])}.")
     inner = []
-    if said.get("commands"):
-        for c in found:
-            rows = [*([code(operand(o)), text(o.get("help"))] for o in c.get("operands") or []), *options(c.get("options") or [])]
-            if rows:
-                inner.append(f"{code(' '.join([name, c['path']]))}\n\n" + table(["Option", "What it does"], rows))
-        inner.append("Every command\n\n" + table(["Option", "What it does"], options(said.get("options") or [])))
-    else:
-        inner.append(table(["Option", "What it does"], [
-            *([code(operand(o)), text(o.get("help"))] for o in said.get("operands") or []), *options(said.get("options") or [])]))
-    out.append("<details>\n<summary>Every option</summary>\n\n" + "\n\n".join(inner) + "\n\n</details>")
+    for c in found:
+        theirs = shared_options(c)
+        rows = [*([code(operand(o)), text(o.get("help"))] for o in c["operands"]),
+                *options([o for o in c["options"] if tuple(o["flags"]) not in theirs])]
+        if rows:
+            named = f"{code(f'{name} {c["path"]}')}\n\n" if c["path"] else ""
+            inner.append(named + table(["Option", "What it does"], rows))
+    if inner:
+        out.append("<details>\n<summary>Every option</summary>\n\n" + "\n\n".join(inner) + "\n\n</details>")
     if rows := variables(said):
         out.append(table(["Variable", "What it does"], rows))
-    if codes := said.get("exit_codes"):
-        out.append(f"It exits with {listed([f'{code(str(c['code']))} ({c['name']})' for c in codes])}: "
-                   f"[what each means]({CODES}).")
+    out.append(shared(found))
     return "\n\n".join(out)
+
+
+def interface_path(package: Package) -> Path:
+    return package.dir / INTERFACE
+
+
+def kept(package: Package) -> list[dict[str, Any]]:
+    """The programs interface.json has, each with its commands."""
+    if not programs(package):
+        raise Unsaid("the manifest beside this README installs no Python program, and no other is asked yet; "
+                     "take its two comments out")
+    path = interface_path(package)
+    if not path.is_file():
+        raise Unsaid(f"it is made from {INTERFACE}, which isn't here; "
+                     "`pubrules derived --write` makes it, where the programs are installed")
+    try:
+        held = json.loads(path.read_text(encoding="utf-8"))
+        if held["schema"] != SCHEMA:
+            raise ValueError
+        out: list[dict[str, Any]] = []
+        for row in held["interface"]:
+            if "command" in row:
+                out[-1]["commands"].append({**row, "path": row["command"]})
+            else:
+                out.append({**row, "commands": []})
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise Unsaid(f"{INTERFACE} isn't one this pubrules reads ({SCHEMA}); `pubrules derived --write` makes it again") from None
+    return out
 
 
 def commands(package: Package) -> str:
     """The section: each program's commands, and under its name where there are several."""
-    said = answers(package)
+    said = kept(package)
     if len(said) == 1:
         return one_program(said[0])
-    return "\n\n".join(f"{code(one['program'])}: {text(one.get('summary'))}\n\n{one_program(one)}" for one in said)
+    return "\n\n".join(f"{code(one['program'])}: {text(one['help'])}\n\n{one_program(one)}" for one in said)
 
 
-def bare(given: Any) -> Any:
-    """The same without what only a person reads."""
-    if isinstance(given, dict):
-        return {k: bare(v) for k, v in given.items() if k not in WORDS}
-    return [bare(v) for v in given] if isinstance(given, list) else given
+def only(given: dict[str, Any], fields: tuple[str, ...]) -> dict[str, Any]:
+    return {k: given[k] for k in fields if k in given}
+
+
+def does(command: dict[str, Any]) -> dict[str, Any]:
+    """What interface.json says of a command, or of a program that is one."""
+    theirs = shared_options(command)
+    return {"for": command.get("for") or [], "writes": command.get("writes") or False, "json": bool(command.get("json")),
+            "options": [only(o, OPTION[:-1] if tuple(o["flags"]) in theirs else OPTION) for o in command.get("options") or []
+                        if tuple(o["flags"]) not in SHARED_OPTIONS],
+            "operands": [only(o, OPERAND) for o in command.get("operands") or []]}
+
+
+def variables_of(given: dict[str, Any]) -> list[dict[str, Any]]:
+    return [only(v, VARIABLE) for v in given.get("variables") or [] if v["name"] not in SHARED_VARIABLES]
 
 
 def interface(package: Package) -> str:
-    """interface.json: a line for each program, and one for each of its commands."""
+    """interface.json, from the installed programs."""
     rows: list[dict[str, Any]] = []
     for said in answers(package):
-        own = bare(said)
-        rows.append({k: v for k, v in own.items() if k not in ("schema", "commands")})
-        if said.get("commands"):
-            rows += [{"program": said["program"], "command": c["path"],
-                      **{k: v for k, v in c.items() if k not in ("name", "path", "commands")}} for c in map(bare, leaves(said))]
+        several = bool(said.get("commands"))
+        rows.append({"program": said["program"], "help": said.get("summary") or "", "variables": variables_of(said),
+                     **({} if several else does(said))})
+        rows += [{"program": said["program"], "command": c["path"], "help": c.get("help") or "", "variables": variables_of(c),
+                  **does(c)} for c in (leaves(said) if several else [])]
     lines = ",\n".join(json.dumps(row, ensure_ascii=False) for row in rows)
     return f'{{"schema": "{SCHEMA}", "interface": [\n{lines}\n]}}\n'

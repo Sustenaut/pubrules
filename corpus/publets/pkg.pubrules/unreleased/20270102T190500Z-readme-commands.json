@@ -1,4 +1,4 @@
 {
   "category": "added",
-  "change": "A README's section `commands` and interface.json beside it are made from what the package's programs answer to --describe: `pubrules derived` makes and checks them"
+  "change": "A README's section `commands` is made from interface.json beside it, which `pubrules derived` makes and checks from what the package's programs answer to --describe"
 }

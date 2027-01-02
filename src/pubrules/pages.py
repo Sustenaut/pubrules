@@ -547,37 +547,41 @@ def run(root: Path, config: dict[str, Any], *, check: bool) -> tuple[list[str], 
     for package in readmes.packages(repo):
         path = package.dir / readmes.README
         makers = {name: partial(make, package) for name, make in readmes.SECTIONS.items()}
-        more, wrong = page(path, path.relative_to(root).as_posix(), lambda m=makers: m, whole=False, check=check,
-                           kept=(programs.SECTION,))
+        makers[programs.SECTION] = partial(programs.commands, package)
+        more, wrong = page(path, path.relative_to(root).as_posix(), lambda m=makers: m, whole=False, check=check)
         lines, bad = [*lines, *more], bad or wrong
     return lines, bad
 
 
 def describing(repo: Repository) -> list[readmes.Package]:
-    """The packages whose README has the section its programs are asked for."""
+    """The packages whose README has the section made from what its programs say."""
     return [p for p in readmes.packages(repo)
             if marks(programs.SECTION)[0] in unshown((p.dir / readmes.README).read_text(encoding="utf-8"))]
 
 
 def ask(root: Path, config: dict[str, Any], *, check: bool) -> tuple[list[str], bool]:
-    """Ask the installed programs for what their README's section and interface.json say, and make,
-    or with `check` compare, both."""
+    """Ask the installed programs for what interface.json says, and make it, with the README's
+    section that is made from it, or with `check` compare it."""
     lines, bad = [], False
     for package in describing(Repository(root, config)):
-        path, others = package.dir / readmes.README, tuple(readmes.SECTIONS)
-        more, wrong = page(path, path.relative_to(root).as_posix(), lambda p=package: {programs.SECTION: partial(programs.commands, p)},
-                           whole=False, check=check, kept=others)
-        lines, bad = [*lines, *more], bad or wrong
-        if wrong:
+        held = programs.interface_path(package)
+        name = held.relative_to(root).as_posix()
+        try:
+            want = programs.interface(package)
+        except Unsaid as e:
+            lines, bad = [*lines, f"pubrules: {name}: {e}"], True
             continue
-        held = package.dir / programs.INTERFACE
-        name, want = held.relative_to(root).as_posix(), programs.interface(package)
         if not held.is_file() or held.read_text(encoding="utf-8") != want:
             if check:
                 lines, bad = [*lines, f"pubrules: {name} is out of date; run `pubrules derived --write`"], True
-            else:
-                held.write_text(want, encoding="utf-8")
-                lines.append(f"updated  {name}")
+                continue
+            held.write_text(want, encoding="utf-8")
+            lines.append(f"updated  {name}")
+        if not check:
+            path = package.dir / readmes.README
+            more, wrong = page(path, path.relative_to(root).as_posix(),
+                               lambda p=package: {programs.SECTION: partial(programs.commands, p)}, whole=False, check=False, kept=tuple(readmes.SECTIONS))
+            lines, bad = [*lines, *more], bad or wrong
     return lines, bad
 
 
