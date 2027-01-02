@@ -1,0 +1,235 @@
+"""Steps for the generated sections of SECURITY.md: `pubrules pages`, and sync's part in it."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+import yaml
+from pytest_bdd import given, parsers, scenarios, then, when
+
+from pubrules import audit_prepare, ci, pages, standard
+
+scenarios("pages.feature")
+
+HERE = Path(__file__).parents[2]
+MANIFEST = """[package]
+name = "{name}"
+version = "0.1.0"
+edition = "2021"
+{repository}
+[lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+overflow-checks = true
+"""
+COLUMNS = {"pr": "Pull request", "queue": "Merge queue", "main": "Push to `main`", "nightly": "Nightly"}
+
+
+def page(repo):
+    return repo / "SECURITY.md"
+
+
+def configure(repo, **given):
+    path = repo / "pubrules.json"
+    path.write_text(json.dumps(json.loads(path.read_text()) | given))
+
+
+def release(repo, name, kind, path):
+    (repo / "release.json").write_text(json.dumps({
+        "name": name, "corpus": "corpus", "keys": {"someone": "pub:sha2-256:" + "a" * 52},
+        "manifest": {"kind": kind, "path": path}}))
+
+
+def rust(repo, run_pubrules, name, repository):
+    assert run_pubrules("init", "--kind=rust").code == 0
+    (repo / "Cargo.toml").write_text(MANIFEST.format(name=name, repository=repository))
+    (repo / "src").mkdir(exist_ok=True)
+    (repo / "src" / "lib.rs").write_text("")
+    release(repo, name, "cargo-package", "Cargo.toml")
+    assert run_pubrules("sync").code == 0
+
+
+@pytest.fixture
+def run_pubrules(repo, run):
+    from conftest import pubrules  # noqa: PLC0415
+    return lambda *args: run(pubrules(), *args, cwd=repo)
+
+
+@given(parsers.parse('a Rust package "{name}" on GitHub as "{slug}"'))
+def rust_package(repo, run_pubrules, name, slug):
+    rust(repo, run_pubrules, name, f'repository = "https://github.com/{slug}"\n')
+
+
+@given(parsers.parse('a Rust package "{name}" with no address'))
+def rust_without_address(repo, run_pubrules, name):
+    rust(repo, run_pubrules, name, "")
+
+
+@given(parsers.parse('a Python package "{name}" on GitHub as "{slug}"'))
+def python_package(repo, run_pubrules, name, slug):
+    assert run_pubrules("init", "--kind=utility").code == 0
+    (repo / "pyproject.toml").write_text(f'[project]\nname = "{name}"\nversion = "0.1.0"\n\n'
+                                         f'[project.urls]\nRepository = "https://github.com/{slug}"\n')
+    release(repo, name, "python-package", "pyproject.toml")
+    configure(repo, ci={"language": "python"})
+    run_pubrules("sync")
+
+
+@given("its SECURITY.md is started")
+@when("its SECURITY.md is started")
+def started(run_pubrules):
+    done = run_pubrules("pages", "--start")
+    assert done.code == 0, done.stderr
+
+
+@when(parsers.parse("its ci block becomes '{block}'"))
+def ci_block(repo, run_pubrules, block):
+    """The workflow alone, as a sync before the page's sections would have left it."""
+    configure(repo, ci=json.loads(block))
+    text = page(repo).read_text() if page(repo).is_file() else None
+    done = run_pubrules("sync")
+    assert done.code == 0, done.stderr
+    if text is not None:
+        page(repo).write_text(text)
+
+
+@given(parsers.parse('its Makefile has "{line}"'))
+def makefile(repo, line):
+    with (repo / "Makefile").open("a") as f:
+        f.write(f"\n{line}\n\t@true\n")
+
+
+@given(parsers.re(r'''its workflow "(?P<file>[^"]+)" is named "(?P<name>[^"]*)" and runs on '(?P<on>[^']+)\''''))
+def other_workflow(repo, file, name, on):
+    path = repo / ".github" / "workflows" / file
+    named = f"name: {name}\n" if name else ""
+    path.write_text(f"{named}on: {on}\njobs: {{}}\n")
+
+
+def add_job(repo, name, job):
+    path = repo / ".github" / "workflows" / "ci.yml"
+    path.write_text(path.read_text() + f"\n  {name}: {json.dumps(job)}\n")
+
+
+@given("its ci.yml has the release job too")
+def release_job(repo):
+    add_job(repo, "release", {"needs": "ci", "uses": "example-org/pubrel/.github/workflows/release.yml@v0.12.0"})
+
+
+@when(parsers.re(r'its ci.yml has the job "(?P<job>[^"]+)" named "(?P<name>[^"]*)" too'))
+def own_job(repo, job, name):
+    add_job(repo, job, {"runs-on": "ubuntu-latest", "steps": [], **({"name": name} if name else {})})
+
+
+@given(parsers.parse('its workspace has the library "{library}" and the program "{program}"'))
+def workspace(repo, library, program):
+    with (repo / "Cargo.toml").open("a") as f:
+        f.write('\n[workspace]\nmembers = ["crates/*"]\n')
+    for name, file in ((library, "lib.rs"), (program, "main.rs")):
+        (repo / "crates" / name / "src").mkdir(parents=True)
+        (repo / "crates" / name / "src" / file).write_text("")
+        (repo / "crates" / name / "Cargo.toml").write_text(f'[package]\nname = "{name}"\nversion = "0.1.0"\n')
+
+
+@when(parsers.parse('a person writes "{text}" in the page'))
+def person_writes(repo, text):
+    page(repo).write_text(page(repo).read_text().replace("## Supported", f"{text}\n\n## Supported", 1))
+
+
+@when(parsers.re(r'a person changes "(?P<old>.+)" to "(?P<new>.*)" in the page'))
+def person_changes(pubtest_ctx, repo, old, new):
+    text = page(repo).read_text()
+    assert old in text, old
+    changed = text.replace(old, new)
+    page(repo).write_text(changed)
+    pubtest_ctx.page_left = changed
+
+
+@when(parsers.parse('a person names the section "{old}" "{new}" in the page'))
+def person_renames(pubtest_ctx, repo, old, new):
+    text = page(repo).read_text()
+    for end in ("begin", "end"):
+        text = text.replace(f"pubrules:{end} {old} -->", f"pubrules:{end} {new} -->")
+    page(repo).write_text(text)
+    pubtest_ctx.page_left = text
+
+
+@then("the page is as the person left it")
+def page_left(pubtest_ctx, repo):
+    assert page(repo).read_text() == pubtest_ctx.page_left
+
+
+@given(parsers.parse('the page is a symbolic link to "{path}"'))
+def linked(repo, path):
+    (repo / path).parent.mkdir(parents=True, exist_ok=True)
+    page(repo).rename(repo / path)
+    page(repo).symlink_to(path)
+
+
+@then("the page is still a symbolic link")
+def still_linked(repo):
+    assert page(repo).is_symlink()
+
+
+@then(parsers.parse('the page has the sections "{names}"'))
+def sections(repo, names):
+    assert re.findall(r"pubrules:begin (\S+)", page(repo).read_text()) == names.split(", ")
+
+
+@then("the page's table says")
+def table(repo, datatable):
+    rows = [[c.strip() for c in line.strip("|").split(" | ")]
+            for line in page(repo).read_text().splitlines() if line.startswith("| ")]
+    said = {row[0]: dict(zip(rows[0][1:], row[1:], strict=True)) for row in rows[1:]}
+    events = datatable[0][1:]
+    for check, *wanted in datatable[1:]:
+        assert said[check] == {COLUMNS[e]: yes for e, yes in zip(events, wanted, strict=True)}, check
+
+
+@then("the audit's check of SECURITY.md finds nothing")
+def audit_finds_nothing(repo):
+    found = []
+    audit = SimpleNamespace(find=lambda *what: found.append(what), evidence=lambda *_: None)
+    audit_prepare.check_security(SimpleNamespace(dir=repo, root=repo, rel=lambda p: p.name), audit)
+    assert not found, found
+
+
+@then("each CI job pubrules has is described, and no other")
+def jobs_described():
+    assert {k: set(v) for k, v in pages.WORDS.items()} == {k: set(v) for k, v in ci.JOBS.items()}
+    assert {job for job, words in pages.WORDS["rust"].items() if words is None} <= set(standard.JOBS)
+
+
+@then("each job pubrules writes into ci.yml beside the plan's is described, and no other")
+def ci_jobs_described():
+    """Every job ci_workflow writes, by the keys its source gives them."""
+    source = (HERE / "src" / "pubrules" / "ci.py").read_text()
+    writer = source[source.index("def ci_workflow("):source.index("# What each kind's entry workflow is for")]
+    written = set(re.findall(r'(?:"|\\n)  ([a-z-]+):\\n', writer))
+    assert written == {"ci", *pages.CI_JOBS}
+
+
+@then("each make target of the Rust standard that CI runs is described, and no other")
+def targets_described():
+    assert set(pages.TARGETS) == {t for targets in standard.JOBS.values() for t in targets}
+
+
+@then("what a job runs where the ci block doesn't say is what its workflow runs")
+def defaults_held():
+    shipped = HERE / ".github" / "workflows"
+    inputs = {name: yaml.safe_load((shipped / name).read_text())[True]["workflow_call"]["inputs"]
+              for name in ("rust-ci.yml", "python-ci.yml", "node-ci.yml")}
+    for name, value in pages.DEFAULTS.items():
+        assert json.loads(inputs["rust-ci.yml"][name]["default"]) == json.loads(value), name
+    for language, command in pages.DEFAULT_TEST.items():
+        assert inputs[f"{language}-ci.yml"]["test"]["default"] == command, language
+
+
+@then("each kind of file CI's plan leaves unread is described, and no other")
+def unread_described():
+    assert tuple(sorted(pages.UNREAD)) == tuple(sorted(ci.NOCODE))

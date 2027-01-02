@@ -14,7 +14,7 @@ APALACHE_VERSION := 0.62.4
 APALACHE_SHA256 := 8ac8488422c30d552735bae11b92a2d014d8e02e8608702acc08f9a2d8a9abb2
 APALACHE := models/.quint/apalache-dist-$(APALACHE_VERSION)
 
-.PHONY: help venv lock standard standard-check functional links rules retest check wheel protect protect-check models clean
+.PHONY: help venv lock standard standard-check pages-check functional links rules retest check wheel protect protect-check models clean
 
 help: ## Show available targets
 	@grep -hE '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -59,7 +59,10 @@ retest: ## Run the tests of what changed since `make links`
 	pubtest tests --args > coverage/tests.args
 	if [ -s coverage/tests.args ]; then cd tests && python -m pytest -q -n auto @../coverage/tests.args; fi
 
-check: standard-check rules ## Everything CI runs
+pages-check: ## Fail if the generated sections of SECURITY.md are out of date
+	.venv/bin/pubrules pages --check
+
+check: standard-check pages-check rules ## Everything CI runs
 
 models: .venv/bin/pubrules models/node_modules/.package-lock.json $(APALACHE)/apalache/lib/apalache.jar ## Search the Quint models in models/ (needs Node and Java)
 	@# A search calls nothing outside, so this suite needs none of the data repository's cassettes.

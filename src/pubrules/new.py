@@ -221,6 +221,11 @@ def run(root: Path, name: str, tag: str, description: str, *, owner: str | None 
     from .supply_chain import run as supply_chain  # noqa: PLC0415
     coverage(root, [name], check=False)
     supply_chain(root, [name], check=False)
+    from .pages import start  # noqa: PLC0415
+    lines, bad = start(root, config)
+    print("\n".join(lines), file=sys.stderr if bad else sys.stdout)
+    if bad:
+        return 1
     if lock:
         from .locking import lock as lock_requirements  # noqa: PLC0415
         lock_requirements(root)

@@ -530,9 +530,9 @@ def remote_config(caller: Caller, repo: str) -> Any:
     return parse(text, f"its {OWN}")
 
 
-def origin_slug() -> str | None:
+def origin_slug(root: Path | None = None) -> str | None:
     """OWNER/NAME of the GitHub repository `origin` points at, or None when it is none."""
-    proc = subprocess.run(["git", "remote", "get-url", "origin"],
+    proc = subprocess.run(["git", "remote", "get-url", "origin"], cwd=root,
                           capture_output=True, text=True, check=False)
     m = re.search(r"github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$",
                   proc.stdout.strip())
