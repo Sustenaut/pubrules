@@ -47,7 +47,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-ENGINE = "https://convergence.sustenaut.eu"
+from .refs import ENGINE
+
 EVERY = 15.0  # seconds between polls
 LONGEST_WAIT = 120.0  # the most a poll waits after a failed call
 KINDS = ("check", "fulfil", "gate")

@@ -168,7 +168,7 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 from . import __version__
-from .refs import owner, ref, release_commit
+from .refs import ENGINE, owner, ref, release_commit
 
 EVENTS = ("pr", "queue", "main", "nightly")
 DEFAULT_EVENTS = ("pr", "queue", "main")
@@ -419,7 +419,6 @@ def takes_app(pubrel: str) -> bool:
 def release_engine(release: dict[str, Any], config: dict[str, Any], stop: Callable[[str], NoReturn]) -> dict[str, str]:
     """The inputs a release workflow that can ask an engine is given: the engine's address and
     the environment that holds the app's key, each where there is one."""
-    from .service_needs import ENGINE  # noqa: PLC0415
     app = (config.get("protect") or {}).get("release_app") if isinstance(config.get("protect"), dict) else None
     engine = release.get("engine", ENGINE if app and "uses" not in release else False)
     if engine is not False and not (isinstance(engine, str) and ENGINE_URL.fullmatch(engine)):

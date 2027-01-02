@@ -33,6 +33,8 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
+# The convergence engine, where a workflow or the ci block names no other.
+ENGINE = "https://convergence.sustenaut.eu"
 # The owner of pubrules' and pubrel's repositories, whose workflows a
 # repository calls, since their transfer from schryer.
 OWNER = "Sustenaut"
