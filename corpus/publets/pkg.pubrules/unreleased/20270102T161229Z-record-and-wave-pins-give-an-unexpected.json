@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "`record` and `wave-pins` give an unexpected error's reason as the last line on stderr, which the nightly shows"
-}
