@@ -281,6 +281,17 @@ def readme_same(pubtest_ctx, repo):
     assert (repo / "README.md").read_text() == pubtest_ctx.readme
 
 
+@then(parsers.parse('the README has "{one}" under "{first}" and "{two}" under "{second}"'))
+def readme_under(repo, one, first, two, second):
+    heading, held = None, {}
+    for line in (repo / "README.md").read_text().splitlines():
+        if line.startswith("#"):
+            heading = line.lstrip("# ")
+        elif "pubrules:begin" in line:
+            held[line.split()[2]] = heading
+    assert (held[one], held[two]) == (first, second), held
+
+
 @given("nothing releases it")
 def nothing_releases(repo):
     (repo / "release.json").unlink()

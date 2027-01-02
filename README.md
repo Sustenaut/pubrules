@@ -1653,7 +1653,9 @@ A README has any of these, beside the root's manifests or a released package's:
   nothing until the page has them. So must a released package's README, but for the sections
   nothing in the repository can answer, and for `commands`, which a person puts there.
 - In a README with a section, no example a person wrote may name a version of the package
-  itself (`demo==0.3.1`): the next release makes it old. Write `X.Y.Z`.
+  itself: the next release makes it old. Write `X.Y.Z`. The check knows `demo==0.3.1`,
+  `demo@v0.3.1`, `demo --version 0.3.1`, `demo = "0.3"`, `tag = "v0.3.1"` beside it, and the
+  address of a release. It doesn't know a range such as `demo>=0.3`.
 - `interface.json` is what the package's installed programs answer to `--describe`, one command
   a line, without a version. `pubrules derived --write` makes it, and the section with it, and
   CI's `derived --check` holds it. So `sync` needs no program installed for the section. What

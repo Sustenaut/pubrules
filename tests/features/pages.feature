@@ -349,12 +349,36 @@ Feature: The generated sections of SECURITY.md
     And stderr <says> "names a version of the package"
 
     Examples:
-      | line                                 | ends     | says             |
-      | pip install demo[extra]==0.3.1       | fails    | mentions         |
-      | https://cdn.example/demo@v0.3.1/a.js | fails    | mentions         |
-      | demo = "0.3"                         | fails    | mentions         |
-      | pip install demo==X.Y.Z              | succeeds | does not mention |
-      | pip install other-demo==0.3.1        | succeeds | does not mention |
+      | line                                                                 | ends     | says             |
+      | pip install demo[extra]==0.3.1                                       | fails    | mentions         |
+      | https://cdn.example/gh/example-org/demo@v0.3.1/a.js                  | fails    | mentions         |
+      | pip install git+https://github.com/example-org/demo.git@v0.3.1       | fails    | mentions         |
+      | cargo install --locked demo --version 0.3.1                          | fails    | mentions         |
+      | cargo install --version 0.3.1 demo                                   | fails    | mentions         |
+      | cargo install --git https://github.com/example-org/demo --tag v0.3.1 | fails    | mentions         |
+      | demo = "0.3"                                                         | fails    | mentions         |
+      | demo = "=0.3.1"                                                      | fails    | mentions         |
+      | "demo": "^0.3.1"                                                     | fails    | mentions         |
+      | demo = { git = "https://example.org/d", tag = "v0.3.1" }             | fails    | mentions         |
+      | https://github.com/example-org/demo/releases/download/v0.3.1/a.whl   | fails    | mentions         |
+      | pip install demo==X.Y.Z                                              | succeeds | does not mention |
+      | cargo install demo --version X.Y.Z                                   | succeeds | does not mention |
+      | pip install other-demo==0.3.1                                        | succeeds | does not mention |
+      | npm install @other/demo@2.1.0                                        | succeeds | does not mention |
+      | https://cdn.example/gh/other/demo@v2.1.0/a.js                        | succeeds | does not mention |
+      | cargo install --locked other --version 0.3.1 # for demo              | succeeds | does not mention |
+
+  Scenario: pages --start keeps the sections of a heading the README ends with under it
+    Given a Python package "demo" on GitHub as "example-org/demo"
+    And a file "README.md" holding:
+      """
+      # demo
+
+      ## Security
+      """
+    When I run pubrules "pages" "--start"
+    Then it succeeds
+    And the README has "security" under "Security" and "versioning" under "Versioning"
 
   Scenario: The README of a package nothing releases is left alone
     Given a Python package "demo" on GitHub as "example-org/demo"

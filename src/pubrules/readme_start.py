@@ -42,33 +42,43 @@ def opened(text: str, plain: str, names: list[str], marks: Callable[[str], tuple
     heads = list(HEADING.finditer(plain))
     below = [m for m in heads if len(m[1]) > 1]
     level = min((len(m[1]) for m in below), default=2) * "#"
-    puts: list[tuple[int, str]] = []
+    puts: list[tuple[int, int, str]] = []  # where, and at one place a heading's own section first
     for name in names:
         pair = "\n".join(marks(name))
         theirs = next((m for m in below if re.fullmatch(THEIRS[name], m[2], re.I)), None)
         if theirs:
-            puts.append((theirs.end(), f"\n\n{pair}"))
+            puts.append((theirs.end(), 0, f"\n\n{pair}"))
         elif name == "install" and below:
-            puts.append((below[0].start(), f"{level} {TITLES[name]}\n\n{pair}\n\n"))
+            puts.append((below[0].start(), 1, f"{level} {TITLES[name]}\n\n{pair}\n\n"))
         else:
-            puts.append((len(text.rstrip("\n")), f"\n\n{level} {TITLES[name]}\n\n{pair}"))
-    for at, put in sorted(reversed(puts), key=lambda p: p[0], reverse=True):
+            puts.append((len(text.rstrip("\n")), 1, f"\n\n{level} {TITLES[name]}\n\n{pair}"))
+    for at, _, put in reversed(sorted(puts, key=lambda p: p[:2])):
         text = text[:at] + put + text[at:]
     return text.rstrip("\n") + "\n"
 
 
 def own_names(package: Package) -> str:
-    """The names an example may call it by, as a pattern."""
+    """The names an example may call it by, as a pattern. After a `/` only the whole of a scoped
+    name counts, or the repository with its owner: `@other/demo` is another package."""
+    slug = package.repo.slug
     names = {n for n in (package.python.get("name"), package.cargo.get("package", {}).get("name"),
-                         package.node.get("name"), package.repo.slug.rsplit("/", 1)[-1]) if n}
-    return "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))
+                         package.node.get("name"), slug.rsplit("/", 1)[-1]) if n}
+    bare = "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))
+    return rf"(?:(?<![\w/<-])(?:{bare})|(?<![\w-]){re.escape(slug)})(?![\w-])"
 
 
 def versions(package: Package, text: str, made: re.Pattern[str]) -> list[str]:
-    """Each line outside the sections that gives a version of the package itself, which the next release
-    makes old: `demo==0.3.1`, `demo@v0.3.1`, or `demo = "0.3"` in a Cargo.toml."""
-    own = own_names(package)
-    named = re.compile(rf"(?<![\w-])(?:{own})(?:\[[^\]]*\])?(?:@|==|#)v?\d+\.\d+|^(?:{own})[ \t]*=[ \t]*(?:\"|\{{.*version[ \t]*=[ \t]*\")\d")
+    """Each line outside the sections that gives a version of the package itself, which the next
+    release makes old, in one of the ways people copy. README.md names them."""
+    own, number = own_names(package), r"[\^~=]?v?\d+\.\d+"
+    option, options = rf"--(?:version|tag)[ =]+[\"']?{number}\S*", r"(?:-\S+[ \t]+)*"
+    named = re.compile("|".join((
+        rf"{own}(?:\[[^\]]*\])?(?:\.git)?(?:@|==|#){number}",
+        rf"\b(?:install|add)[ \t]+{options}(?:https?://\S*?)?{own}(?:\.git)?[ \t](?:[^&|;#]*[ \t])?{option}",
+        rf"\b(?:install|add)[ \t]+{options}{option}[ \t]+{options}{own}",
+        rf"^[\"']?{own}[\"']?[ \t]*[:=][ \t]*(?:[\"']|\{{.*\b(?:version|tag)[ \t]*=[ \t]*[\"'])[\^~=]?v?\d",
+        rf"{re.escape(package.repo.slug)}/releases/(?:download|tag)/[^/\s]*?\d+\.\d+",
+    )), re.I)
     return [line for line in dict.fromkeys(s.strip() for s in made.sub("", text).splitlines()) if named.search(line)]
 
 
@@ -76,7 +86,7 @@ def repeats(package: Package, text: str, made: re.Pattern[str]) -> list[tuple[st
     """Each line outside the sections that may say what one of them says, with the reason."""
     own = own_names(package)
     kinds: list[tuple[str, str]] = [
-        (rf"(?:pip3? install|uv add|uv tool install|pipx install|cargo install|cargo add|npm install|npm i)\b.*(?<![\w<-])(?:{own})(?![\w-])",
+        (rf"(?:pip3? install|uv add|uv tool install|pipx install|cargo install|cargo add|npm install|npm i)\b.*{own}",
          "the section on installing says how"),
         (r"\blicen[cs]ed under\b", "the section on the licence says it"),
         (r"\b(?:report\w*)\b.*\bvulnerabilit(?:y|ies)\b", "the section on security says how"),
