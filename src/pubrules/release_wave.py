@@ -2,7 +2,7 @@
 `pubrules label-release` runs: the night's releases in dependency order, one approval per wave
 (convergence-engine's waves.py; all-releases-waves.md, "Step 2 rewritten for runner cuts").
 
-- `wave-plan` posts the next wave, which `pubfleet waves --next` wrote, to the engine
+- `wave-plan` posts the next wave, which `pubfleet waves next` wrote, to the engine
   (`POST /waves`, as the run's plan job). Outputs `wave` (its id) and `sha256`, which the
   summary shows so the approver sees what they approve.
 - `wave-approve` posts the wave's SHA-256 from the approve job, held in the environment
@@ -41,10 +41,10 @@ TOP = "### Release wave"
 
 
 def plan(http: Http, engine: str, wave: Any, minutes: float) -> tuple[int, dict[str, str], str]:
-    """Post the wave `pubfleet waves --next` found: (exit code, outputs, summary)."""
+    """Post the wave `pubfleet waves next` found: (exit code, outputs, summary)."""
     rows = wave.get("packages") if isinstance(wave, dict) else None
     if not isinstance(rows, list):
-        return 1, {}, f"{TOP}: not planned\n\n`pubfleet waves --next` wrote no wave.\n"
+        return 1, {}, f"{TOP}: not planned\n\n`pubfleet waves next` wrote no wave.\n"
     if not rows:
         return 0, {}, f"{TOP}: nothing to release\n\nNo repository is due.\n"
     deadline = http.clock() + minutes * 60

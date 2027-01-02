@@ -11,7 +11,7 @@ whole_waves.py; the design is "One approval for a whole wave").
 - `tier-look` begins a tier: whether another one may be opened, and what is left of the list. Outputs
   `go` (`yes`, or `no` when the wave is over), `tier` (its number, the engine's), `repos` (the
   repositories still waiting, whose reports the tier needs) and `packages` (the whole list with what
-  became of each, which `pubfleet waves --next --wave` reads). With nothing left it ends the wave.
+  became of each, which `pubfleet waves next --wave` reads). With nothing left it ends the wave.
   Its question may start an update: the packages that waited move to the versions the wave has just
   released (the engine's wave_updates.py). It waits for that, and `packages` then has each at the
   commit the wave takes now.
@@ -199,11 +199,11 @@ def _why(row: dict[str, Any]) -> str:
 
 
 def plan(http: Http, engine: str, wave_id: str, tier: int, found: Any, minutes: float) -> Answer:
-    """Post the tier `pubfleet waves --next --wave` found; the engine opens it, approved already."""
+    """Post the tier `pubfleet waves next --wave` found; the engine opens it, approved already."""
     title = f" {clean(wave_id)}, tier {tier}"
     if not ID.fullmatch(wave_id) or not isinstance(found, dict) \
             or not all(isinstance(found.get(k), list) for k in ("packages", "out", "held")):
-        return 1, {}, _no(f"{title}: not opened", "`pubfleet waves --next --wave` wrote no tier")
+        return 1, {}, _no(f"{title}: not opened", "`pubfleet waves next --wave` wrote no tier")
     body = {"tier": tier, "packages": found["packages"], **{
         k: [{**r, "why": str(r["why"])[:WHY]} if isinstance(r, dict) and "why" in r else r for r in found[k]] for k in ("out", "held")}}
     try:

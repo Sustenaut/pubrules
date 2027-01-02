@@ -296,7 +296,7 @@ def main(argv: list[str], env: dict[str, str] | None = None,
     five.add_argument("--bundle", required=True, help="write the git bundle of the release commit here")
     five.add_argument("--engine", default=ENGINE)
     six = stages.add_parser("wave-plan", help="post the next wave to the engine (release-wave.yml)")
-    six.add_argument("--wave", required=True, help="the wave `pubfleet waves --next` wrote")
+    six.add_argument("--wave", required=True, help="the wave `pubfleet waves next` wrote")
     seven = stages.add_parser("wave-approve", help="post the approved wave's SHA-256 (release-wave.yml)")
     seven.add_argument("--wave", required=True, help="the wave's id, the plan job's output")
     seven.add_argument("--sha256", required=True, help="the wave's SHA-256, the plan job's output")
@@ -312,7 +312,7 @@ def main(argv: list[str], env: dict[str, str] | None = None,
     twelve = stages.add_parser("tier-look", help="what is left of the wave, for its next tier (release-tier.yml)")
     thirteen = stages.add_parser("tier-plan", help="open the wave's next tier (release-tier.yml)")
     thirteen.add_argument("--tier", required=True, type=int, help="its number, the look job's output")
-    thirteen.add_argument("--found", required=True, help="the tier `pubfleet waves --next --wave` wrote")
+    thirteen.add_argument("--found", required=True, help="the tier `pubfleet waves next --wave` wrote")
     whole = (ten, eleven, twelve, thirteen)
     for each in whole:
         each.add_argument("--wave", required=True, help="the whole wave's id, the run's input")

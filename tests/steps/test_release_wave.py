@@ -453,7 +453,9 @@ def step_prints(ran, text):
 
 @then("pubfleet was asked for a wave of all that is due")
 def asked_all(planner):
-    assert "--only" not in (planner / "asked.txt").read_text().splitlines()
+    asked = (planner / "asked.txt").read_text().splitlines()
+    assert asked[:2] == ["waves", "next"] and asked[asked.index("--output") + 1] == str(planner / "wave.json")
+    assert "--only" not in asked
 
 
 @then(parsers.parse('pubfleet was asked for a wave with "{option}" "{value}"'))

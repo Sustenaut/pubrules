@@ -391,6 +391,7 @@ def step_ends(ran, code):
 @then("pubfleet was given the list and the repositories in it")
 def given_list(stage):
     asked = (stage.dir / "asked.txt").read_text().splitlines()
+    assert asked[:2] == ["waves", "next"] and asked[asked.index("--output") + 1] == str(stage.dir / "tier.json")
     assert asked[asked.index("--wave") + 1] == str(stage.dir / "list.json")
     assert [p["repository"] for p in json.loads((stage.dir / "list.json").read_text())["packages"]] == ["Sustenaut/pubrel"]
     assert json.loads((stage.dir / "repos.json").read_text()) == {

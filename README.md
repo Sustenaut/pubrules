@@ -757,7 +757,7 @@ order, one approval per wave. release-controlplane calls it at a pubrules tag, w
 the public repositories that release a package; the convergence engine starts that caller.
 
 1. **ready**, one job per repository: `pubrel ready --json` on its main, kept as a report.
-2. **plan**: `pubfleet waves --next` (the caller's locked pubfleet) picks every due
+2. **plan**: `pubfleet waves next` (the caller's locked pubfleet) picks every due
    repository with no due dependency below it; `label-release wave-plan` posts that wave to
    the engine (`POST /waves`), and the summary shows each package and the wave's SHA-256.
    An empty wave is posted nowhere. With the input `package`, the wave is that package
@@ -789,7 +789,7 @@ caller names its run `Release wave ID` and calls `whole-wave.yml` at a pubrules 
 2. **approve**, in the environment `release-wave`, is the run's only approval. It covers the list for
    six hours, and nothing else.
 3. **tier 1** to **tier 8** call `release-tier.yml` one after the other. Each asks the engine what is
-   left, runs `pubrel ready` in those repositories, has `pubfleet waves --next --wave` find what can go
+   left, runs `pubrel ready` in those repositories, has `pubfleet waves next --wave` find what can go
    now, and has the engine open that tier, whose releases are cut and waited for as above. The tiers
    after the engine said that the wave is over are skipped.
 
