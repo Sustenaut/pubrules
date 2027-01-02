@@ -2,7 +2,6 @@ Feature: pubrules' command line
   People, language models, the nightly and every repository's CI type these
   commands, so they behave alike (pubcli's rules) and keep the words others use.
 
-  @rule:cli.contract
   Rule: pubrules follows the rules every pub program's commands follow
 
   Scenario: pubcli finds nothing to change
@@ -64,6 +63,7 @@ Feature: pubrules' command line
       | old                                     | new                                                      |
       | "audit" "prepare" "--package" "demo"    | audit prepare is now audit-prepare, with the same options |
       | "audit" "draft" "--package" "demo"      | audit draft is now audit-draft, with the same options     |
+      | "--no-input" "audit" "prepare"          | audit prepare is now audit-prepare, with the same options |
       | "audit"                                 | --check                                                  |
 
   @rule:cli.exit-codes
@@ -95,6 +95,38 @@ Feature: pubrules' command line
     When I call pubrules with "record 'Raise lxml'"
     Then it fails
     And the last line on stderr is "pubrules: release.json has no packages"
+
+  Scenario Outline: A program that isn't installed is no bug in pubrules
+    Given a repository initialised as "utility"
+    And "<program>" is not installed
+    When I call pubrules with "<command>"
+    Then the exit code is 78
+    And the last line on stderr is "pubrules: needs <program>, which isn't installed"
+
+    Examples:
+      | program | command                                |
+      | pubrel  | record 'Raise lxml'                    |
+      | cargo   | audit-prepare --package demo           |
+
+  Scenario Outline: After an unexpected error too, the last line is the reason, for the nightly to show
+    Given a repository initialised as "utility"
+    And pubrules' <library> breaks, saying "no such key"
+    When I call pubrules with "<command>"
+    Then the exit code is 70
+    And stderr mentions "this is a bug in pubrules"
+    And the last line on stderr is "pubrules: unexpected error: RuntimeError: no such key"
+
+    Examples:
+      | library   | command                                  |
+      | record    | record 'Raise lxml'                      |
+      | wave pins | wave-pins --versions v.json --body b.md  |
+
+  Scenario: A missing file that pubrules itself opens is still a bug
+    Given a repository initialised as "utility"
+    And pubrules' record opens a file that isn't there
+    When I call pubrules with "record 'Raise lxml'"
+    Then the exit code is 70
+    And the last line on stderr mentions "FileNotFoundError"
 
   Scenario: A command that can't tell beforehand what it would change refuses --check
     Given a repository initialised as "utility"

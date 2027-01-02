@@ -7,6 +7,7 @@ import ast
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -15,7 +16,7 @@ import yaml
 from packaging.requirements import Requirement
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from pubrules import cli, nightly, stopped
+from pubrules import cli, nightly, stopped, wave_pins
 from pubtest.core import Result
 
 SOURCE = Path(__file__).resolve().parents[2]
@@ -145,6 +146,33 @@ def record_stops(monkeypatch, text):
     def stop(*_):
         raise stopped.Bad(text)
     monkeypatch.setattr(nightly, "record", stop)
+
+
+@given(parsers.parse('"{program}" is not installed'))
+def not_installed(monkeypatch, tmp_path_factory, program):
+    """A PATH that holds git alone."""
+    git = shutil.which("git")
+    assert git and program != "git"
+    only = tmp_path_factory.mktemp("bin")
+    (only / "git").symlink_to(git)
+    monkeypatch.setenv("PATH", str(only))
+
+
+@given(parsers.re(r'pubrules\' (?P<library>record|wave pins) breaks, saying "(?P<text>[^"]+)"'))
+def library_breaks(monkeypatch, library, text):
+    def broken(*_):
+        raise RuntimeError(text)
+    monkeypatch.setattr(*((nightly, "record") if library == "record" else (wave_pins, "run")), broken)
+
+
+@given("pubrules' record opens a file that isn't there")
+def record_misses_a_file(monkeypatch, tmp_path):
+    monkeypatch.setattr(nightly, "record", lambda *_: (tmp_path / "gone.json").read_text())
+
+
+@then(parsers.parse('the last line on stderr mentions "{text}"'))
+def last_line_mentions(pubtest_ctx, text):
+    assert text in pubtest_ctx.outcome.stderr.splitlines()[-1]
 
 
 @when("I list the kinds pubrules' library stops with", target_fixture="kinds")

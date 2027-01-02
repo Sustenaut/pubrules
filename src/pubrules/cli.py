@@ -25,10 +25,12 @@ pubactions' cache runs cache.py where nothing is installed.
 from __future__ import annotations
 
 import functools
+import itertools
 import os
 import re
 import subprocess
 import sys
+import traceback
 import urllib.error
 from collections.abc import Callable
 from pathlib import Path
@@ -46,6 +48,7 @@ from pubcli import (
     Program,
     Unavailable,
     UsageError,
+    codes,
 )
 
 from . import __version__, stopped
@@ -102,9 +105,31 @@ def failure(why: SystemExit) -> Failure:
     return KINDS.get(type(why), No)(first.rstrip(":") if rest.strip() else first)
 
 
-def command(path: str, **kw: Any) -> Callable[[Callable[[Context], int | None]], Command]:
+class Broken(Failure):
+    """A bug in pubrules, in a command whose last line on stderr another program shows as the reason."""
+    code = codes.BUG
+
+
+def not_installed(why: BaseException | None) -> str | None:
+    """The program a subprocess didn't find, when that is why it failed. A file of ours that is
+    missing, or a script at a path, is not one."""
+    if isinstance(why, urllib.error.URLError):  # how integrations says it
+        why = why.reason if isinstance(why.reason, BaseException) else None
+    if not isinstance(why, FileNotFoundError) or not isinstance(why.filename, str) or os.path.basename(why.filename) != why.filename:
+        return None
+    frames = traceback.extract_tb(why.__traceback__)
+    return why.filename if frames and frames[-1].filename == subprocess.__file__ else None
+
+
+def unexpected(why: Exception) -> Broken:
+    """A bug, as the failure it ends with once the place to report it has been said: the reason comes last."""
+    print(f"this is a bug in pubrules; please report it: {program.issues}", file=sys.stderr)
+    return Broken(f"unexpected error: {type(why).__name__}: {why}")
+
+
+def command(path: str, *, reason_last: bool = False, **kw: Any) -> Callable[[Callable[[Context], int | None]], Command]:
     """`program.command`, whose handler runs only as the pubrules the repository pins, where it must,
-    and ends as its failure's kind says."""
+    and ends as its failure's kind says. With `reason_last`, a bug's reason comes after where to report it."""
     made = program.command(path, **kw)
 
     def take(handler: Callable[[Context], int | None]) -> Command:
@@ -124,12 +149,16 @@ def command(path: str, **kw: Any) -> Callable[[Callable[[Context], int | None]],
                     print(said.rstrip(), file=sys.stderr)
                 ran = e.cmd if isinstance(e.cmd, str) else " ".join(map(str, e.cmd))
                 raise No(f"`{ran}` failed (exit {e.returncode})") from e
-            except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
-                raise Unavailable(f"a service did not answer: {e}") from e
             except Exception as e:
+                if (missing := not_installed(e)) is not None:
+                    raise ConfigError(f"needs {missing}, which isn't installed") from e
+                if isinstance(e, (urllib.error.URLError, TimeoutError, ConnectionError)):
+                    raise Unavailable(f"a service did not answer: {e}") from e
                 from integrations.calls import IntegrationError  # noqa: PLC0415 - only when something failed
                 if isinstance(e, IntegrationError):
                     raise Unavailable(str(e)) from e
+                if reason_last:
+                    raise unexpected(e) from e
                 raise
         return made(run)
     return take
@@ -632,7 +661,8 @@ def crates(ctx: Context) -> int:
 crates.option("--report", metavar="FILE", help="write what was updated and skipped, as JSON")
 
 
-@command("record", help="Add a pubrel row for each package the last commit needs one for.", audience=MACHINE, writes="local",
+@command("record", help="Add a pubrel row for each package the last commit needs one for.", audience=MACHINE,
+         writes="local", reason_last=True,
          examples=['pubrules record --category security "Raise lxml to 6.1.1"'])
 def record(ctx: Context) -> None:
     from .nightly import record as run  # noqa: PLC0415
@@ -662,7 +692,7 @@ nightly.option("--result", metavar="FILE",
 
 
 @command("wave-pins", help="Commit the pins of what a release wave has just released, and nothing else. Prints one JSON object.",
-         audience=MACHINE, writes="local")
+         reason_last=True, audience=MACHINE, writes="local")
 def wave_pins(ctx: Context) -> int:
     from .wave_pins import run  # noqa: PLC0415
     no_check(ctx)
@@ -779,8 +809,9 @@ def main(argv: list[str] | None = None) -> int:
     if given[:2] == ["cache", "run"] and "--" in given:
         cut = given.index("--")
         given, _after = given[:cut], given[cut + 1:]
-    if re.fullmatch("audit (prepare|draft)", " ".join(given[:2])):
-        print(f"pubrules: audit {given[1]} is now audit-{given[1]}, with the same options", file=sys.stderr)
+    words = list(itertools.dropwhile(lambda word: word.startswith("-"), given))
+    if re.fullmatch("audit (prepare|draft)", " ".join(words[:2])):
+        print(f"pubrules: audit {words[1]} is now audit-{words[1]}, with the same options", file=sys.stderr)
         return 2
     return program.run(given)
 
