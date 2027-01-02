@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "A protect block may declare the environment `release-app` without reviewers. It holds the release app's key and approves nothing, and a repository that writes its own ci.yml has nowhere else to declare it"
-}
