@@ -138,7 +138,6 @@ Feature: Generated files, committed or built
     And pubrules.json's wheel block is '{"pypi": false}'
     When I run pubrules "sync"
     Then wheel.yml makes the built files with ".venv/bin/pubrules derived --write --built" before it builds the wheel
-    And it installs the checkout itself first where the lock has no pubrules, as in pubrules' own repository
     And wheel.yml holds the wheel to what the release records before it attaches it
 
   @rule:built_sums.signed
@@ -215,6 +214,20 @@ Feature: Generated files, committed or built
       | 1.2.0   | a fix  | unreadable                           | 1    | records its built files as something else    |
       | 1.1.0   | a fix  | gen.txt=one                          | 1    | CHANGELOG.md has no release 1.2.0            |
       | 1.2.0   | gen.txt=one | none                            | 1    | records its built files 0 times              |
+
+  Scenario Outline: A package whose own program makes its built file has it wherever the file is made again
+    Given the derived block says the files are built
+    And "gen.txt" is not committed
+    And its lock installs pubrules, and "gen.txt" is made by "demo-make", the checkout's own program
+    And its pyproject.toml is at version "1.2.0"
+    And its CHANGELOG.md's release "1.2.0" has the change "a fix" and the security lines "gen.txt=one"
+    When the steps of <workflow> that make the built files run
+    Then they succeed, and the file "gen.txt" holds "one"
+
+    Examples:
+      | workflow       |
+      | wheel.yml      |
+      | job-tested.yml |
 
   Scenario Outline: A wheel is held to what the release records
     Given its pyproject.toml has a [tool.pubdep] table for the package "demo"

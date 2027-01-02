@@ -1,0 +1,1 @@
+{"category": "fixed", "change": "A package whose own program makes its built files, such as pubdep or pubbase, can be released. wheel.yml and job-tested.yml install the checkout after the lock, as `make venv` does. Before, they had no such program, or the released one from the lock"}

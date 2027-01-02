@@ -12,6 +12,7 @@ import sys
 import zipfile
 from pathlib import Path
 
+import yaml
 from pytest_bdd import given, parsers, scenarios, then, when
 
 scenarios("derived.feature")
@@ -164,13 +165,6 @@ def wheel_makes(repo, command):
     assert text.index("tests/install-lock") < text.index(command) < text.index("pip wheel"), text
 
 
-@then("it installs the checkout itself first where the lock has no pubrules, as in pubrules' own repository")
-def wheel_installs_itself(repo):
-    text = (repo / WHEEL).read_text()
-    own = "[ -x .venv/bin/pubrules ] || .venv/bin/pip install --quiet --no-deps -e ."
-    assert text.index("tests/install-lock") < text.index(own) < text.index("pubrules derived --write"), text
-
-
 @then("wheel.yml holds the wheel to what the release records before it attaches it")
 def wheel_held(repo):
     text = (repo / WHEEL).read_text()
@@ -252,6 +246,45 @@ def says(result, text):
 
 
 OWN = Path(__file__).resolve().parents[2]
+
+# Stands in for the lock: a .venv with pubrules, and a pip that installs the checkout's program
+# only when it is asked to install the checkout.
+LOCK = """#!/bin/sh
+printf '#!/bin/sh\\nexec "{python}" -m pubrules.cli "$@"\\n' > .venv/bin/pubrules
+printf '#!/bin/sh\\ncase "$*" in install*"-e .") cp own-program .venv/bin/{program};; *) exit 1;; esac\\n' > .venv/bin/pip
+chmod +x .venv/bin/pubrules .venv/bin/pip
+"""
+
+
+@given(parsers.parse('its lock installs pubrules, and "{path}" is made by "{program}", the checkout\'s own program'))
+def own_program(repo, path, program):
+    _file(repo, path, [program])
+    (repo / "own-program").write_text("#!/bin/sh\npython3 make.py\n")
+    (repo / "own-program").chmod(0o755)
+    (repo / "tests").mkdir(exist_ok=True)
+    (repo / "tests" / "install-lock").write_text(LOCK.format(python=sys.executable, program=program))
+    (repo / "tests" / "install-lock").chmod(0o755)
+
+
+@when(parsers.parse("the steps of {workflow} that make the built files run"), target_fixture="made_again")
+def steps_run(repo, workflow):
+    if workflow == "wheel.yml":
+        from pubrules import wheel  # noqa: PLC0415
+        text, last = wheel.render({"pypi": False}, ["gen.txt"], "ubuntu-latest"), "derived --write --built"
+    else:
+        text, last = (OWN / ".github" / "workflows" / workflow).read_text(), "derived --recorded"
+    script = next(step["run"] for step in next(iter(yaml.safe_load(text)["jobs"].values()))["steps"]
+                  if last in step.get("run", "")).splitlines()
+    start = next(n for n, line in enumerate(script) if "-m venv .venv" in line)
+    end = next(n for n, line in enumerate(script) if last in line)
+    return subprocess.run(["bash", "-eo", "pipefail", "-c", "\n".join(script[start:end + 1])], cwd=repo,
+                          capture_output=True, text=True, check=False)
+
+
+@then(parsers.parse('they succeed, and the file "{path}" holds "{text}"'))
+def they_succeed(repo, made_again, path, text):
+    assert made_again.returncode == 0, made_again.stdout + made_again.stderr
+    assert (repo / path).read_text() == text
 STANDARD = "plugins/rust-crate-quality/rust-crate-standard.md"
 
 
