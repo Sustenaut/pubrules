@@ -417,6 +417,9 @@ def init_files(root: Path, config: dict[str, str], layers: tuple[str, ...] | Non
         written.append((crates.PATH, crates.render(crates_block, config.get("published"))))
     if (generated := dependabot(config)) is not None:
         written.append((DEPENDABOT_PATH, generated))
+    from . import updates_report  # noqa: PLC0415
+    from .refs import owner  # noqa: PLC0415
+    written.append(updates_report.caller(root, owner(config)))
     from .ci import review_licenses  # noqa: PLC0415
     if (licenses := review_licenses(config, root, written)) is not None:
         written.append(licenses)
@@ -628,6 +631,8 @@ def sync(root: Path, check: bool) -> int:
             (root / publishing.CALLER).read_text(encoding="utf-8")):
         print(f"pubrules: delete {publishing.CALLER}: {CONFIG} has no publishing block, so nothing is published",
               file=sys.stderr)
+    from . import updates_report  # noqa: PLC0415
+    wanted.append(updates_report.caller(root, owner(config)))
     if (generated := dependabot(config)) is not None:
         wanted.append((DEPENDABOT_PATH, generated))
     # The go-live workflow pubrules 0.43.2 wrote is the service-needs workflow now: sync takes it

@@ -21,6 +21,12 @@ named otherwise than its repository (pubtest's is pubtestrules):
                               "wheel": "pubtestrules-0.3.1-py3-none-any.whl"}}}
 
 A release the release state does not list says itself what its wheel is called.
+
+The file's `latest` block, by repository, says what its latest release is, for the pins of
+other repositories' workflows that `pubrules pins` moves (nightly.others_by_release). A
+repository listed there is not asked about at GitHub, so a run without GitHub can move them:
+
+    {"latest": {"OWNER/REPO": {"version": "1.2.3", "commit": "the 40 characters"}}}
 """
 
 from __future__ import annotations
@@ -31,15 +37,17 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
 from integrations.calls import Caller, Unavailable
 from integrations.clients.gh import GhRefused, gh_api
 
-from .refs import OWNER
+from .refs import COMMIT, OWNER
 
 # The variable naming the release-state file, and the block it is read from.
 STATE = "PUBRULES_RELEASES"
 BLOCK = "releases"
+LATEST = "latest"
 # The packages a pin of which pubrules writes, where a repository has none.
 PACKAGES = ("pubrel", "pubsec", "pubdeploy", "pubtest")
 # A release's wheel. Its file is named by the distribution, which may differ
@@ -48,17 +56,33 @@ WHEEL = "https://github.com/{owner}/{name}/releases/download/v{version}/{file}"
 RELEASE = re.compile(r"v?(?P<version>[0-9]+\.[0-9]+\.[0-9]+)")
 
 
-def stated(name: str) -> dict[str, str] | None:
-    """`name`'s entry in the release-state file, as {"version", "sha256"?}, or None."""
+def _entry(block: str, name: str) -> tuple[str | None, Any]:
+    """The release-state file's path, and what its `block` says of `name`; None for either."""
     path = os.environ.get(STATE)
     if not path:
-        return None
+        return None, None
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         sys.exit(f"pubrules: {STATE} names {path}, which cannot be read as JSON: {e}")
-    block = data.get(BLOCK) if isinstance(data, dict) else None
-    entry = block.get(name) if isinstance(block, dict) else None
+    found = data.get(block) if isinstance(data, dict) else None
+    return path, found.get(name) if isinstance(found, dict) else None
+
+
+def stated_latest(slug: str) -> tuple[str | None, str | None]:
+    """The tag and commit of `slug`'s latest release, where the release-state file says them."""
+    path, entry = _entry(LATEST, slug)
+    if entry is None:
+        return None, None
+    if (not isinstance(entry, dict) or not RELEASE.fullmatch(str(entry.get("version")))
+            or not COMMIT.fullmatch(str(entry.get("commit")))):
+        sys.exit(f'pubrules: {path}\'s {LATEST}.{slug} must be {{"version": "1.2.3", "commit": "..."}}, the whole commit')
+    return f"v{RELEASE.fullmatch(entry['version'])['version']}", entry["commit"]
+
+
+def stated(name: str) -> dict[str, str] | None:
+    """`name`'s entry in the release-state file, as {"version", "sha256"?}, or None."""
+    path, entry = _entry(BLOCK, name)
     if entry is None:
         return None
     if isinstance(entry, str):

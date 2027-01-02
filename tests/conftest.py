@@ -129,9 +129,13 @@ def listed(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def release_state(tmp_path, monkeypatch):
-    """The release-state file every scenario's pubrules reads, with RELEASES."""
+    """The release-state file every scenario's pubrules reads, with RELEASES, and as
+    pubfleet's latest release the one sync pins the report on updates to, so that `pins`
+    finds it current and asks GitHub nothing."""
+    from pubrules.updates_report import PIN  # noqa: PLC0415
     path = tmp_path / "release-state.json"
-    path.write_text(json.dumps({"releases": RELEASES}))
+    commit, _, version = PIN.partition(" # v")
+    path.write_text(json.dumps({"releases": RELEASES, "latest": {"Sustenaut/pubfleet": {"version": version, "commit": commit}}}))
     monkeypatch.setenv("PUBRULES_RELEASES", str(path))
     return path
 
@@ -141,6 +145,13 @@ def release_state_lists(release_state, name, version):
     data = json.loads(release_state.read_text())
     data["releases"][name] = version if name == "pubrel" else \
         {"version": version, "wheel": f"{name}-{version}-py3-none-any.whl"}
+    release_state.write_text(json.dumps(data))
+
+
+@given(parsers.parse('the release state says the latest "{slug}" is "{version}" at "{commit}"'))
+def release_state_latest(release_state, slug, version, commit):
+    data = json.loads(release_state.read_text())
+    data["latest"][slug] = {"version": version, "commit": commit}
     release_state.write_text(json.dumps(data))
 
 

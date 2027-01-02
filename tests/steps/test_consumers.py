@@ -39,7 +39,8 @@ DEPENDENCIES = {"actions", "astral-sh", "bitwarden", "docker", "google", "google
 # downloads pub's and integrations' releases the same way. A release cut on the approve
 # job's runner clones the base corpus, publet's, at the commit the engine hands it, as the
 # engine's release image does. tools.json pins the release tools' archives in the
-# repositories that publish them (`pubrules tools install`), each by its sha256.
+# repositories that publish them (`pubrules tools install`), each by its sha256. Its own
+# copy of the report on third-party updates, which sync writes, calls pubfleet's workflow.
 TOOLS = {("src/pubrules/tools.json", "Sustenaut/publet"),
          ("src/pubrules/tools.json", "EmbarkStudios/cargo-deny"),
          ("src/pubrules/release_cut.py", "Sustenaut/publet-corpus"),
@@ -47,7 +48,8 @@ TOOLS = {("src/pubrules/tools.json", "Sustenaut/publet"),
          (".github/workflows/integrations.yml", "Sustenaut/integrations"),
          (".github/workflows/job-doc-links.yml", "Sustenaut/integrations"),
          (".github/workflows/job-make-public.yml", "Sustenaut/integrations"),
-         (".github/workflows/job-make-public.yml", "Sustenaut/publet")}
+         (".github/workflows/job-make-public.yml", "Sustenaut/publet"),
+         (".github/workflows/third-party.yml", "Sustenaut/pubfleet")}
 ALLOWED = TOOLS
 
 
