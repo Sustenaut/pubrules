@@ -1,7 +1,7 @@
 Feature: The stages of the release-wave workflow
   pubrules' release-wave workflow, called from release-controlplane, releases the night's
   packages in waves, one approval per wave. Its plan job posts the wave `pubfleet waves
-  --next` found; its approve job, approved in the environment release-wave, posts the wave's
+  next` found; its approve job, approved in the environment release-wave, posts the wave's
   SHA-256 and gets the releases to cut; each cut leg takes its release's cut once; the done
   job waits for each release's tag and registry and posts what it found.
 
@@ -31,7 +31,7 @@ Feature: The stages of the release-wave workflow
     Given a file that holds no wave
     When the workflow runs "wave-plan"
     Then the stage ends with 1
-    And the summary includes "`pubfleet waves --next` wrote no wave"
+    And the summary includes "`pubfleet waves next` wrote no wave"
 
   Scenario: The engine refusing the wave fails the plan
     Given the wave of pubrel 0.10.3 and pubfleet 0.14.0 in a file
@@ -211,7 +211,7 @@ Feature: The stages of the release-wave workflow
       | a; ls b | with "--only" "a; ls b" |
 
   Scenario: One package that can't be released fails the plan job, which says why
-    Given pubfleet says "pubfleet waves: no wave: pubrel waits for example-org/pubdep" and ends with 1
+    Given pubfleet says "pubfleet: no wave: pubrel waits for example-org/pubdep" and ends with 1
     When the plan job's step "the next wave" runs for the package "pubrel"
     Then the step ends with 1
     And the step prints "::error::no wave: pubrel waits for example-org/pubdep"

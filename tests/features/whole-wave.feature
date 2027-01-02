@@ -1,7 +1,7 @@
 Feature: The stages of the whole-wave workflow and its tiers
   Everything that is due is released tier after tier on one approval. The run shows the list it was
   started for, posts the approval of it once, and then each tier asks the engine what is left, posts
-  what `pubfleet waves --next --wave` found, and cuts what the engine releases.
+  what `pubfleet waves next --wave` found, and cuts what the engine releases.
 
   Background:
     Given the engine's whole wave "w-1" lists pubrel, a breaking change, and pubfleet, a fix
@@ -194,7 +194,7 @@ Feature: The stages of the whole-wave workflow and its tiers
 
     Examples:
       | what                                              | says                                                |
-      | pubfleet wrote no tier                            | `pubfleet waves --next --wave` wrote no tier        |
+      | pubfleet wrote no tier                            | `pubfleet waves next --wave` wrote no tier          |
       | the engine refuses the tier with 403 "not-the-approved-commit" | (403, not-the-approved-commit)         |
       | the engine opens a tier with no id                | The engine did not answer with a tier               |
 
@@ -207,5 +207,5 @@ Feature: The stages of the whole-wave workflow and its tiers
 
     Examples:
       | said                              | code | prints                    |
-      | pubfleet waves: pubrel: HTTP 502  | 1    | ::error::pubrel: HTTP 502 |
+      | pubfleet: pubrel: HTTP 502        | 1    | ::error::pubrel: HTTP 502 |
       | out of this wave: nothing         | 0    |                           |

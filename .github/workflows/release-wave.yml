@@ -11,7 +11,7 @@
 # self: this workflow's own commit (from its OIDC token), for the ready jobs.
 # ready: one job per repository runs `pubrel ready --json` on its main and keeps the report,
 #   with what `pubdep facts` says of its code (src/pubrules/wave_facts.py).
-# plan: `pubfleet waves --next` (the caller's locked pubfleet) finds every due repository that,
+# plan: `pubfleet waves next` (the caller's locked pubfleet) finds every due repository that,
 #   by the code it uses (pubdep's order; its pins where it has no facts), waits for no due one, or the one package asked for (`package`); the plan job posts that wave to the engine, which journals it
 #   and answers its id and SHA-256 (the run's summary shows both).
 # approve: runs in the environment `release-wave`, which only the team package-release-squad
@@ -245,11 +245,11 @@ jobs:
           only=()
           [ -z "$PACKAGE" ] || only=(--only "$PACKAGE")
           planned=0
-          .fleet/bin/pubfleet waves --next --repos "$RUNNER_TEMP/repos.json" --ready ready \
-            --out "$RUNNER_TEMP/wave.json" "${only[@]}" 2> "$RUNNER_TEMP/said.txt" || planned=$?
+          .fleet/bin/pubfleet waves next --repos "$RUNNER_TEMP/repos.json" --ready ready \
+            --output "$RUNNER_TEMP/wave.json" "${only[@]}" 2> "$RUNNER_TEMP/said.txt" || planned=$?
           cat "$RUNNER_TEMP/said.txt" >&2
           # Why there is no wave, where the run's page shows it.
-          [ "$planned" = 0 ] || sed -n 's/^pubfleet waves: /::error::/p' "$RUNNER_TEMP/said.txt"
+          [ "$planned" = 0 ] || sed -n 's/^pubfleet: /::error::/p' "$RUNNER_TEMP/said.txt"
           # Where the order asks a person to look, or had to use pins, the run's summary says so.
           if grep -qE '^order: (look: |[^ ]+: (pubdep gave no facts|no facts of its code))' "$RUNNER_TEMP/said.txt"; then
             { echo "### The order: to look at"

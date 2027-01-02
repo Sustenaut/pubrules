@@ -11,7 +11,7 @@
 #   run of its own), and look waits for that, 95 minutes at most.
 # ready: one job per repository that still waits runs `pubrel ready --json` on its main, and adds
 #   what `pubdep facts` says of its code (src/pubrules/wave_facts.py).
-# plan: `pubfleet waves --next --wave` (the caller's locked pubfleet) finds which of them can go
+# plan: `pubfleet waves next --wave` (the caller's locked pubfleet) finds which of them can go
 #   now, by the code each uses (its pins where it has no facts); the engine opens that tier and answers the releases to cut.
 # cut, done: as release-wave.yml's. A release that failed holds back only what needs it.
 #
@@ -262,10 +262,10 @@ jobs:
           # It exits non-zero, and writes an empty tier, when it could not read what it needs: the
           # step stops there, and nothing is posted.
           planned=0
-          .fleet/bin/pubfleet waves --next --repos "$RUNNER_TEMP/repos.json" --ready ready \
-            --wave "$RUNNER_TEMP/list.json" --out "$RUNNER_TEMP/tier.json" 2> "$RUNNER_TEMP/said.txt" || planned=$?
+          .fleet/bin/pubfleet waves next --repos "$RUNNER_TEMP/repos.json" --ready ready \
+            --wave "$RUNNER_TEMP/list.json" --output "$RUNNER_TEMP/tier.json" 2> "$RUNNER_TEMP/said.txt" || planned=$?
           cat "$RUNNER_TEMP/said.txt" >&2
-          [ "$planned" = 0 ] || sed -n 's/^pubfleet waves: /::error::/p' "$RUNNER_TEMP/said.txt"
+          [ "$planned" = 0 ] || sed -n 's/^pubfleet: /::error::/p' "$RUNNER_TEMP/said.txt"
           # Where the order asks a person to look, or had to use pins, the run's summary says so.
           if grep -qE '^order: (look: |[^ ]+: (pubdep gave no facts|no facts of its code))' "$RUNNER_TEMP/said.txt"; then
             { echo "### The order: to look at"
