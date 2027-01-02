@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubrules 0.87.1 is released as v0.87.1 from commit 9a2fab670656b963131d36f7c2277e61991ddd8a.",
+      "content": "pubrules 0.87.2 is released as v0.87.2 from commit 8ada0a34dd8f22b0fc23a0209f28197e81e61a41.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubrules",
-            "0.87.1",
+            "0.87.2",
             "pubrules --version",
-            "pubrules 0.87.1",
-            "v0.87.1",
-            "9a2fab670656b963131d36f7c2277e61991ddd8a"
+            "pubrules 0.87.2",
+            "v0.87.2",
+            "8ada0a34dd8f22b0fc23a0209f28197e81e61a41"
           ]
         ]
       },
-      "scope": "the published release v0.87.1 of pubrules",
+      "scope": "the published release v0.87.2 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "9a2fab670656b963131d36f7c2277e61991ddd8a"
+          "revision": "8ada0a34dd8f22b0fc23a0209f28197e81e61a41"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubrules 0.87.1 was released on 2027-01-02 from commit 9a2fab670656b963131d36f7c2277e61991ddd8a with these changes.",
+      "content": "pubrules 0.87.2 was released on 2027-01-02 from commit 8ada0a34dd8f22b0fc23a0209f28197e81e61a41 with these changes.",
       "data": {
         "columns": [
           {
@@ -58,32 +58,24 @@
         "rows": [
           [
             "added",
-            "A release records the SHA-256 of each file builds make (`\"derived\": {\"built\": true}`), and its wheel is held to it. sync adds the security fact `built files` to release.json, which runs `pubrules derived --sums`. A release pull request makes the files again and compares (`--recorded`), and wheel.yml compares the copies in the wheel (`--wheel FILE`) before it attaches one"
-          ],
-          [
-            "fixed",
-            "A release pull request takes the tests of the commit it was cut from, as meant. job-tested.yml let the shell turn `corpus/**` into the names of the folders there, so every release ran every test again"
-          ],
-          [
-            "fixed",
-            "`python -m pubrules.standard` writes standard.json in the checkout it runs in, not beside the installed pubrules, so a release cut in a worktree has it"
+            "From pubrel 0.13.0, ci.yml's release job asks an engine for the release app's token where the protect block names a `release_app`, and passes no key. `release.engine` in the ci block names another engine, or none; `release.app-environment` names an environment that holds the key for when the engine gives no token, and `pubrules protect` keeps it to main"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.87.1 of pubrules",
+      "scope": "the published release v0.87.2 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "9a2fab670656b963131d36f7c2277e61991ddd8a"
+          "revision": "8ada0a34dd8f22b0fc23a0209f28197e81e61a41"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubrules 0.87.1 passed these security checks before release on 2027-01-02.",
+      "content": "pubrules 0.87.2 passed these security checks before release on 2027-01-02.",
       "data": {
         "columns": [
           {
@@ -108,7 +100,7 @@
             "built files",
             ".venv/bin/pubrules derived --sums",
             "",
-            "src/pubrules/cublets.json sha256:9ea8ff9f42b67261a1d0ce905e11d9fa7127bfd4a969885eff334ee21bf9f315, src/pubrules/standard.json sha256:a58302dca144cd103cc925451fae12e9d2a20e8c29fd02c304106b51c54f8c03"
+            "src/pubrules/cublets.json sha256:f99123de87195993c1e598526f6932a21a86ec2680066c4ca90e8c5355de586f, src/pubrules/standard.json sha256:a58302dca144cd103cc925451fae12e9d2a20e8c29fd02c304106b51c54f8c03"
           ],
           [
             "approval",
@@ -122,39 +114,39 @@
             "approval",
             "",
             "",
-            "https://github.com/Sustenaut/release-controlplane/actions/runs/53280986573"
+            "https://github.com/Sustenaut/pubrules/actions/runs/53300395969"
           ],
           [
             "approval",
             "approved_plan",
             "",
             "",
-            "5fef402ed970836e0ce71a1084e7fe576a14d9bb588a4c24879f8344f6501736"
+            "2a3102d835c3a1fee7422e3ba2060ef25c21fd76f511d2b8e3ac9cb0da709691"
           ],
           [
             "approval",
             "approved_sha",
             "",
             "",
-            "9a2fab670656b963131d36f7c2277e61991ddd8a"
+            "8ada0a34dd8f22b0fc23a0209f28197e81e61a41"
           ],
           [
             "approval",
             "cut_sha",
             "",
             "",
-            "9a2fab670656b963131d36f7c2277e61991ddd8a"
+            "8ada0a34dd8f22b0fc23a0209f28197e81e61a41"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.87.1 of pubrules",
+      "scope": "the published release v0.87.2 of pubrules",
       "sources": [
         {
           "ref": "pubrules",
-          "revision": "9a2fab670656b963131d36f7c2277e61991ddd8a"
+          "revision": "8ada0a34dd8f22b0fc23a0209f28197e81e61a41"
         }
       ]
     }
